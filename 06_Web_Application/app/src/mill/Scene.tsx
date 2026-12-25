@@ -1,5 +1,7 @@
 import { coilX, coilY, radius, wrap } from './coiling.ts'
-import { coolingProgress, headers, table } from './cooling.ts'
+import { stripTint } from './heatTint.ts'
+import { random } from '../campus/textures.ts'
+import { headers, table } from './cooling.ts'
 import { hearthStart } from './reheating.ts'
 import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
@@ -86,17 +88,35 @@ function Shadows({ children }: { children: ReactNode }) {
 
 function stripTexture() {
   const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 8
+  canvas.width = 512
+  canvas.height = 96
   const g = canvas.getContext('2d')!
-  const gradient = g.createLinearGradient(0, 0, 256, 0)
+  const gradient = g.createLinearGradient(0, 0, 512, 0)
   for (const [stop, color] of [[0, '#ff7a14'], [0.3, '#ffa53d'], [0.5, '#ffd08a'], [0.7, '#ff9228'], [1, '#ff7a14']] as const)
     gradient.addColorStop(stop, color)
   g.fillStyle = gradient
-  g.fillRect(0, 0, 256, 8)
+  g.fillRect(0, 0, 512, 96)
+  // Small oxide streaks travel with the steel. Wrap marks over the repeat seam.
+  const next = random(381)
+  for (let i = 0; i < 1450; i++) {
+    const x = next() * 512
+    const y = next() * 96
+    const w = 1 + next() ** 3 * 17
+    g.fillStyle = next() < 0.74 ? 'rgba(66,19,4,0.105)' : 'rgba(255,229,167,0.11)'
+    g.fillRect(x, y, w, 1)
+    if (x + w > 512) g.fillRect(x - 512, y, w, 1)
+  }
+  const edges = g.createLinearGradient(0, 0, 0, 96)
+  edges.addColorStop(0, 'rgba(89,24,5,0.35)')
+  edges.addColorStop(0.09, 'rgba(89,24,5,0)')
+  edges.addColorStop(0.91, 'rgba(89,24,5,0)')
+  edges.addColorStop(1, 'rgba(89,24,5,0.35)')
+  g.fillStyle = edges
+  g.fillRect(0, 0, 512, 96)
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace
   texture.wrapS = RepeatWrapping
+  texture.anisotropy = 4
   texture.repeat.x = 3
   return texture
 }
@@ -122,10 +142,9 @@ function stripProfile() {
       const r = radius + (edge - low) * arc.relief
       position.setXY(i, coilX + r * arc.x, coilY + r * arc.y)
     } else position.setXY(i, x, PASS_LINE + edge)
-    const heat = 1 - coolingProgress(x)
-    tint.setXYZ(i, 0.42 + 0.58 * heat, 0.065 + 0.935 * heat ** 2, 0.12 + 0.88 * heat ** 2)
+    tint.setXYZ(i, ...stripTint(x, arc?.relief))
     const distance = arc ? coilX + radius * Math.atan2(arc.x, arc.y) : x
-    uv.setX(i, (distance + 15.25) / 34.1)
+    uv.setXY(i, (distance + 15.25) / 34.1, position.getZ(i) / 1.5 + 0.5)
   }
   g.computeVertexNormals()
   return g
@@ -134,6 +153,7 @@ const stripGeometry = stripProfile()
 
 /** Hot slab, then thinner strip, from inside the furnace to the coil. */
 function Strip({ moving }: { moving: boolean }) {
+  const spill = useRef<Group>(null)
   const material = useMemo(() => new MeshBasicMaterial({ map: stripTexture(), vertexColors: true, toneMapped: false, fog: false }), [])
   useEffect(
     () => () => {
@@ -145,15 +165,21 @@ function Strip({ moving }: { moving: boolean }) {
   // The strip follows the simulation: it stops when paused or held, and dims while held.
   useFrame((_, delta) => {
     const { paused, current } = simStore.getState()
+    for (const light of spill.current!.children as Light[]) {
+      light.intensity = light.userData.running * (current.lineRunning ? 1 : 0.24)
+    }
     material.color.set(current.lineRunning ? '#ffffff' : '#8c6f66')
     if (moving && !paused && current.lineRunning) material.map!.offset.x -= Math.min(delta, 0.05) * 0.25
   })
   return (
     <group>
       <mesh geometry={stripGeometry} material={material} />
-      {[-10, 0, 10].map((x) => (
-        <pointLight key={x} position={[x, PASS_LINE + 0.5, 1]} color="#ff8a24" intensity={9} distance={8} />
-      ))}
+      <group ref={spill}>
+        {[-10, 0, 10].map(x => (
+          <pointLight key={x} position={[x, PASS_LINE + 0.38, 1]} color="#ff812b"
+            userData={{ running: x === 10 ? 7 : 12 }} distance={8} />
+        ))}
+      </group>
     </group>
   )
 }
@@ -444,11 +470,11 @@ export function LineLights({ level }: { level?: RefObject<number> }) {
   return (
     <>
       <group ref={lights}>
-        <hemisphereLight args={['#a7b8da', '#5a4330']} {...at(1.5)} />
+        <hemisphereLight args={['#bad7f6', '#54463c']} {...at(1.65)} />
         <directionalLight
-          {...at(3.2)}
+          {...at(3.05)}
           position={[-13, 20, 14]}
-          color="#ffe0b8"
+          color="#fff0da"
           castShadow
           shadow-mapSize={[2048, 2048]}
           shadow-camera-left={-34}
@@ -460,18 +486,18 @@ export function LineLights({ level }: { level?: RefObject<number> }) {
           shadow-bias={-0.0005}
           shadow-normalBias={0.05}
         />
-        <directionalLight {...at(0.7)} position={[20, 9, -6]} color="#7fb0ee" />
-        <pointLight {...at(95)} position={[-9, 8.2, -3.4]} color="#ffbe78" distance={22} />
-        <pointLight {...at(95)} position={[11, 8.2, -3.4]} color="#ffbe78" distance={22} />
+        <directionalLight {...at(1.65)} position={[20, 9, -6]} color="#96caff" />
+        <pointLight {...at(62)} position={[-9, 8.2, -3.4]} color="#ffcf94" distance={22} />
+        <pointLight {...at(62)} position={[11, 8.2, -3.4]} color="#ffcf94" distance={22} />
         <pointLight {...at(26)} position={[-18.5, 2.2, 3.6]} color="#ff7a1e" distance={11} />
       </group>
       {/* Built from light panels, so no HDR file is downloaded. The narrow strips give steel its highlights. */}
       <Environment resolution={128} frames={1}>
-        <color attach="background" args={['#34363d']} />
-        <Lightformer intensity={2} position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={[40, 4, 1]} />
+        <color attach="background" args={['#303946']} />
+        <Lightformer intensity={3.4} color="#e9f3ff" position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={[40, 4, 1]} />
         <Lightformer intensity={3} color="#ffd2a0" position={[-6, 6, 10]} scale={[24, 0.8, 1]} />
-        <Lightformer intensity={1.65} position={[1, 3.4, 12]} scale={[30, 3, 1]} />
-        <Lightformer intensity={1.1} color="#8fbcff" position={[0, 6, -14]} scale={[40, 3, 1]} />
+        <Lightformer intensity={2.4} color="#d4e6ff" position={[1, 3.4, 12]} scale={[30, 2, 1]} />
+        <Lightformer intensity={2.8} color="#9bcaff" position={[0, 6, -14]} scale={[40, 3, 1]} />
         <Lightformer intensity={1.4} color="#ffa45c" position={[-20, 2, 3]} rotation-y={Math.PI / 2} scale={[10, 3, 1]} />
       </Environment>
     </>

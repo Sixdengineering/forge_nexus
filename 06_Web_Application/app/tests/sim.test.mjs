@@ -1,5 +1,6 @@
 // Simulation logic tests. Run: npm.cmd test   (Node strips the TypeScript types; no test library.)
 import assert from 'node:assert/strict'
+import { stripTint } from '../src/mill/heatTint.ts'
 import { chockWidth, edgerFootWidth, edgerRadius, edgerX, feedSpans, tableLegs, tableRadius, tableRollers } from '../src/mill/rollMarks.ts'
 import { coilY, radius, rotors, windingRate, wrap } from '../src/mill/coiling.ts'
 import { coolingProgress, coolingLevel, headers, outlets, nozzleY, runoutStart, stripTop, table } from '../src/mill/cooling.ts'
@@ -401,5 +402,22 @@ test('DC-01: visible wrap meets the drum without a raised end face', () => {
   for (const [i, arc] of wrap.entries()) {
     assert.ok(arc.relief >= 0 && arc.relief <= 1)
     if (i) assert.ok(arc.relief <= wrap[i - 1].relief)
+  }
+})
+
+test('M3I: the thermal tint retains the bank entry and exit colours', () => {
+  const start = stripTint(table.x + headers[0])
+  const end = stripTint(table.x + headers.at(-1))
+  const close = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9)
+  assert.ok(close(start, [1, 1, 1]))
+  assert.ok(close(end, [0.42, 0.065, 0.12]))
+  assert.ok(close(end, stripTint(19.6, wrap[0].relief)))
+})
+
+test('M3I: coil seam blends continuously toward dark steel', () => {
+  const red = wrap.map(({ relief }) => stripTint(19.6, relief)[0])
+  assert.ok(red.at(-1) < red[0] * 0.15)
+  for (let i = 1; i < red.length; i++) {
+    assert.ok(red[i] <= red[i - 1] && red[i - 1] - red[i] < 0.11)
   }
 })

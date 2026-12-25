@@ -21,7 +21,7 @@ const COLUMN_X = range(-L + 0.2, L - 0.2, (2 * L - 0.4) / 8)
 function useHallMaterials() {
   const materials = useMemo(() => {
     const std = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ fog: false, ...p })
-    const sheet = corrugated('#59616c', 31)
+    const sheet = corrugated('#3e4b58', 31)
     sheet.repeat.set(16, 3)
     const panes = glazing()
     panes.repeat.set(3, 1)
@@ -29,11 +29,11 @@ function useHallMaterials() {
     return {
       wall: std({ map: sheet, roughness: 0.72, metalness: 0.4 }),
       // the dusk sky seen through industrial glazing
-      window: std({ map: panes, emissiveMap: panes, color: '#20242c', emissive: '#4f79c4', emissiveIntensity: 0.95, roughness: 0.25 }),
-      floor: std({ map: floor.map, roughnessMap: floor.roughness, roughness: 1, metalness: 0.18 }),
+      window: std({ map: panes, emissiveMap: panes, color: '#20242c', emissive: '#70a5dd', emissiveIntensity: 1.25, roughness: 0.25 }),
+      floor: std({ map: floor.map, roughnessMap: floor.roughness, roughness: 1, metalness: 0.09 }),
       column: std({ color: '#3b424c', roughness: 0.55, metalness: 0.65 }),
       grate: std({ map: grating(), roughness: 0.6, metalness: 0.7 }),
-      crane: std({ color: '#e0a21c', roughness: 0.45, metalness: 0.4 }),
+      crane: std({ color: '#bc881c', roughness: 0.45, metalness: 0.4 }),
       paint: std({ color: '#b98a16', roughness: 0.8 }),
     }
   }, [])
@@ -41,6 +41,7 @@ function useHallMaterials() {
     () => () =>
       Object.values(materials).forEach((m) => {
         m.map?.dispose()
+        m.roughnessMap?.dispose()
         m.dispose()
       }),
     [materials],

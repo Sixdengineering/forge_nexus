@@ -24,7 +24,7 @@ const blot = (g: CanvasRenderingContext2D, x: number, y: number, r: number, colo
 /** Dark slab floor; the roughness map leaves smooth wet patches that catch reflections. */
 export function wetConcrete() {
   const map = canvasTexture(512, 41, true, (g, next) => {
-    g.fillStyle = '#3c3a39'
+    g.fillStyle = '#303943'
     g.fillRect(0, 0, 512, 512)
     for (let i = 0; i < 9000; i++) {
       g.fillStyle = next() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.12)'
@@ -32,13 +32,18 @@ export function wetConcrete() {
     }
     for (let i = 0; i < 40; i++) blot(g, next() * 512, next() * 512, 12 + next() * 50, 'rgba(12,8,6,0.45)')
     g.strokeStyle = 'rgba(0,0,0,0.35)'
-    for (let x = 0; x <= 512; x += 64) g.strokeRect(x, 0, 64, 512)
+    for (let x = 0; x < 512; x += 128) {
+      for (let y = 0; y < 512; y += 128) g.strokeRect(x, y, 128, 128)
+    }
   })
   const roughness = canvasTexture(512, 43, false, (g, next) => {
     g.fillStyle = '#c8c8c8'
     g.fillRect(0, 0, 512, 512)
     for (let i = 0; i < 60; i++) blot(g, next() * 512, next() * 512, 14 + next() * 56, 'rgba(70,70,70,0.9)')
   })
+  // Match the 58.6 × 16.8 floor instead of stretching one square across it.
+  map.repeat.set(3.5, 1)
+  roughness.repeat.copy(map.repeat)
   return { map, roughness }
 }
 
