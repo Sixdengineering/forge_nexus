@@ -80,10 +80,10 @@ export const assets: Asset[] = [
     x: 11.8,
     length: 10,
     width: 3.4,
-    height: 2.9,
+    height: 3,
     role: 'Controlled water cooling',
     description: 'The strip runs over a long roller table while water from overhead banks cools it.',
-    parts: ['Run-out rollers', 'Overhead cooling headers'],
+    parts: ['Run-out rollers', 'Six cooling headers', 'Water manifold', 'Collection channel'],
   },
   {
     id: 'HSM-COIL-01',

@@ -1,4 +1,5 @@
-// Heat glow and steam. Both follow the simulation: they fade when the line is held and stop
+import { coolingLevel, headers, table } from './cooling.ts'
+// Heat glow and steam. On hold, heat dims and steam clears. Both stop
 // moving when paused or under reduced motion.
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
@@ -43,11 +44,7 @@ export function HeatGlow() {
   )
 }
 
-const SOURCES = [
-  { x: 8.8, spread: 2.4, rise: 2.4, count: 16 },
-  { x: 12.4, spread: 3, rise: 2.4, count: 18 },
-  { x: 15.6, spread: 2.4, rise: 2.4, count: 14 },
-]
+const SOURCES = headers.map(x => ({ x: table.x + x, spread: 0.32, rise: 1.55, count: 8 }))
 
 /** All steam is one draw call: points with their own opacity. */
 export function Steam({ animate }: { animate: boolean }) {
@@ -77,13 +74,15 @@ export function Steam({ animate }: { animate: boolean }) {
   const strength = useRef(1)
   useFrame((_, delta) => {
     const { paused, current } = simStore.getState()
+    strength.current = coolingLevel(current)
+    material.visible = strength.current > 0
+    if (!material.visible) return
     if (animate && !paused) time.current += Math.min(delta, 0.05) * 0.28
-    strength.current = current.lineRunning ? 1 : 0.25
     const position = geometry.attributes.position as BufferAttribute
     const color = geometry.attributes.color as BufferAttribute
     puffs.forEach((p, i) => {
       const t = (p.phase + time.current) % 1
-      position.setXYZ(i, p.x + t * 0.8, PASS_LINE + 0.4 + t * p.rise, p.z - t * 0.6)
+      position.setXYZ(i, p.x + t * 0.8, PASS_LINE + 0.07 + t * p.rise, p.z - t * 0.6)
       color.setW(i, 0.34 * strength.current * Math.min(1, t * 5) * (1 - t))
     })
     position.needsUpdate = color.needsUpdate = true

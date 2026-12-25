@@ -1,3 +1,4 @@
+import { CoolingTable } from './CoolingTable'
 import { Furnace } from './Furnace'
 import { Descaler } from './Descaler'
 import { Rougher } from './Rougher'
@@ -144,29 +145,6 @@ function Finishing() {
       {[-3, -1, 1, 3].map((x) => (
         <Cyl key={x} p={[x, PASS_LINE - 0.2, 0]} radius={0.12} length={1.9} m={mat.yellow} axis="z" />
       ))}
-    </group>
-  )
-}
-
-function CoolingTable() {
-  const banks = [-4.2, -2.52, -0.84, 0.84, 2.52, 4.2]
-  return (
-    <group>
-      {banks.map((x) => (
-        <group key={x}>
-          {[-1.35, 1.35].map((z) => (
-            <Box key={z} p={[x, 1.25, z]} s={[0.14, 2.5, 0.14]} m={mat.dark} />
-          ))}
-          <Cyl p={[x, 2.45, 0]} radius={0.16} length={2.9} m={mat.steelDull} axis="z" />
-          <Repeated
-            positions={[-0.6, -0.3, 0, 0.3, 0.6].map((z) => [x, 2.22, z] as V3)}
-            scale={[0.035, 0.22, 0.035]}
-            material={mat.steel}
-            geometry={unitCylinder}
-          />
-        </group>
-      ))}
-      <Cyl p={[0, 2.7, -1.35]} radius={0.2} length={9.4} m={mat.oliveDark} axis="x" />
     </group>
   )
 }

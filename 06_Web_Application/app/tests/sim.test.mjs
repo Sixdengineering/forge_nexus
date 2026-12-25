@@ -1,5 +1,6 @@
 // Simulation logic tests. Run: npm.cmd test   (Node strips the TypeScript types; no test library.)
 import assert from 'node:assert/strict'
+import { coolingProgress, coolingLevel, headers, outlets, nozzleY, runoutStart, stripTop, table } from '../src/mill/cooling.ts'
 import { door, firing, hearthStart, skidTop } from '../src/mill/reheating.ts'
 import { PASS_LINE } from '../src/mill/assets.ts'
 import { jets, pinchRadius, pinchX, slabTop, sprayLevel, tipY } from '../src/mill/descaling.ts'
@@ -284,4 +285,48 @@ test('FUR-01: temperature and valve drive firing, never a stopped line', () => {
   assert.equal(firing(snapshot('offline', 20, SIM.seed)), 0)
   furnace.operating = 'stopped'
   assert.equal(firing(s), 0)
+})
+
+test('COL-01: six banks of nine separate streams land within the strip', () => {
+  assert.equal(headers.length, 6)
+  assert.equal(new Set(outlets.map(o => [o.x, o.z].join())).size, 54)
+  assert.ok(nozzleY > stripTop)
+  for (const x of headers) {
+    assert.equal(outlets.filter(o => o.x === x).length, 9)
+    assert.ok(Math.abs(x) + 0.24 < table.length / 2)
+  }
+  for (const { z } of outlets) assert.ok(Math.abs(z) + 0.036 < 0.75)
+})
+
+test('COL-01: run-out roller tops meet the underside of the reduced strip', () => {
+  const marks = layout().filter(m => m.kind === 'table' && m.x >= runoutStart)
+  assert.ok(marks.length >= 18)
+  for (const m of marks) assert.ok(Math.abs(m.y + m.radius - (PASS_LINE - 0.035)) < 1e-9)
+})
+
+test('COL-01: water requires running equipment, flow and valve opening', () => {
+  const s = snapshot('normal', 5, SIM.seed)
+  const col = s.equipment['HSM-COL-01']
+  const initial = coolingLevel(s)
+  assert.ok(initial > 0 && initial <= 1.2)
+  for (const key of ['coolingFlow', 'valvesOpen']) {
+    const metric = col.readings.find(r => r.key === key)
+    const v = metric.value
+    metric.value = v / 2
+    assert.ok(coolingLevel(s) > 0 && coolingLevel(s) < initial)
+    for (const value of [0, -1, null]) {
+      metric.value = value
+      assert.equal(coolingLevel(s), 0)
+    }
+    metric.value = v
+  }
+  assert.equal(coolingLevel(snapshot('offline', 20, SIM.seed)), 0)
+  col.operating = 'stopped'
+  assert.equal(coolingLevel(s), 0)
+})
+
+test('COL-01: the heat tint changes only between the first and last headers', () => {
+  assert.equal(coolingProgress(runoutStart), 0)
+  assert.equal(coolingProgress(table.x), 0.5)
+  assert.equal(coolingProgress(table.x + table.length / 2), 1)
 })

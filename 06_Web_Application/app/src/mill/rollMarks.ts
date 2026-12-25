@@ -1,3 +1,4 @@
+import { rollerY } from './cooling.ts'
 // Where the index marks sit and which way each one turns. Pure data: no three.js or React,
 // so the rotation directions can be unit tested.
 //
@@ -79,7 +80,7 @@ export const roughRolls: Mark[] = train.map(({ kind, turn }, i) => {
 export function layout(): Mark[] {
   // Table rollers carry the strip on their tops, so they turn clockwise.
   const table = Array.from({ length: 60 }, (_, i): Mark => ({
-    kind: 'table', x: -15 + i * 0.55, y: PASS_LINE - 0.21, z: 0.86, radius: 0.14, length: 0.24, thickness: 0.045, speed: -4,
+    kind: 'table', x: -15 + i * 0.55, y: rollerY(-15 + i * 0.55), z: 0.86, radius: 0.14, length: 0.24, thickness: 0.045, speed: -4,
   }))
   const coiler = assets.find((a) => a.id === 'HSM-COIL-01')!
   return [

@@ -1,8 +1,9 @@
+import { coolingProgress, headers, rollerY, table } from './cooling.ts'
 import { hearthStart } from './reheating.ts'
 import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react'
-import { BoxGeometry, CatmullRomCurve3, CanvasTexture, MathUtils, MeshBasicMaterial, RepeatWrapping, SRGBColorSpace, Vector3, type Group, type Light, type Mesh, type MeshStandardMaterial, type PerspectiveCamera } from 'three'
+import { BoxGeometry, Float32BufferAttribute, CatmullRomCurve3, CanvasTexture, MathUtils, MeshBasicMaterial, RepeatWrapping, SRGBColorSpace, Vector3, type Group, type Light, type Mesh, type MeshStandardMaterial, type PerspectiveCamera } from 'three'
 import { simStore } from '../sim/store.ts'
 import { assets, equipment, findEquipment, isStand, PASS_LINE, stands, type EquipmentId } from './assets.ts'
 import { bearingPose, journeyPose, poseFor, type Pose } from './camera'
@@ -44,7 +45,7 @@ function Table() {
   const model = useF4Model()
   const rollers: V3[] = range(-15, 17.6, 0.55)
     .filter((x) => outsideRougher(x) && (!model || outsideBank(x)))
-    .map((x) => [x, PASS_LINE - 0.21, 0])
+    .map((x) => [x, rollerY(x), 0])
   // side beams as [centre, length]
   const spans = [[-15.1, ROUGH_X - 1.04], [ROUGH_X + 1.04, model ? entry : 17.7]]
   if (model) spans.push([exit, 17.7])
@@ -109,14 +110,19 @@ function stripProfile() {
   const sections = [
     [hearthStart, -0.07, 0.17],
     ...bite.map(([dx, bottom, top]) => [ROUGH_X + dx, bottom, top]),
+    ...headers.map(x => [table.x + x, -0.035, 0.035]),
     [18.85, -0.035, 0.035],
   ]
   const g = new BoxGeometry(1, 1, 1.5, sections.length - 1)
   const { position, uv } = g.attributes
+  const tint = new Float32BufferAttribute(new Float32Array(position.count * 3), 3)
+  g.setAttribute('color', tint)
   for (let i = 0; i < position.count; i++) {
     const index = Math.round((position.getX(i) + 0.5) * (sections.length - 1))
     const [x, low, high] = sections[index]
     position.setXY(i, x, PASS_LINE + (position.getY(i) > 0 ? high : low))
+    const heat = 1 - coolingProgress(x)
+    tint.setXYZ(i, 0.42 + 0.58 * heat, 0.065 + 0.935 * heat ** 2, 0.12 + 0.88 * heat ** 2)
     uv.setX(i, (x + 15.25) / 34.1)
   }
   g.computeVertexNormals()
@@ -126,7 +132,7 @@ const stripGeometry = stripProfile()
 
 /** Hot slab, then thinner strip, from inside the furnace to the coil. */
 function Strip({ moving }: { moving: boolean }) {
-  const material = useMemo(() => new MeshBasicMaterial({ map: stripTexture(), toneMapped: false, fog: false }), [])
+  const material = useMemo(() => new MeshBasicMaterial({ map: stripTexture(), vertexColors: true, toneMapped: false, fog: false }), [])
   useEffect(
     () => () => {
       material.map?.dispose()
