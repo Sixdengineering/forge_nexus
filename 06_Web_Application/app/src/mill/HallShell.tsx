@@ -6,7 +6,7 @@ import { MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three'
 import { corrugated, glazing, random } from '../campus/textures.ts'
 import { assets, stands } from './assets.ts'
 import { Box, Cyl, Repeated } from './Equipment'
-import { F4_X, useF4Model } from './f4.ts'
+import { useF4Model } from './f4.ts'
 import { HALL } from './hall.ts'
 import { mat, unitCylinder } from './materials'
 import { grating, wetConcrete } from './surfaces.ts'
@@ -66,8 +66,8 @@ function StandPlatforms() {
   const model = !!useF4Model()
   const { posts, long, short } = useMemo(() => {
     const rougher = assets.find((a) => a.id === 'HSM-RGH-01')!
-    // the F4 model brings its own platform
-    const tops = [{ x: rougher.x + 0.35, y: 4.13 }, ...stands.filter((s) => !model || s.x !== F4_X).map((s) => ({ x: s.x, y: 3.9 }))]
+    // each loaded stand brings its platform
+    const tops = [{ x: rougher.x + 0.35, y: 4.13 }, ...(model ? [] : stands).map((s) => ({ x: s.x, y: 3.9 }))]
     return {
       posts: tops.flatMap(({ x, y }) => [-0.78, 0.78].flatMap((dx) => [-1.45, 1.45].map((z) => [x + dx, y + 0.28, z] as V3))),
       long: tops.flatMap(({ x, y }) => [-1.45, 1.45].map((z) => [x, y + 0.56, z] as V3)),

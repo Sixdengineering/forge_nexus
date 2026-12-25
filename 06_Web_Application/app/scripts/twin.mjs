@@ -153,9 +153,24 @@ try {
   }
   const drawn = await spin()
   const want = { table: -1, backupLower: 1, workLower: -1, workUpper: 1, backupUpper: -1, coil: -1 }
-  // the F4 model turns its own rolls, so it draws none of its four marks or the three table rollers it replaces
+  // 42 table rollers, four rougher marks and one coiler mark remain when the bank loads
   const onModel = await js("document.querySelector('.stage').dataset.f4 === 'model'")
-  check(drawn.length === (onModel ? 78 : 85) && drawn.every((m) => m.turn === want[m.kind]), 'drawn marks turn correctly: work rolls counter-rotate, backups oppose them')
+  check(drawn.length === (onModel ? 47 : 85) && drawn.every((m) => m.turn === want[m.kind]), 'drawn marks turn correctly: work rolls counter-rotate, backups oppose them')
+
+  if (onModel) {
+    const before = await js('window.__bank()')
+    await sleep(180)
+    const after = await js('window.__bank()')
+    const turns = after.map((row, i) => row.map((angle, j) => {
+      const delta = angle - before[i][j]
+      return Math.atan2(Math.sin(delta), Math.cos(delta))
+    }))
+    check(turns.length === 5 && turns.every((row, i) =>
+      row.map(Math.sign).join() === '1,-1,1,-1,-1,1' &&
+      Math.abs(row[4] - row[1]) < 1e-5 && Math.abs(row[5] - row[2]) < 1e-5 &&
+      (!i || row[0] > turns[i - 1][0])),
+      'F1–F5: twenty rolls counter-rotate in pairs, ten spindles follow work rolls and speeds rise downstream')
+  }
 
   for (const standId of STANDS) {
     const before = await js('window.__mill.camera()')
@@ -247,8 +262,10 @@ try {
   state = await sim()
   check(state.alerts.join() === 'HSM-FM-F3:offline' && !state.running, `offline: only F3 flagged and line stopped (${state.alerts})`)
   const stopped = await js('window.__motion()')
+  const held = await js('JSON.stringify(window.__bank?.())')
   await sleep(2000)
   check((await js('window.__motion()')) === stopped, 'offline: rollers and coil stand still')
+  if (onModel) check(held === await js('JSON.stringify(window.__bank())'), 'offline: all five detailed stands stop')
   check((await chips()) === 'Unavailable/Stopped' && (await alertPins()).join() === 'HSM-FM-F3:offline', 'offline: line stopped; only F3 raises an event')
   check((await pinText('HSM-FM-01')).includes('Finishing mill · Stopped'), 'offline: finishing mill label reads Stopped')
   await sleep(900)

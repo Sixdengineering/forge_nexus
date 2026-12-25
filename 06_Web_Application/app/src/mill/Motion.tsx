@@ -5,15 +5,15 @@ import { useEffect, useMemo, useRef } from 'react'
 import { InstancedMesh, MeshBasicMaterial, Object3D } from 'three'
 import { simStore } from '../sim/store.ts'
 import { layout } from './rollMarks.ts'
-import { F4_X, useF4Model } from './f4.ts'
+import { outsideBank, useF4Model } from './f4.ts'
 import { unitBox } from './materials'
 
 /** One instanced draw call: index marks on roll ends and the coil face, turning with the line. */
 export function Spinners({ animate }: { animate: boolean }) {
-  // The F4 model has static bearing covers and turns its own rolls, so it takes no marks.
+  // The bank turns its own rolls and replaces table rollers within its footprint.
   const model = !!useF4Model()
   const marks = useMemo(
-    () => layout().filter((m) => !model || (m.kind === 'table' ? Math.abs(m.x - F4_X) > 0.75 : m.x !== F4_X)),
+    () => layout().filter((m) => !model || outsideBank(m.x)),
     [model],
   )
   const ref = useRef<InstancedMesh>(null)

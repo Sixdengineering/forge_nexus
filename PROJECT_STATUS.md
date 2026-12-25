@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
-Started as a planning/startup kit. As of 2026-12-24 a local website with an interactive 3D line and simulated digital twin behaviour (M1C) exists; no Blender asset, accounts or public hosting.
+FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M3A.4 F4 inspection refinements applied and verified locally (2026-12-25), awaiting review. M3B NOT started.
-Next action: run the site, open #/line, and inspect F4.
-Decisions pending: M3A.4 review; F4 rotation cue; whether other stands adopt the Blender model; performance check on an ordinary laptop and real phone; origin/licence of images; project licence.
+Current gate: M3B finishing mill implemented and tested with software WebGL (2026-12-25).
+Next action: verify on the RTX 5080 and record timing and visual results.
+Pending: ordinary laptop and physical phone performance, image provenance and project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -99,3 +99,6 @@ Only finishing stand F4 now uses the Blender model, loaded on demand (line view 
 ## M3A.4 — 2026-12-25
 Refined F4 inspection lighting, framing, bearing ring and interactive temperature label. Build, 21 unit tests and targeted Chromium checks passed. See 08_Checkpoints/M3A.4_2026-12-25/CHECKPOINT.md for scope and limitations. No deployment.
 Verified after applying the patch on RTX 5080, headless Edge: build, unit 21/21, inspection 27/27, simulation UI 107/107, line 74/74, console clean. Homepage suite, physical phones and GPU timings not run.
+
+## M3B — 2026-12-25
+F1–F5 share the Blender asset, with distinct badges, rotating paint marks, batched neighbours and independent F4 inspection. See 08_Checkpoints/M3B_2026-12-25/CHECKPOINT.md.

@@ -12,7 +12,7 @@ import { HallShell } from './HallShell'
 import { HealthMarkers } from './Health'
 import { mat, unitBox, unitCylinder } from './materials'
 import { Spinners } from './Motion'
-import { F4_X, requestF4, useF4Model } from './f4.ts'
+import { entry, exit, outsideBank, requestF4, useF4Model } from './f4.ts'
 
 type V3 = [number, number, number]
 
@@ -38,19 +38,19 @@ const range = (from: number, to: number, step: number) =>
 
 /** Roller table carrying the material. The hall around it is in HallShell. */
 function Table() {
-  // inside the F4 model the table stops short, where its work rolls carry the strip
+  // The loaded bank has integrated supports and work rolls.
   const model = useF4Model()
   const rollers: V3[] = range(-15, 17.6, 0.55)
-    .filter((x) => !model || Math.abs(x - F4_X) > 0.75)
+    .filter((x) => !model || outsideBank(x))
     .map((x) => [x, PASS_LINE - 0.21, 0])
   // side beams as [centre, length]
-  const beams = model ? [[(-15.1 + F4_X - 0.75) / 2, F4_X - 0.75 + 15.1], [(F4_X + 0.75 + 17.7) / 2, 17.7 - F4_X - 0.75]] : [[1.3, 32.8]]
-  const legs: V3[] = range(-15, 17.4, 2.7).flatMap((x) => [-0.92, 0.92].map((z) => [x, 0.45, z] as V3))
+  const beams = model ? [[(-15.1 + entry) / 2, entry + 15.1], [(exit + 17.7) / 2, 17.7 - exit]] : [[1.3, 32.8]]
+  const legs: V3[] = range(-15, 17.4, 2.7).filter((x) => !model || outsideBank(x)).flatMap((x) => [-0.92, 0.92].map((z) => [x, 0.45, z] as V3))
   return (
     <group>
       <Repeated key={rollers.length} positions={rollers} scale={[0.14, 1.7, 0.14]} rotation={[Math.PI / 2, 0, 0]} material={mat.steel} geometry={unitCylinder} />
       {[-0.95, 0.95].flatMap((z) => beams.map(([x, length]) => <Box key={`${z}${x}`} p={[x, PASS_LINE - 0.33, z]} s={[length, 0.2, 0.14]} m={mat.dark} />))}
-      <Repeated positions={legs} scale={[0.16, 0.9, 0.16]} material={mat.dark} />
+      <Repeated key={`legs-${legs.length}`} positions={legs} scale={[0.16, 0.9, 0.16]} material={mat.dark} />
     </group>
   )
 }
@@ -439,7 +439,7 @@ export function LineLights({ level }: { level?: RefObject<number> }) {
         <color attach="background" args={['#34363d']} />
         <Lightformer intensity={2} position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={[40, 4, 1]} />
         <Lightformer intensity={3} color="#ffd2a0" position={[-6, 6, 10]} scale={[24, 0.8, 1]} />
-        <Lightformer intensity={1.2} position={[4, 2.5, 12]} scale={[30, 3, 1]} />
+        <Lightformer intensity={1.65} position={[1, 3.4, 12]} scale={[30, 3, 1]} />
         <Lightformer intensity={1.1} color="#8fbcff" position={[0, 6, -14]} scale={[40, 3, 1]} />
         <Lightformer intensity={1.4} color="#ffa45c" position={[-20, 2, 3]} rotation-y={Math.PI / 2} scale={[10, 3, 1]} />
       </Environment>
