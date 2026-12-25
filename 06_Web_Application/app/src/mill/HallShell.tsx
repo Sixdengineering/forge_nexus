@@ -16,20 +16,20 @@ const range = (from: number, to: number, step: number) =>
   Array.from({ length: Math.floor((to - from) / step + 0.001) + 1 }, (_, i) => from + i * step)
 
 const L = HALL.halfLength
-const COLUMN_X = range(-L + 0.2, L - 0.2, (2 * L - 0.4) / 8)
+const COLUMN_X = range(-L + 0.2, L - 0.2, (2 * L - 0.4) / 14)
 
 function useHallMaterials() {
   const materials = useMemo(() => {
     const std = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ fog: false, ...p })
     const sheet = corrugated('#3e4b58', 31)
-    sheet.repeat.set(16, 3)
+    sheet.repeat.set(29, 5)
     const panes = glazing()
-    panes.repeat.set(3, 1)
+    panes.repeat.set(6, 1)
     const floor = wetConcrete()
     return {
       wall: std({ map: sheet, roughness: 0.72, metalness: 0.4 }),
       // the dusk sky seen through industrial glazing; the panes are warm, so the tint must be strongly blue
-      window: std({ map: panes, emissiveMap: panes, color: '#20242c', emissive: '#5081ff', emissiveIntensity: 1.25, roughness: 0.25 }),
+      window: std({ map: panes, emissiveMap: panes, color: '#20242c', emissive: '#518aff', emissiveIntensity: .88, roughness: 0.25 }),
       floor: std({ map: floor.map, roughnessMap: floor.roughness, roughness: 1, metalness: 0.09 }),
       column: std({ color: '#3b424c', roughness: 0.55, metalness: 0.65 }),
       grate: std({ map: grating(), roughness: 0.6, metalness: 0.7 }),
@@ -89,7 +89,6 @@ export function HallShell() {
   const planes = useMemo(
     () => ({
       back: new PlaneGeometry(2 * L, HALL.height),
-      end: new PlaneGeometry(HALL.front - HALL.back, HALL.height),
       window: new PlaneGeometry(2 * L - 2, 1.7),
     }),
     [],
@@ -124,10 +123,7 @@ export function HallShell() {
       ))}
 
       <mesh geometry={planes.back} material={m.wall} position={[0, HALL.height / 2, HALL.back]} />
-      {[-1, 1].map((side) => (
-        <mesh key={side} geometry={planes.end} material={m.wall} position={[side * L, HALL.height / 2, (HALL.back + HALL.front) / 2]} rotation={[0, (-side * Math.PI) / 2, 0]} />
-      ))}
-      {[5.7, 8.2].map((y) => (
+      {[5.7, 8.2, 12.4, 15.7].map((y) => (
         <mesh key={y} geometry={planes.window} material={m.window} position={[0, y, HALL.back + 0.04]} />
       ))}
 
@@ -141,8 +137,8 @@ export function HallShell() {
       <Box p={[0, HALL.height - 0.05, HALL.back + 0.4]} s={[2 * L, 0.3, 0.3]} m={m.column} />
 
       {/* overhead crane: runway beam, box girder, trolley, operator cab and hook */}
-      <Box p={[0, 7.1, HALL.back + 0.75]} s={[2 * L - 1, 0.28, 0.35]} m={m.crane} />
-      <group position={[0, 0, -5.4]}>
+      <Box p={[0, 10.9, HALL.back + 0.75]} s={[2 * L - 1, 0.28, 0.35]} m={m.crane} />
+      <group position={[0, 3.8, HALL.back + 3.55]}>
         <Box p={[13, 7.55, 0]} s={[25, 0.62, 0.55]} m={m.crane} />
         <Box p={[13, 8.05, 0]} s={[25, 0.08, 0.7]} m={m.crane} />
         {[0.7, 25.3].map((x) => (
@@ -175,9 +171,6 @@ export function HallShell() {
       ))}
       <Repeated positions={cabinets} scale={[1.4, 1.5, 0.7]} material={m.column} />
       <Repeated positions={cabinets.map((p) => [p[0] + 0.3, 1.2, p[2] + 0.37] as V3)} scale={[0.16, 0.16, 0.03]} material={mat.lamp} />
-
-      {/* finished coils waiting at the delivery end */}
-      <Repeated positions={[[24.6, 0.9, -3.4], [26.6, 0.9, -3.4], [25.6, 0.9, -5.4]]} scale={[0.9, 1.5, 0.9]} rotation={[Math.PI / 2, 0, 0]} material={mat.coil} geometry={unitCylinder} />
 
       {/* high-bay lamps */}
       <Repeated positions={lamps} scale={[0.42, 0.3, 0.42]} material={m.column} geometry={unitCylinder} />

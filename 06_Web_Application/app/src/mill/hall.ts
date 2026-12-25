@@ -1,3 +1,12 @@
-// Dimensions of the cut-away hall around the line, in line coordinates (floor top at y = 0).
-// The campus building is sized to enclose it, so roof and walls open onto this interior.
-export const HALL = { halfLength: 29, back: -9.2, front: 7.6, height: 10.5 }
+import { HSM } from '../campus/layout.ts'
+import { LINE_LIFT } from '../campus/timeline.ts'
+
+// One uniform conversion for the hall, the mill, its lights and both cameras.
+// The operating line occupies the central part of the long building.
+export const MILL_SCALE = HSM.w / 108
+export const HALL = {
+  halfLength: (HSM.w / 2 - .65) / MILL_SCALE,
+  back: (HSM.z - HSM.d / 2 + .55) / MILL_SCALE,
+  front: (HSM.z + HSM.d / 2 - .55) / MILL_SCALE,
+  height: (HSM.h - LINE_LIFT - .45) / MILL_SCALE,
+}

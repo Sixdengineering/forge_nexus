@@ -33,3 +33,15 @@ test('every value moves one way and smoothly, so scrolling back reverses it', ()
     }
   }
 })
+
+import { HSM } from '../src/campus/layout.ts'
+import { LINE_LIFT } from '../src/campus/timeline.ts'
+import { HALL, MILL_SCALE } from '../src/mill/hall.ts'
+
+test('the revealed mill fits between the campus walls and below its roof', () => {
+  assert.ok(HALL.halfLength * MILL_SCALE + .3 < HSM.w / 2)
+  assert.ok(HALL.back * MILL_SCALE > HSM.z - HSM.d / 2)
+  assert.ok(HALL.front * MILL_SCALE < HSM.z + HSM.d / 2)
+  assert.ok(HALL.height * MILL_SCALE + LINE_LIFT < HSM.h)
+  assert.ok(HALL.back < -14 && HALL.front > 13 && HALL.halfLength > 42)
+})

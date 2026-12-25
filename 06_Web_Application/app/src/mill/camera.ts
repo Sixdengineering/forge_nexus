@@ -63,8 +63,13 @@ export function bearingPose(width: number, height: number, model = false): Pose 
   return { target, position: target.clone().addScaledVector(back, distance) }
 }
 
-/** Room kept above the line for the text of the journey's closing chapter. */
-export const journeyPose = (width: number, height: number) => poseFor(null, width, height, width / height < 0.8 ? 0.34 : 0.4)
+/** Look down the aisles before moving in to the equipment controls. */
+export function journeyPose(width: number, height: number): Pose {
+  const aspect = width / height
+  const portrait = aspect < .9
+  return fit(new Vector3(-32, 0, -3), new Vector3(34, 10, 5),
+    portrait ? -66 : -39, portrait ? 23 : 13, aspect, portrait ? .19 : .06)
+}
 
 export function poseFor(selected: EquipmentId | null, width: number, height: number, headroom?: number): Pose {
   const aspect = width / height
@@ -72,8 +77,8 @@ export function poseFor(selected: EquipmentId | null, width: number, height: num
   const asset = equipment.find((a) => a.id === selected)
   if (!asset) {
     // Portrait screens look further down the line so it recedes instead of shrinking.
-    const [az, el] = aspect < 0.8 ? [-62, 27] : narrow ? [-42, 21] : [-17, 15]
-    return fit(new Vector3(-23, 0, -2), new Vector3(22, 4.6, 2.4), az, el, aspect, headroom ?? (narrow ? 0.18 : 0.3))
+    const [az, el] = aspect < 0.8 ? [-62, 27] : narrow ? [-46, 19] : [-31, 12]
+    return fit(new Vector3(-25, 0, -2), new Vector3(24, 5.5, 2.4), az, el, aspect, headroom ?? (narrow ? 0.18 : 0.3))
   }
   if (selected === 'HSM-COIL-01') {
     return fit(new Vector3(asset.x - 2, 0, -1.68), new Vector3(asset.x + 2, 2.32, 1.82),

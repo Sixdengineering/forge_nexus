@@ -1,3 +1,4 @@
+import { MILL_SCALE } from '../mill/hall.ts'
 // One canvas and one camera for the whole journey: campus, approach, roof and wall opening, and
 // the production line inside the hall. Without `progress` it is the free campus view.
 import { OrbitControls } from '@react-three/drei'
@@ -16,7 +17,7 @@ import { LINE_LIFT, ramp, timeline, type Shot } from './timeline.ts'
 // Aimed above the mill so the horizon and sunset stay in frame.
 const FOCUS = new Vector3(HSM.x, 9, HSM.z)
 // The campus is framed on the middle of its plate.
-const SITE = new Vector3(3, 0, -5)
+const SITE = new Vector3(-6, 3, -5)
 const CAMPUS_FOV = 40
 const LINE_FOV = 30
 
@@ -34,11 +35,10 @@ function views(width: number, height: number) {
   const stretch = narrow ? 1.75 : Math.max(1, 1.6 / aspect)
   const line = journeyPose(width, height)
   const lift = new Vector3(0, LINE_LIFT, 0)
-  const end = { position: line.position.clone().add(lift), target: line.target.clone().add(lift) }
-  const near = pose(narrow ? -64 : -36, 29, 156 * stretch, SITE)
+  const end = { position: line.position.clone().multiplyScalar(MILL_SCALE).add(lift), target: line.target.clone().multiplyScalar(MILL_SCALE).add(lift) }
+  const near = pose(narrow ? -64 : -36, 24, 129 * stretch, SITE)
   // Closer and higher, so the roof clears the view and the floor of the hall opens up.
-  const offset = end.position.clone().sub(end.target)
-  const approach = end.target.clone().add(offset.multiplyScalar(1.25)).add(new Vector3(0, offset.length() * 0.12, 0))
+  const approach = pose(narrow ? -64 : -31, 28, 92 * stretch, new Vector3(0, 3, HSM.z))
   return { near, approach, end }
 }
 
@@ -153,9 +153,11 @@ function Reveal({ progress, shot, reducedMotion }: { progress: RefObject<number>
   }, -1)
   return (
     <>
-      <LineLights level={studio} />
-      <group ref={line} position={[0, LINE_LIFT, 0]}>
-        <LineModel animate={!reducedMotion} />
+      <group position={[0, LINE_LIFT, 0]} scale={MILL_SCALE}>
+        <LineLights level={studio} />
+      </group>
+      <group ref={line} position={[0, LINE_LIFT, 0]} scale={MILL_SCALE}>
+        <LineModel studio={studio} animate={!reducedMotion} />
       </group>
     </>
   )
@@ -184,7 +186,7 @@ function Anchors({ label, heading, snapshot, onReady }: CampusProps) {
           const { camera, size } = get()
           camera.updateMatrixWorld()
           const points = [0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
-            new Vector3(a.x + (i & 1 ? a.length : -a.length) / 2, LINE_LIFT + (i & 2 ? a.height * 0.9 : 0), i & 4 ? 1.4 : -1.4).project(camera),
+            new Vector3(a.x + (i & 1 ? a.length : -a.length) / 2, i & 2 ? a.height * 0.9 : 0, i & 4 ? 1.4 : -1.4).multiplyScalar(MILL_SCALE).setY(LINE_LIFT + (i & 2 ? a.height * .9 * MILL_SCALE : 0)).project(camera),
           )
           const xs = points.map((q) => ((q.x + 1) / 2) * size.width)
           const ys = points.map((q) => ((1 - q.y) / 2) * size.height)

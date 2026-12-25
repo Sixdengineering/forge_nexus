@@ -1,3 +1,6 @@
+import { MILL_SCALE } from './hall.ts'
+import { Film } from './Film'
+import { FactoryBays } from './FactoryBays'
 import { coilX, coilY, radius, wrap } from './coiling.ts'
 import { stripTint } from './heatTint.ts'
 import { random } from '../campus/textures.ts'
@@ -23,6 +26,7 @@ import { entry, exit, outsideBank, requestF4, useF4Model } from './f4.ts'
 type V3 = [number, number, number]
 
 export type SceneProps = {
+  shot: number
   selected: EquipmentId | null
   onSelect: (id: EquipmentId) => void
   /** Changes whenever the camera should return to the pose for the current selection. */
@@ -152,7 +156,7 @@ function stripProfile() {
 const stripGeometry = stripProfile()
 
 /** Hot slab, then thinner strip, from inside the furnace to the coil. */
-function Strip({ moving }: { moving: boolean }) {
+function Strip({ moving, scale = 1 }: { moving: boolean; scale?: number }) {
   const spill = useRef<Group>(null)
   const material = useMemo(() => new MeshBasicMaterial({ map: stripTexture(), vertexColors: true, toneMapped: false, fog: false }), [])
   useEffect(
@@ -177,7 +181,7 @@ function Strip({ moving }: { moving: boolean }) {
       <group ref={spill}>
         {[-10, 0, 10].map(x => (
           <pointLight key={x} position={[x, PASS_LINE + 0.38, 1]} color="#ff812b"
-            userData={{ running: x === 10 ? 7 : 12 }} distance={8} />
+            userData={{ running: (x === 10 ? 10 : 19) * scale ** 2 }} distance={8 * scale} />
         ))}
       </group>
     </group>
@@ -253,7 +257,7 @@ function limit(orbit: ComponentRef<typeof OrbitControls>, close: boolean) {
   orbit.maxPolarAngle = close ? 1.55 : 1.44
 }
 
-function CameraRig({ selected, bearing, resetCount, reducedMotion, arrive }: Pick<SceneProps, 'selected' | 'bearing' | 'resetCount' | 'reducedMotion' | 'arrive'>) {
+function CameraRig({ shot, selected, bearing, resetCount, reducedMotion, arrive }: Pick<SceneProps, 'selected' | 'bearing' | 'resetCount' | 'reducedMotion' | 'arrive' | 'shot'>) {
   // Arrival from the journey: start by drawing exactly the part of the journey's last frame that
   // this canvas covers, then ease to this view's own framing.
   const arrival = useRef(arrive ? { ...arrive, frames: 0, t: 0 } : null)
@@ -272,7 +276,7 @@ function CameraRig({ selected, bearing, resetCount, reducedMotion, arrive }: Pic
   useEffect(() => {
     const orbit = controls.current
     if (!orbit) return
-    if (arrival.current && !selected) {
+    if (arrival.current && !selected && !shot) {
       limit(orbit, false)
       return
     }
@@ -280,7 +284,9 @@ function CameraRig({ selected, bearing, resetCount, reducedMotion, arrive }: Pic
     ;(camera as PerspectiveCamera).clearViewOffset()
     ;(camera as PerspectiveCamera).aspect = size.width / size.height
     ;(camera as PerspectiveCamera).updateProjectionMatrix()
-    const to = bearing ? bearingPose(size.width, size.height, closeOnModel) : poseFor(selected, size.width, size.height)
+    const to = shot === 1 ? { position: new Vector3(-15, 3.45, 9.55), target: new Vector3(-3.2, 2.2, 0) }
+      : shot === 3 ? { position: new Vector3(25, 3.72, 8.75), target: new Vector3(18.4, 1.35, 0) }
+      : bearing ? bearingPose(size.width, size.height, closeOnModel) : poseFor(selected, size.width, size.height, shot === 2 ? .12 : undefined)
     orbit.maxDistance = Math.max(70, poseFor(null, size.width, size.height).position.distanceTo(to.target) * 1.35)
     const before = last.current
     last.current = { selected, bearing, resetCount }
@@ -309,7 +315,7 @@ function CameraRig({ selected, bearing, resetCount, reducedMotion, arrive }: Pic
       limit(orbit, true)
     }
     invalidate()
-  }, [selected, bearing, closeOnModel, resetCount, size.width, size.height, reducedMotion, camera, invalidate])
+  }, [shot, selected, bearing, closeOnModel, resetCount, size.width, size.height, reducedMotion, camera, invalidate])
 
   useFrame((_, delta) => {
     const from = arrival.current
@@ -466,14 +472,15 @@ export function LineLights({ level }: { level?: RefObject<number> }) {
     if (!level) return
     for (const light of lights.current!.children as Light[]) light.intensity = light.userData.full * level.current
   })
+  const scale = level ? MILL_SCALE : 1
   const at = (full: number) => ({ userData: { full }, intensity: level ? 0 : full })
   return (
     <>
       <group ref={lights}>
-        <hemisphereLight args={['#bad7f6', '#54463c']} {...at(1.65)} />
+        <hemisphereLight args={['#bad7f6', '#54463c']} {...at(.72)} />
         <directionalLight
-          {...at(3.05)}
-          position={[-13, 20, 14]}
+          {...at(1.76)}
+          position={[-21, 19, 7]}
           color="#fff0da"
           castShadow
           shadow-mapSize={[2048, 2048]}
@@ -486,14 +493,14 @@ export function LineLights({ level }: { level?: RefObject<number> }) {
           shadow-bias={-0.0005}
           shadow-normalBias={0.05}
         />
-        <directionalLight {...at(1.65)} position={[20, 9, -6]} color="#96caff" />
-        <pointLight {...at(62)} position={[-9, 8.2, -3.4]} color="#ffcf94" distance={22} />
-        <pointLight {...at(62)} position={[11, 8.2, -3.4]} color="#ffcf94" distance={22} />
-        <pointLight {...at(26)} position={[-18.5, 2.2, 3.6]} color="#ff7a1e" distance={11} />
+        <directionalLight {...at(2.25)} position={[8, 19, -15]} color="#c6e0ff" />
+        <pointLight {...at(110 * scale ** 2)} position={[-9, 8.2, -3.4]} color="#ffcf94" distance={22 * scale} />
+        <pointLight {...at(110 * scale ** 2)} position={[11, 8.2, -3.4]} color="#ffcf94" distance={22 * scale} />
+        <pointLight {...at(26 * scale ** 2)} position={[-18.5, 2.2, 3.6]} color="#ff7a1e" distance={11 * scale} />
       </group>
       {/* Built from light panels, so no HDR file is downloaded. The narrow strips give steel its highlights. */}
       <Environment resolution={128} frames={1}>
-        <color attach="background" args={['#303946']} />
+        <color attach="background" args={['#1e2329']} />
         <Lightformer intensity={3.4} color="#e9f3ff" position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={[40, 4, 1]} />
         <Lightformer intensity={3} color="#ffd2a0" position={[-6, 6, 10]} scale={[24, 0.8, 1]} />
         <Lightformer intensity={2.4} color="#d4e6ff" position={[1, 3.4, 12]} scale={[30, 2, 1]} />
@@ -507,17 +514,18 @@ export function LineLights({ level }: { level?: RefObject<number> }) {
 const ignore = () => {}
 
 /** The machinery and its live behaviour, without camera, lights or selection. */
-export function LineModel({ animate }: { animate: boolean }) {
+export function LineModel({ animate, studio }: { animate: boolean; studio: RefObject<number> }) {
   return (
     <>
       <Shadows>
         <Surroundings animate={animate} />
         <Sections selected={null} onSelect={ignore} />
       </Shadows>
-      <Strip moving={animate} />
+      <FactoryBays studio={studio} />
+      <Strip moving={animate} scale={MILL_SCALE} />
       <Spinners animate={animate} />
       <HealthMarkers />
-      <ContactShadows position={[0, 0.012, -0.4]} scale={[50, 11]} resolution={1024} far={5} blur={1.4} opacity={0.65} frames={1} />
+      <ContactShadows position={[0, 0.012, -0.4]} scale={[50, 11]} resolution={1024} far={5} blur={1.4} opacity={0.88} frames={1} />
     </>
   )
 }
@@ -534,12 +542,14 @@ export default function Scene(props: SceneProps) {
         <Surroundings animate={!props.reducedMotion} />
         <Sections selected={props.selected} onSelect={props.onSelect} />
       </Shadows>
+      <FactoryBays />
       <Strip moving={!props.reducedMotion} />
       <Spinners animate={!props.reducedMotion} />
       <HealthMarkers inspected={props.selected} />
       {props.selected && <Highlight id={props.selected} />}
       <Inspection selected={props.selected} bearing={props.bearing} animate={!props.reducedMotion} callout={props.callout} />
-      <ContactShadows position={[0, 0.012, -0.4]} scale={[50, 11]} resolution={1024} far={5} blur={1.4} opacity={0.65} frames={1} />
+      <ContactShadows position={[0, 0.012, -0.4]} scale={[50, 11]} resolution={1024} far={5} blur={1.4} opacity={0.88} frames={1} />
+      {props.shot > 0 && <Film />}
       <CameraRig {...props} />
       <LabelAnchors {...props} />
       <Probe onReady={props.onReady} renders={renders} />

@@ -39,7 +39,7 @@ export function wetConcrete() {
   const roughness = canvasTexture(512, 43, false, (g, next) => {
     g.fillStyle = '#c8c8c8'
     g.fillRect(0, 0, 512, 512)
-    for (let i = 0; i < 60; i++) blot(g, next() * 512, next() * 512, 14 + next() * 56, 'rgba(70,70,70,0.9)')
+    for (let i = 0; i < 60; i++) blot(g, next() * 512, next() * 512, 14 + next() * 56, 'rgba(103,103,103,0.72)')
   })
   // Match the 58.6 × 16.8 floor instead of stretching one square across it.
   map.repeat.set(3.5, 1)

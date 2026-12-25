@@ -1,9 +1,10 @@
+import { district } from './district.ts'
 // Original procedural campus. One component per module; positions come from layout.ts.
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import {
-  BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, LineBasicMaterial,
-  IcosahedronGeometry, InstancedMesh, LatheGeometry, MeshBasicMaterial, MeshStandardMaterial, Object3D, Shape, Sprite, SpriteMaterial,
+  BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry,
+  InstancedMesh, LatheGeometry, MeshBasicMaterial, MeshStandardMaterial, Object3D, Shape, Sprite, SpriteMaterial,
   Color, Vector2, type DirectionalLight, type FogExp2, type Group, type HemisphereLight, type Material, type PointLight,
 } from 'three'
 import { chimneys, coolingTowers, HSM, pipeRuns, RAIL_Z, roads, tanks, warehouses, type Block } from './layout.ts'
@@ -29,10 +30,10 @@ function useMaterials() {
     const std = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ transparent: true, ...p })
     const glass = glazing()
     return {
-      wall: std({ map: corrugated('#aab0ba', 2), roughness: 0.62, metalness: 0.45 }),
-      wallWarm: std({ map: corrugated('#b39c8a', 4), roughness: 0.7, metalness: 0.35 }),
-      roof: std({ map: corrugated('#8b929e', 5), roughness: 0.5, metalness: 0.55, side: DoubleSide }),
-      glass: std({ map: glass, emissiveMap: glass, emissive: '#ffffff', emissiveIntensity: 1.25, roughness: 0.3 }),
+      wall: std({ map: corrugated('#79818a', 2), roughness: 0.62, metalness: 0.45 }),
+      wallWarm: std({ map: corrugated('#727570', 4), roughness: 0.7, metalness: 0.35 }),
+      roof: std({ map: corrugated('#586879', 5), roughness: 0.5, metalness: 0.55, side: DoubleSide }),
+      glass: std({ map: glass, emissiveMap: glass, emissive: '#ffffff', emissiveIntensity: .54, roughness: 0.3 }),
       ground: std({ map: concrete(), color: '#6f7482', roughness: 0.95 }),
       road: std({ map: asphalt(), roughness: 0.9 }),
       shell: std({ map: corrugated('#9b948c', 9), roughness: 0.85, side: DoubleSide }),
@@ -41,15 +42,10 @@ function useMaterials() {
       rust: std({ color: '#7a4a35', roughness: 0.75, metalness: 0.4 }),
       red: std({ color: '#a0362c', roughness: 0.6 }),
       pale: std({ color: '#cfc8bc', roughness: 0.7 }),
-      foliage: std({ color: '#3f5236', roughness: 1, flatShading: true }),
-      foliageDeep: std({ color: '#2b4030', roughness: 1, flatShading: true }),
       lamp: new MeshBasicMaterial({ color: '#ffc477', toneMapped: false, transparent: true }),
       beacon: new MeshBasicMaterial({ color: '#ff4b3a', toneMapped: false, transparent: true }),
       cyan: new MeshBasicMaterial({ color: '#47d7ff', toneMapped: false, fog: false, transparent: true }),
       guide: new MeshBasicMaterial({ color: '#47d7ff', toneMapped: false, fog: false, transparent: true }),
-      plate: std({ color: '#3b4352', roughness: 0.8, metalness: 0.2 }),
-      rim: new MeshBasicMaterial({ color: '#8fa0bd', toneMapped: false, transparent: true }),
-      grid: new LineBasicMaterial({ color: '#1c2d4a', transparent: true }),
     }
   }, [])
   useEffect(
@@ -407,49 +403,30 @@ function Road({ x, z, length, width, along, m }: (typeof roads)[number] & { m: M
   return <mesh geometry={geometry} material={m.road} position={[x, along === 'x' ? 0.05 : 0.06, z]} rotation={[0, along === 'x' ? 0 : Math.PI / 2, 0]} receiveShadow />
 }
 
-/** The site plate: its slab and lit edge, a planting belt and street lamps. */
-const PLATE = { x: 3, z: -6, w: 142, d: 90 }
-
 function Plate({ m }: { m: Materials }) {
-  const { trees, crowns, posts, lamps, rim } = useMemo(() => {
-    const next = random(5)
-    const trees: { p: V3; s: V3 }[] = []
-    const crowns: { p: V3; s: V3 }[] = []
-    const { x, z, w, d } = PLATE
-    for (let i = 0; i < 520; i++) {
-      const along = next()
-      const inset = 1.5 + next() * 4
-      const side = i % 4
-      const px = side < 2 ? x - w / 2 + along * w : x + (side === 2 ? -1 : 1) * (w / 2 - inset)
-      const pz = side < 2 ? z + (side === 0 ? -1 : 1) * (d / 2 - inset) : z - d / 2 + along * d
-      // the railway and roads pass through the belt
-      if ((pz > 16 && pz < 35) || Math.abs(px - 14) < 0) continue
-      const s = 0.7 + next() * 0.9
-      if (next() > 0.5) trees.push({ p: [px, s * 1.4, pz], s: [s, s * 2.8, s] })
-      else crowns.push({ p: [px, s, pz], s: [s * 1.2, s * 1.1, s * 1.2] })
-    }
+  const estate = useMemo(district, [])
+  const { posts, lamps } = useMemo(() => {
     const spots = [
       ...Array.from({ length: 22 }, (_, i) => [-64 + i * 6.3, 24] as const),
       ...Array.from({ length: 17 }, (_, i) => [-33 + i * 6, -37.5] as const),
       ...Array.from({ length: 10 }, (_, i) => [-39.5, -44 + i * 6.6] as const),
     ]
     const posts = spots.map(([px, pz]) => ({ p: [px, 1.3, pz] as V3, s: [0.14, 2.6, 0.14] as V3 }))
-    const lamps = spots.map(([px, pz]) => ({ p: [px, 2.75, pz] as V3, s: [0.55, 0.35, 0.55] as V3 }))
-    const rim = [-1, 1].flatMap((side) => [
-      { p: [x, 0.02, z + (side * d) / 2] as V3, s: [w, 0.16, 0.16] as V3 },
-      { p: [x + (side * w) / 2, 0.02, z] as V3, s: [0.16, 0.16, d] as V3 },
-    ])
-    return { trees, crowns, posts, lamps, rim }
+    const lamps = spots.map(([px, pz]) => ({ p: [px, 2.75, pz] as V3, s: [0.27, 0.18, 0.27] as V3 }))
+    return { posts, lamps }
   }, [])
-  const shapes = useMemo(() => ({ cone: new ConeGeometry(1, 1, 6), crown: new IcosahedronGeometry(1, 0) }), [])
   const annexes = useMemo(annexBlocks, [])
   return (
     <group>
-      <mesh geometry={unit} material={m.plate} position={[PLATE.x, -1.62, PLATE.z]} scale={[PLATE.w, 3.2, PLATE.d]} receiveShadow />
-      <Instances items={rim} material={m.rim} />
-      <gridHelper args={[640, 80]} renderOrder={-1} material={m.grid} position={[PLATE.x, -3.3, PLATE.z]} />
-      <Instances items={trees} geometry={shapes.cone} material={m.foliageDeep} />
-      <Instances items={crowns} geometry={shapes.crown} material={m.foliage} />
+      <Instances items={estate.steel} material={m.dark} cast />
+      <Instances items={estate.siding} material={m.wall} cast />
+      <Instances items={estate.roofs} material={m.roof} cast />
+      <Instances items={estate.rail} material={m.steel} />
+      <Instances items={estate.warm} material={m.lamp} />
+      <Instances items={estate.oxide} material={m.rust} cast />
+      <Instances items={estate.paving} material={m.road} />
+      <Instances items={estate.pipes} geometry={round} material={m.steel} />
+      <Instances items={estate.drums} geometry={round} material={m.shell} cast />
       <Instances items={posts} material={m.dark} />
       <Instances items={lamps} material={m.lamp} />
       <Instances items={annexes.bodies} material={m.wall} cast />
@@ -483,7 +460,7 @@ function Outline({ m }: { m: Materials }) {
   const lines = useMemo(() => {
     const bay = d / 4
     const tilt = Math.atan2(1.9, bay)
-    const t = 0.28
+    const t = 0.075
     const out: { p: V3; s: V3; r?: V3 }[] = []
     for (const end of [-1, 1]) {
       const ex = x + end * (w / 2 + 0.15)
@@ -501,7 +478,7 @@ function Outline({ m }: { m: Materials }) {
   return <Instances items={lines} material={m.cyan} />
 }
 
-const HAZE = new Color('#0b1322')
+const HAZE = new Color('#253444')
 const DUSK = new Color('#121c2c')
 
 /** Haze, light and surroundings: sunset over the campus, dissolving into the line view's studio. */
@@ -515,14 +492,14 @@ function Atmosphere({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
   useFrame(({ gl, scene }) => {
     const { studio = 0, roof = 0, wall = 0 } = shot?.current ?? {}
     fog.current!.color.lerpColors(HAZE, DUSK, Math.min(1, studio * 1.8))
-    fog.current!.density = 0.0018 + 0.0764 * studio * studio
+    fog.current!.density = .0054 + .0764 * studio * studio
     sky.current!.intensity = 1.9 * (1 - studio)
     sun.current!.intensity = 2.8 * (1 - studio)
     cool.current!.intensity = 1.3 * (1 - studio)
     lamps.current!.children.forEach((light) => ((light as PointLight).intensity = 45 * (1 - wall)))
     const solid = 1 - ramp(0.55, 1, studio)
     for (const material of Object.values(m)) material.opacity = solid
-    m.cyan.opacity = 1 - Math.max(roof * 1.4 - 0.4, studio)
+    m.cyan.opacity = .48 * (1 - Math.max(roof, studio))
     m.guide.opacity = 1 - ramp(0.8, 1, roof)
     scene.environmentIntensity = studio
     gl.toneMappingExposure = 1.3 - 0.3 * studio
@@ -535,12 +512,12 @@ function Atmosphere({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
   return (
     <>
       <fogExp2 ref={fog} attach="fog" args={['#0b1322', 0.0018]} />
-      <hemisphereLight ref={sky} args={['#9fb2e0', '#5b4634', 1.9]} />
+      <hemisphereLight ref={sky} args={['#a5baca', '#5b4634', 1.9]} />
       <directionalLight
         ref={sun}
         position={[-70, 46, 58]}
         intensity={2.8}
-        color="#ffc690"
+        color="#ffe0b2"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-85}
@@ -552,7 +529,7 @@ function Atmosphere({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
         shadow-bias={-0.0006}
         shadow-normalBias={0.04}
       />
-      <directionalLight ref={cool} position={[60, 40, -30]} intensity={1.3} color="#86a2e4" />
+      <directionalLight ref={cool} position={[60, 40, -30]} intensity={1.3} color="#a2bad0" />
       <group ref={lamps}>
         {[-16, 4, 22].map((x) => (
           <pointLight key={x} position={[x, 3, HSM.d / 2 + 3]} color="#ffab55" intensity={45} distance={17} />
@@ -571,9 +548,9 @@ export default function CampusScene({ animate, shot }: { animate: boolean; shot?
   })
   // The paved site itself, with its own texture scale.
   const pad = useMemo(() => {
-    const g = new BoxGeometry(138, 0.04, 82)
+    const g = new BoxGeometry(1200, 0.04, 1200)
     const uv = g.attributes.uv
-    for (let i = 8; i < 12; i++) uv.setXY(i, uv.getX(i) * 9, uv.getY(i) * 5)
+    for (let i = 8; i < 12; i++) uv.setXY(i, uv.getX(i) * 84, uv.getY(i) * 84)
     return g
   }, [])
   return (
@@ -581,7 +558,7 @@ export default function CampusScene({ animate, shot }: { animate: boolean; shot?
       <Atmosphere m={m} shot={shot} />
       <group ref={world}>
         <Plate m={m} />
-        <mesh geometry={pad} material={m.ground} position={[3, 0.02, -5]} receiveShadow />
+        <mesh geometry={pad} material={m.ground} position={[3, -0.021, -5]} receiveShadow />
         <MillHall m={m} shot={shot} />
         {warehouses.map((block, i) => (
           <Warehouse key={block.id} block={block} m={m} seed={i + 30} />

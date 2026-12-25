@@ -29,6 +29,18 @@ export default function MillView({ headingRef, selected, onSelect, onBack, beari
   const [failed, setFailed] = useState(() => !hasWebGL())
   const [ready, setReady] = useState(false)
   const [resetCount, setResetCount] = useState(0)
+  const [shot, setShot] = useState(0)
+  const presenting = !!shot && !failed && !selected
+  useEffect(() => {
+    if (!presenting) return
+    const exit = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      setShot(0)
+    }
+    window.addEventListener('keydown', exit, true)
+    return () => window.removeEventListener('keydown', exit, true)
+  }, [presenting])
   const labels = useRef(new Map<EquipmentId, HTMLElement>())
   const callout = useRef<HTMLDivElement>(null)
   // Arriving from the journey: its last picture stays up until this canvas has drawn the same view.
@@ -53,7 +65,7 @@ export default function MillView({ headingRef, selected, onSelect, onBack, beari
   }
 
   return (
-    <main className={['mill', handover && 'mill--arriving', bearing && 'mill--bearing'].filter(Boolean).join(' ')}>
+    <main className={['mill', presenting && 'mill--show', handover && 'mill--arriving', bearing && 'mill--bearing'].filter(Boolean).join(' ')}>
       <div className="mill__bar">
         <button type="button" className="control back" onClick={onBack}>
           <span aria-hidden="true">← </span>Back
@@ -64,6 +76,9 @@ export default function MillView({ headingRef, selected, onSelect, onBack, beari
         <h1 ref={headingRef} tabIndex={-1}>
           HSM production line
         </h1>
+        {ready && !failed && !selected && (
+          <button type="button" className="control present" onClick={() => setShot(1)}>Present</button>
+        )}
         <button type="button" className="control reset" onClick={reset} disabled={failed}>
           Reset camera
         </button>
@@ -85,7 +100,8 @@ export default function MillView({ headingRef, selected, onSelect, onBack, beari
                 <MillCanvas
                   arrive={arrive}
                   selected={selected}
-                  onSelect={bearing ? ignore : onSelect}
+                  shot={presenting ? shot : 0}
+                  onSelect={bearing || presenting ? ignore : onSelect}
                   bearing={bearing}
                   callout={callout}
                   resetCount={resetCount}
@@ -97,7 +113,7 @@ export default function MillView({ headingRef, selected, onSelect, onBack, beari
                 )}
               </Suspense>
             </CanvasBoundary>
-            <Pins selected={selected} onSelect={onSelect} labels={labels} bearing={bearing} />
+            {!presenting && <Pins selected={selected} onSelect={onSelect} labels={labels} bearing={bearing} />}
             <Callout anchor={callout} onInspect={onInspect} />
             {handover && arrive && !ready && (
               <img className="handover" alt="" src={handover.image} style={{ left: -arrive.left, top: -arrive.top, width: arrive.width, height: arrive.height }} />
@@ -115,7 +131,21 @@ export default function MillView({ headingRef, selected, onSelect, onBack, beari
             )}
           </>
         )}
-        {bearing ? (
+        {presenting ? (
+          <div className="showcase">
+            <header><strong>FORGE NEXUS</strong><small>SIMULATED DATA</small>
+              <button type="button" onClick={() => setShot(0)}>Exit view ×</button>
+            </header>
+            <footer>
+              <span>Hot strip mill</span>
+              <nav aria-label="Camera views">
+                {['Mill floor', 'Full line', 'Coiling'].map((name, i) => (
+                  <button type="button" key={name} aria-pressed={shot === i + 1} onClick={() => setShot(i + 1)}>{name}</button>
+                ))}
+              </nav>
+            </footer>
+          </div>
+        ) : bearing ? (
           <BackToLine onBack={() => onSelect(null)} />
         ) : (
           selected !== 'HSM-FM-F4' && <WarningCard onInspect={() => onSelect('HSM-FM-F4')} />
