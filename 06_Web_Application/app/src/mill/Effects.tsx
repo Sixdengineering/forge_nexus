@@ -1,9 +1,9 @@
-import { coolingLevel, headers, table } from './cooling.ts'
+import { coolingLevel, coolingProgress, headers, table } from './cooling.ts'
 // Heat glow and steam. On hold, heat dims and steam clears. Both stop
 // moving when paused or under reduced motion.
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { AdditiveBlending, BufferAttribute, BufferGeometry, MeshBasicMaterial, PlaneGeometry, PointsMaterial, SpriteMaterial } from 'three'
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, PlaneGeometry, PointsMaterial, SpriteMaterial } from 'three'
 import { random } from '../campus/textures.ts'
 import { simStore } from '../sim/store.ts'
 import { PASS_LINE } from './assets.ts'
@@ -14,11 +14,17 @@ export function HeatGlow() {
     const band = glowBand()
     const dot = softDot()
     const additive = { blending: AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false }
+    // the halo along the strip fades across the cooling banks, or it would hide the cooled colour
+    const sheet = new PlaneGeometry(1, 1, 124)
+    const at = sheet.attributes.position
+    const shade = new Float32BufferAttribute(new Float32Array(at.count * 3), 3)
+    for (let i = 0; i < at.count; i++) shade.array.fill(1 - 0.85 * coolingProgress(3.2 + 31 * at.getX(i)), i * 3, i * 3 + 3)
+    sheet.setAttribute('color', shade)
     return {
       band,
       dot,
-      sheet: new PlaneGeometry(1, 1),
-      halo: new MeshBasicMaterial({ map: band, color: '#ff6a12', opacity: 0.55, ...additive }),
+      sheet,
+      halo: new MeshBasicMaterial({ map: band, color: '#ff6a12', opacity: 0.55, vertexColors: true, ...additive }),
       core: new SpriteMaterial({ map: dot, color: '#ff8c2a', opacity: 0.75, ...additive }),
     }
   }, [])
