@@ -1,3 +1,4 @@
+import { Downcoiler } from './Downcoiler'
 import { CoolingTable } from './CoolingTable'
 import { Furnace } from './Furnace'
 import { Descaler } from './Descaler'
@@ -145,28 +146,6 @@ function Finishing() {
       {[-3, -1, 1, 3].map((x) => (
         <Cyl key={x} p={[x, PASS_LINE - 0.2, 0]} radius={0.12} length={1.9} m={mat.yellow} axis="z" />
       ))}
-    </group>
-  )
-}
-
-function Downcoiler() {
-  return (
-    <group>
-      <Box p={[0.2, 0.12, 0]} s={[3.8, 0.24, 3.6]} m={mat.dark} />
-      <Box p={[0.3, 1.15, -1.45]} s={[2.6, 2.1, 0.75]} m={mat.olive} />
-      <Box p={[1.75, 1.2, -0.2]} s={[0.4, 2, 2]} m={mat.oliveDark} />
-      {/* coil on its mandrel */}
-      <Cyl p={[0, 1, 0]} radius={0.88} length={1.7} m={mat.coil} axis="z" />
-      {[0.7, 0.55, 0.4].map((r, i) => (
-        <mesh key={r} position={[0, 1, 0.856 + i * 0.002]} material={mat.black}>
-          <ringGeometry args={[r - 0.025, r, 40]} />
-        </mesh>
-      ))}
-      <Cyl p={[0, 1, 0.9]} radius={0.3} length={0.14} m={mat.black} axis="z" />
-      <Cyl p={[0, 1, 1.05]} radius={0.17} length={0.35} m={mat.steel} axis="z" />
-      <Box p={[0, 2.25, -0.55]} s={[1.5, 0.22, 1.3]} m={mat.oliveDark} />
-      <Box p={[0.2, 0.75, 1.75]} s={[3.6, 0.07, 0.07]} m={mat.yellow} />
-      <Repeated positions={[-1.5, -0.35, 0.8, 1.95].map((x) => [x, 0.45, 1.75] as V3)} scale={[0.07, 0.62, 0.07]} material={mat.yellow} />
     </group>
   )
 }

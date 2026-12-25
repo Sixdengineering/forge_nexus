@@ -75,6 +75,10 @@ export function poseFor(selected: EquipmentId | null, width: number, height: num
     const [az, el] = aspect < 0.8 ? [-62, 27] : narrow ? [-42, 21] : [-17, 15]
     return fit(new Vector3(-23, 0, -2), new Vector3(22, 4.6, 2.4), az, el, aspect, headroom ?? (narrow ? 0.18 : 0.3))
   }
+  if (selected === 'HSM-COIL-01') {
+    return fit(new Vector3(asset.x - 2, 0, -1.68), new Vector3(asset.x + 2, 2.32, 1.82),
+      16, 12, aspect, 0.12)
+  }
   if (selected === 'HSM-COL-01') {
     return fit(new Vector3(asset.x - 4.9, 0, -1.7), new Vector3(asset.x + 4.9, 3, 1.7),
       narrow ? -53 : -32, 14, aspect, 0.14)

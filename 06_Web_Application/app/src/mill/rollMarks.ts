@@ -1,3 +1,4 @@
+import { coilX, coilY, radius } from './coiling.ts'
 import { rollerY } from './cooling.ts'
 // Where the index marks sit and which way each one turns. Pure data: no three.js or React,
 // so the rotation directions can be unit tested.
@@ -82,12 +83,11 @@ export function layout(): Mark[] {
   const table = Array.from({ length: 60 }, (_, i): Mark => ({
     kind: 'table', x: -15 + i * 0.55, y: rollerY(-15 + i * 0.55), z: 0.86, radius: 0.14, length: 0.24, thickness: 0.045, speed: -4,
   }))
-  const coiler = assets.find((a) => a.id === 'HSM-COIL-01')!
   return [
     ...table.filter((m) => outsideRougher(m.x)),
     ...roughRolls,
     ...stands.flatMap((s, i) => standMarks(s.x, 0.32 + i * 0.14)),
     // The strip arrives above the coil's centre and wraps over the top: clockwise.
-    { kind: 'coil', x: coiler.x, y: 1, z: 0.875, radius: 0.88, length: 1.5, thickness: 0.07, speed: -2.4 },
+    { kind: 'coil', x: coilX, y: coilY, z: 0.764, radius, length: 1.04, thickness: 0.018, speed: -Math.PI * 215 / 300 },
   ]
 }

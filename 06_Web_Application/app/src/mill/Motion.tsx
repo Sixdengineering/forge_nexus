@@ -1,3 +1,4 @@
+import { rotors, windingRate } from './coiling.ts'
 // Visual behaviour driven by the simulation. It reads the store inside the render loop, so a
 // telemetry tick never re-renders React. Positions come from the layout, not from sim data.
 import { useFrame, useThree } from '@react-three/fiber'
@@ -19,6 +20,8 @@ export function Spinners({ animate }: { animate: boolean }) {
   const scene = useThree((state) => state.scene)
   const drive = useRef<{ node: Object3D; axis: 'y' | 'z'; speed: number }[]>([])
   const ref = useRef<InstancedMesh>(null)
+  const angle = useRef(0)
+  const shafts = useRef<Object3D[]>([])
   const turned = useRef(0)
   const invalidate = useThree((state) => state.invalidate)
   const material = useMemo(() => new MeshBasicMaterial({ color: '#11151b' }), [])
@@ -26,10 +29,11 @@ export function Spinners({ animate }: { animate: boolean }) {
 
   const place = () => {
     for (const { node, axis, speed } of drive.current) node.rotation[axis] = turned.current * speed
+    shafts.current.forEach((shaft, i) => { shaft.rotation.z = angle.current * rotors[i].ratio })
     marks.forEach((mark, i) => {
       dummy.position.set(mark.x, mark.y, mark.z)
       // The sign of each speed gives the direction; see rollMarks.ts.
-      dummy.rotation.set(0, 0, turned.current * mark.speed)
+      dummy.rotation.set(0, 0, mark.kind === 'coil' ? angle.current : turned.current * mark.speed)
       dummy.scale.set(mark.length, mark.thickness, 0.02)
       dummy.updateMatrix()
       ref.current!.setMatrixAt(i, dummy.matrix)
@@ -38,6 +42,8 @@ export function Spinners({ animate }: { animate: boolean }) {
   }
 
   useEffect(() => {
+    const dc = scene.getObjectByName('DC-01')!
+    shafts.current = rotors.map((_, i) => dc.getObjectByName('DC-rotor-' + i)!)
     const machine = scene.getObjectByName('R1-Housing')!
     drive.current = [
       ...roughRolls.map(({ kind, speed }) => ({
@@ -51,8 +57,9 @@ export function Spinners({ animate }: { animate: boolean }) {
     ref.current!.computeBoundingSphere()
     invalidate()
     // Local QA reads the drawn angles back from the instance matrices.
-    const target = window as unknown as { __rough?: () => number[]; __motion?: () => number; __marks?: () => object[] }
+    const target = window as unknown as { __coil?: () => number[]; __rough?: () => number[]; __motion?: () => number; __marks?: () => object[] }
     if (import.meta.env.DEV) {
+      target.__coil = () => shafts.current.map(s => s.rotation.z)
       target.__rough = () => drive.current.map(({ node, axis }) => node.rotation[axis])
       target.__motion = () => turned.current
       target.__marks = () => {
@@ -61,6 +68,7 @@ export function Spinners({ animate }: { animate: boolean }) {
       }
     }
     return () => {
+      delete target.__coil
       delete target.__rough
       delete target.__motion
       delete target.__marks
@@ -72,6 +80,7 @@ export function Spinners({ animate }: { animate: boolean }) {
   useFrame((_, delta) => {
     const { paused, current } = simStore.getState()
     if (!animate || paused || !current.lineRunning) return
+    angle.current += Math.min(delta, 0.05) * windingRate(current)
     turned.current += Math.min(delta, 0.05)
     place()
   })

@@ -91,11 +91,11 @@ export const assets: Asset[] = [
     name: 'Downcoiler',
     x: 19.6,
     length: 4,
-    width: 4,
-    height: 3,
+    width: 3.7,
+    height: 2.32,
     role: 'Winds the strip into a coil',
     description: 'The cooled strip is wrapped around a mandrel to make a coil for transport.',
-    parts: ['Mandrel', 'Wrapper housing', 'Coil'],
+    parts: ['Pinch rolls', 'Mandrel', 'Wrapper rolls', 'Coil drive'],
   },
 ]
 

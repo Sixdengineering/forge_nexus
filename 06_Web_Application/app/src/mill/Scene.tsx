@@ -1,3 +1,4 @@
+import { coilX, coilY, radius, wrap } from './coiling.ts'
 import { coolingProgress, headers, rollerY, table } from './cooling.ts'
 import { hearthStart } from './reheating.ts'
 import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei'
@@ -111,7 +112,7 @@ function stripProfile() {
     [hearthStart, -0.07, 0.17],
     ...bite.map(([dx, bottom, top]) => [ROUGH_X + dx, bottom, top]),
     ...headers.map(x => [table.x + x, -0.035, 0.035]),
-    [18.85, -0.035, 0.035],
+    ...wrap.map(({ x }) => [coilX + radius * x, -0.035, 0.035]),
   ]
   const g = new BoxGeometry(1, 1, 1.5, sections.length - 1)
   const { position, uv } = g.attributes
@@ -120,10 +121,16 @@ function stripProfile() {
   for (let i = 0; i < position.count; i++) {
     const index = Math.round((position.getX(i) + 0.5) * (sections.length - 1))
     const [x, low, high] = sections[index]
-    position.setXY(i, x, PASS_LINE + (position.getY(i) > 0 ? high : low))
+    const edge = position.getY(i) > 0 ? high : low
+    const arc = wrap[index - (sections.length - wrap.length)]
+    if (arc) {
+      const r = radius + edge - low
+      position.setXY(i, coilX + r * arc.x, coilY + r * arc.y)
+    } else position.setXY(i, x, PASS_LINE + edge)
     const heat = 1 - coolingProgress(x)
     tint.setXYZ(i, 0.42 + 0.58 * heat, 0.065 + 0.935 * heat ** 2, 0.12 + 0.88 * heat ** 2)
-    uv.setX(i, (x + 15.25) / 34.1)
+    const distance = arc ? coilX + radius * Math.atan2(arc.x, arc.y) : x
+    uv.setX(i, (distance + 15.25) / 34.1)
   }
   g.computeVertexNormals()
   return g

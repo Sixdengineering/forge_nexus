@@ -1,5 +1,6 @@
 // Simulation logic tests. Run: npm.cmd test   (Node strips the TypeScript types; no test library.)
 import assert from 'node:assert/strict'
+import { coilY, radius, rotors, windingRate, wrap } from '../src/mill/coiling.ts'
 import { coolingProgress, coolingLevel, headers, outlets, nozzleY, runoutStart, stripTop, table } from '../src/mill/cooling.ts'
 import { door, firing, hearthStart, skidTop } from '../src/mill/reheating.ts'
 import { PASS_LINE } from '../src/mill/assets.ts'
@@ -329,4 +330,43 @@ test('COL-01: the heat tint changes only between the first and last headers', ()
   assert.equal(coolingProgress(runoutStart), 0)
   assert.equal(coolingProgress(table.x), 0.5)
   assert.equal(coolingProgress(table.x + table.length / 2), 1)
+})
+
+test('DC-01: entry pinch gap and coil crown meet the finished strip', () => {
+  const [, lower, upper] = rotors
+  const bottom = PASS_LINE - 0.035
+  assert.ok(Math.abs(lower.y + lower.r - bottom) < 1e-9)
+  assert.ok(Math.abs(upper.y - upper.r - PASS_LINE - 0.035) < 1e-9)
+  assert.ok(Math.abs(coilY + radius - bottom) < 1e-9)
+  assert.equal(wrap[0].x, 0)
+  assert.equal(wrap.at(-1).x, 1)
+  for (const p of wrap) assert.ok(Math.abs(Math.hypot(p.x, p.y) - 1) < 1e-9)
+})
+
+test('DC-01: wrapper rolls touch the coil and clear its incoming outer layer', () => {
+  for (const roller of rotors.slice(3)) {
+    const { x, y, r } = roller
+    assert.ok(Math.abs(Math.hypot(x, y - coilY) - radius - r) < 1e-9)
+    assert.ok(y - r > 0.09 && y + r < PASS_LINE - 0.035)
+    for (const p of wrap) {
+      const outer = radius + 0.07
+      assert.ok(Math.hypot(x - p.x * outer, y - coilY - p.y * outer) > r)
+    }
+  }
+})
+
+test('DC-01: all six shafts share rim speed and respond to mandrel telemetry', () => {
+  const s = snapshot('normal', 5, SIM.seed)
+  const rate = windingRate(s)
+  assert.ok(rate < 0)
+  assert.deepEqual(rotors.map(m => Math.sign(rate * m.ratio)), [-1,-1,1,1,1,1])
+  for (const m of rotors) assert.ok(Math.abs(Math.abs(m.ratio) * m.r - radius) < 1e-9)
+  const speed = s.equipment['HSM-COIL-01'].readings.find(r => r.key === 'mandrelSpeed')
+  speed.value /= 2
+  assert.equal(windingRate(s), rate / 2)
+  for (const v of [null, 0, -1]) {
+    speed.value = v
+    assert.equal(windingRate(s), 0)
+  }
+  assert.equal(windingRate(snapshot('offline', 20, SIM.seed)), 0)
 })
