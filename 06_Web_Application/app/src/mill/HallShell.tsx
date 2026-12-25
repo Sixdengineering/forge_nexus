@@ -4,7 +4,7 @@
 import { useEffect, useMemo } from 'react'
 import { MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three'
 import { corrugated, glazing, random } from '../campus/textures.ts'
-import { assets, stands } from './assets.ts'
+import { stands } from './assets.ts'
 import { Box, Cyl, Repeated } from './Equipment'
 import { useF4Model } from './f4.ts'
 import { HALL } from './hall.ts'
@@ -65,15 +65,15 @@ function Railing({ from, to, y, z, height = 0.95 }: { from: number; to: number; 
 function StandPlatforms() {
   const model = !!useF4Model()
   const { posts, long, short } = useMemo(() => {
-    const rougher = assets.find((a) => a.id === 'HSM-RGH-01')!
     // each loaded stand brings its platform
-    const tops = [{ x: rougher.x + 0.35, y: 4.13 }, ...(model ? [] : stands).map((s) => ({ x: s.x, y: 3.9 }))]
+    const tops = (model ? [] : stands).map((s) => ({ x: s.x, y: 3.9 }))
     return {
       posts: tops.flatMap(({ x, y }) => [-0.78, 0.78].flatMap((dx) => [-1.45, 1.45].map((z) => [x + dx, y + 0.28, z] as V3))),
       long: tops.flatMap(({ x, y }) => [-1.45, 1.45].map((z) => [x, y + 0.56, z] as V3)),
       short: tops.flatMap(({ x, y }) => [-0.78, 0.78].map((dx) => [x + dx, y + 0.56, 0] as V3)),
     }
   }, [model])
+  if (model) return null
   return (
     <group key={String(model)}>
       <Repeated positions={posts} scale={[0.055, 0.56, 0.055]} material={mat.yellow} />

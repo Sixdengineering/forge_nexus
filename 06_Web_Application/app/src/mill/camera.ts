@@ -75,6 +75,10 @@ export function poseFor(selected: EquipmentId | null, width: number, height: num
     const [az, el] = aspect < 0.8 ? [-62, 27] : narrow ? [-42, 21] : [-17, 15]
     return fit(new Vector3(-23, 0, -2), new Vector3(22, 4.6, 2.4), az, el, aspect, headroom ?? (narrow ? 0.18 : 0.3))
   }
+  if (selected === 'HSM-RGH-01') {
+    return fit(new Vector3(asset.x - 1.96, 0, -1.8), new Vector3(asset.x + 1.6, 4.78, 1.9),
+      -26, 11, aspect, narrow ? 0.13 : 0.11)
+  }
   // F4 is the inspected stand: a low, close view that shows its roll ends and bearing face.
   if (selected === 'HSM-FM-F4') {
     return fit(new Vector3(asset.x - 0.95, -0.12, -1.2), new Vector3(asset.x + 0.95, 4.57, 1.75), -20, 8, aspect, narrow ? 0.02 : 0.03)

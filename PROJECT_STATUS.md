@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M3B finishing mill applied and verified on RTX 5080 (2026-12-25), awaiting review. M3C NOT started.
-Next action: run the site, open #/line and inspect the finishing mill and F4.
-Pending: M3B review; ordinary laptop and physical phone performance (about 500,000 triangles in the line view); image provenance and project licensing.
+Current gate: M3C roughing mill implemented, pending local GPU verification.
+Next action: run targeted browser suites and check the rougher on the RTX 5080.
+Pending: ordinary laptop and physical phone performance, image provenance and project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -103,3 +103,6 @@ Verified after applying the patch on RTX 5080, headless Edge: build, unit 21/21,
 ## M3B — 2026-12-25
 F1–F5 share the Blender asset, with distinct badges, rotating paint marks, batched neighbours and independent F4 inspection. See 08_Checkpoints/M3B_2026-12-25/CHECKPOINT.md.
 Verified on RTX 5080: build, unit 21/21, simulation UI 109/109, inspection 27/27, line 74/74, homepage 25/25. Line view 0.72 ms per frame (unchanged), 221 draw calls (289 before), 495,918 triangles (142,584); F4 bearing view 0.85 ms (0.58). Fixed: fog hid the number plates on the homepage.
+
+## M3C — 2026-12-25
+Replaced the placeholder rougher with an original procedural four-high stand and vertical edger. The strip now narrows at the work rolls. See 08_Checkpoints/M3C_2026-12-25/CHECKPOINT.md.

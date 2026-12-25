@@ -151,11 +151,15 @@ try {
     const b = await js('window.__marks()')
     return a.map((m, i) => ({ ...m, turn: Math.sign(Math.atan2(Math.sin(b[i].angle - m.angle), Math.cos(b[i].angle - m.angle))) }))
   }
+  const r1 = await js('window.__rough()')
   const drawn = await spin()
+  const r2 = await js('window.__rough()')
+  check(r2.map((v, i) => Math.sign(v - r1[i])).join() === '1,-1,1,-1,1,-1',
+    'R1: driven rolls, backup rolls and both edger rolls turn in the strip direction')
   const want = { table: -1, backupLower: 1, workLower: -1, workUpper: 1, backupUpper: -1, coil: -1 }
-  // 42 table rollers, four rougher marks and one coiler mark remain when the bank loads
+  // 39 table rollers, four rougher marks and one coiler mark remain when the bank loads
   const onModel = await js("document.querySelector('.stage').dataset.f4 === 'model'")
-  check(drawn.length === (onModel ? 47 : 85) && drawn.every((m) => m.turn === want[m.kind]), 'drawn marks turn correctly: work rolls counter-rotate, backups oppose them')
+  check(drawn.length === (onModel ? 44 : 82) && drawn.every((m) => m.turn === want[m.kind]), 'drawn marks turn correctly: work rolls counter-rotate, backups oppose them')
 
   if (onModel) {
     const before = await js('window.__bank()')
@@ -262,9 +266,11 @@ try {
   state = await sim()
   check(state.alerts.join() === 'HSM-FM-F3:offline' && !state.running, `offline: only F3 flagged and line stopped (${state.alerts})`)
   const stopped = await js('window.__motion()')
+  const heldR1 = await js('JSON.stringify(window.__rough())')
   const held = await js('JSON.stringify(window.__bank?.())')
   await sleep(2000)
   check((await js('window.__motion()')) === stopped, 'offline: rollers and coil stand still')
+  check(heldR1 === await js('JSON.stringify(window.__rough())'), 'offline: rougher and edger stop')
   if (onModel) check(held === await js('JSON.stringify(window.__bank())'), 'offline: all five detailed stands stop')
   check((await chips()) === 'Unavailable/Stopped' && (await alertPins()).join() === 'HSM-FM-F3:offline', 'offline: line stopped; only F3 raises an event')
   check((await pinText('HSM-FM-01')).includes('Finishing mill · Stopped'), 'offline: finishing mill label reads Stopped')

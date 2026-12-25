@@ -4,7 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { InstancedMesh, MeshBasicMaterial, Object3D } from 'three'
 import { simStore } from '../sim/store.ts'
-import { layout } from './rollMarks.ts'
+import { layout, roughRolls, roughSpeed } from './rollMarks.ts'
 import { outsideBank, useF4Model } from './f4.ts'
 import { unitBox } from './materials'
 
@@ -16,6 +16,8 @@ export function Spinners({ animate }: { animate: boolean }) {
     () => layout().filter((m) => !model || outsideBank(m.x)),
     [model],
   )
+  const scene = useThree((state) => state.scene)
+  const drive = useRef<{ node: Object3D; axis: 'y' | 'z'; speed: number }[]>([])
   const ref = useRef<InstancedMesh>(null)
   const turned = useRef(0)
   const invalidate = useThree((state) => state.invalidate)
@@ -23,6 +25,7 @@ export function Spinners({ animate }: { animate: boolean }) {
   const dummy = useMemo(() => new Object3D(), [])
 
   const place = () => {
+    for (const { node, axis, speed } of drive.current) node.rotation[axis] = turned.current * speed
     marks.forEach((mark, i) => {
       dummy.position.set(mark.x, mark.y, mark.z)
       // The sign of each speed gives the direction; see rollMarks.ts.
@@ -35,12 +38,22 @@ export function Spinners({ animate }: { animate: boolean }) {
   }
 
   useEffect(() => {
+    const machine = scene.getObjectByName('R1-Housing')!
+    drive.current = [
+      ...roughRolls.map(({ kind, speed }) => ({
+        node: machine.getObjectByName('R1-' + kind)!, axis: 'z' as const, speed,
+      })),
+      ...[-1, 1].map((side) => ({
+        node: machine.getObjectByName('R1-edge-' + side)!, axis: 'y' as const, speed: -side * roughSpeed / 0.25,
+      })),
+    ]
     place()
     ref.current!.computeBoundingSphere()
     invalidate()
     // Local QA reads the drawn angles back from the instance matrices.
-    const target = window as unknown as { __motion?: () => number; __marks?: () => object[] }
+    const target = window as unknown as { __rough?: () => number[]; __motion?: () => number; __marks?: () => object[] }
     if (import.meta.env.DEV) {
+      target.__rough = () => drive.current.map(({ node, axis }) => node.rotation[axis])
       target.__motion = () => turned.current
       target.__marks = () => {
         const matrix = ref.current!.instanceMatrix.array
@@ -48,10 +61,11 @@ export function Spinners({ animate }: { animate: boolean }) {
       }
     }
     return () => {
+      delete target.__rough
       delete target.__motion
       delete target.__marks
     }
-  }, [marks])
+  }, [marks, scene])
 
   useEffect(() => () => material.dispose(), [material])
 

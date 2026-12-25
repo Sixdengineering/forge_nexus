@@ -37,28 +37,54 @@ const train = [
 ] as const
 
 /** `surface` is the rim speed, shared by all four rolls so that contacts do not slip. */
-const standMarks = (x: number, surface: number, scale = 1, lift = 0, depth = 1): Mark[] =>
+const standMarks = (x: number, surface: number): Mark[] =>
   rolls.map(([y, radius], i) => ({
     kind: train[i].kind,
     x,
-    y: y * scale + lift,
-    z: 1.63 * depth,
-    radius: radius * scale,
-    length: radius * 0.95 * scale,
+    y,
+    z: 1.63,
+    radius,
+    length: radius * 0.95,
     thickness: 0.055,
-    speed: (train[i].turn * surface) / (radius * scale),
+    speed: (train[i].turn * surface) / radius,
   }))
+
+// The heavy stand has a different roll train from the procedural finishing stands.
+export const ROUGH_X = assets.find((a) => a.id === 'HSM-RGH-01')!.x + 0.35
+export const outsideRougher = (x: number) => Math.abs(x - ROUGH_X) > 1.04
+export const roughSpeed = 0.28
+// A short taper joins the slab to the outgoing strip within the roll bite.
+// Values are longitudinal offset, bottom and top relative to the pass line.
+export const bite = [
+  [-0.21, -0.07, 0.17],
+  [-0.17, -0.07, 0.11],
+  [-0.12, -0.064, 0.064],
+  [-0.07, -0.043, 0.043],
+  [-0.035, -0.035, 0.035],
+  [0, -0.035, 0.035],
+] as const
+const work = 0.21
+const backup = 0.35
+const offset = work + 0.035
+export const roughRolls: Mark[] = train.map(({ kind, turn }, i) => {
+  const outer = i === 0 || i === 3
+  const radius = outer ? backup : work
+  return {
+    kind, radius, x: ROUGH_X,
+    y: PASS_LINE + (i < 2 ? -1 : 1) * (offset + (outer ? work + backup : 0)),
+    z: 1.854, length: radius * 0.52, thickness: 0.022, speed: turn * roughSpeed / radius,
+  }
+})
 
 export function layout(): Mark[] {
   // Table rollers carry the strip on their tops, so they turn clockwise.
   const table = Array.from({ length: 60 }, (_, i): Mark => ({
     kind: 'table', x: -15 + i * 0.55, y: PASS_LINE - 0.21, z: 0.86, radius: 0.14, length: 0.24, thickness: 0.045, speed: -4,
   }))
-  const rougher = assets.find((a) => a.id === 'HSM-RGH-01')!
   const coiler = assets.find((a) => a.id === 'HSM-COIL-01')!
   return [
-    ...table,
-    ...standMarks(rougher.x + 0.35, 0.28, 1.15, -0.15, 1.08),
+    ...table.filter((m) => outsideRougher(m.x)),
+    ...roughRolls,
     ...stands.flatMap((s, i) => standMarks(s.x, 0.32 + i * 0.14)),
     // The strip arrives above the coil's centre and wraps over the top: clockwise.
     { kind: 'coil', x: coiler.x, y: 1, z: 0.875, radius: 0.88, length: 1.5, thickness: 0.07, speed: -2.4 },

@@ -1,7 +1,7 @@
 import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react'
-import { CatmullRomCurve3, CanvasTexture, MathUtils, MeshBasicMaterial, RepeatWrapping, SRGBColorSpace, Vector3, type Group, type Light, type Mesh, type MeshStandardMaterial, type PerspectiveCamera } from 'three'
+import { BoxGeometry, CatmullRomCurve3, CanvasTexture, MathUtils, MeshBasicMaterial, RepeatWrapping, SRGBColorSpace, Vector3, type Group, type Light, type Mesh, type MeshStandardMaterial, type PerspectiveCamera } from 'three'
 import { simStore } from '../sim/store.ts'
 import { assets, equipment, findEquipment, isStand, PASS_LINE, stands, type EquipmentId } from './assets.ts'
 import { bearingPose, journeyPose, poseFor, type Pose } from './camera'
@@ -11,6 +11,7 @@ import { HeatGlow, Steam } from './Effects'
 import { HallShell } from './HallShell'
 import { HealthMarkers } from './Health'
 import { mat, unitBox, unitCylinder } from './materials'
+import { bite, ROUGH_X, outsideRougher } from './rollMarks.ts'
 import { Spinners } from './Motion'
 import { entry, exit, outsideBank, requestF4, useF4Model } from './f4.ts'
 
@@ -41,11 +42,13 @@ function Table() {
   // The loaded bank has integrated supports and work rolls.
   const model = useF4Model()
   const rollers: V3[] = range(-15, 17.6, 0.55)
-    .filter((x) => !model || outsideBank(x))
+    .filter((x) => outsideRougher(x) && (!model || outsideBank(x)))
     .map((x) => [x, PASS_LINE - 0.21, 0])
   // side beams as [centre, length]
-  const beams = model ? [[(-15.1 + entry) / 2, entry + 15.1], [(exit + 17.7) / 2, 17.7 - exit]] : [[1.3, 32.8]]
-  const legs: V3[] = range(-15, 17.4, 2.7).filter((x) => !model || outsideBank(x)).flatMap((x) => [-0.92, 0.92].map((z) => [x, 0.45, z] as V3))
+  const spans = [[-15.1, ROUGH_X - 1.04], [ROUGH_X + 1.04, model ? entry : 17.7]]
+  if (model) spans.push([exit, 17.7])
+  const beams = spans.map(([a, b]) => [(a + b) / 2, b - a])
+  const legs: V3[] = range(-15, 17.4, 2.7).filter((x) => outsideRougher(x) && (!model || outsideBank(x))).flatMap((x) => [-0.92, 0.92].map((z) => [x, 0.45, z] as V3))
   return (
     <group>
       <Repeated key={rollers.length} positions={rollers} scale={[0.14, 1.7, 0.14]} rotation={[Math.PI / 2, 0, 0]} material={mat.steel} geometry={unitCylinder} />
@@ -100,6 +103,26 @@ function stripTexture() {
   return texture
 }
 
+// One continuous mesh with unbroken texture coordinates across the reduction.
+function stripProfile() {
+  const sections = [
+    [-15.25, -0.07, 0.17],
+    ...bite.map(([dx, bottom, top]) => [ROUGH_X + dx, bottom, top]),
+    [18.85, -0.035, 0.035],
+  ]
+  const g = new BoxGeometry(1, 1, 1.5, sections.length - 1)
+  const { position, uv } = g.attributes
+  for (let i = 0; i < position.count; i++) {
+    const index = Math.round((position.getX(i) + 0.5) * (sections.length - 1))
+    const [x, low, high] = sections[index]
+    position.setXY(i, x, PASS_LINE + (position.getY(i) > 0 ? high : low))
+    uv.setX(i, (x + 15.25) / 34.1)
+  }
+  g.computeVertexNormals()
+  return g
+}
+const stripGeometry = stripProfile()
+
 /** Hot slab, then thinner strip, from the furnace door to the coil. */
 function Strip({ moving }: { moving: boolean }) {
   const material = useMemo(() => new MeshBasicMaterial({ map: stripTexture(), toneMapped: false, fog: false }), [])
@@ -118,8 +141,7 @@ function Strip({ moving }: { moving: boolean }) {
   })
   return (
     <group>
-      <mesh geometry={unitBox} material={material} position={[-11.9, PASS_LINE + 0.05, 0]} scale={[6.7, 0.24, 1.5]} />
-      <mesh geometry={unitBox} material={material} position={[5.15, PASS_LINE, 0]} scale={[27.4, 0.07, 1.5]} />
+      <mesh geometry={stripGeometry} material={material} />
       {[-10, 0, 10].map((x) => (
         <pointLight key={x} position={[x, PASS_LINE + 0.5, 1]} color="#ff8a24" intensity={9} distance={8} />
       ))}

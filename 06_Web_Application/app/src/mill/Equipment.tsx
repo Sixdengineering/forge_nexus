@@ -1,3 +1,4 @@
+import { Rougher } from './Rougher'
 // Original procedural geometry. Each model is drawn around its own origin: x along the line,
 // y up from the floor, z across the line. Replace an entry in `models` with a GLB loader later.
 import { StandBank } from './StandBank'
@@ -188,25 +189,6 @@ function Descaler() {
         </group>
       ))}
       <Cyl p={[0, 2.75, 0.6]} radius={0.14} length={2.4} m={mat.steelDull} axis="x" />
-    </group>
-  )
-}
-
-function Rougher() {
-  return (
-    <group>
-      <group scale={[1.15, 1.15, 1.08]} position={[0.35, -0.15, 0]}>
-        <Stand />
-      </group>
-      {/* vertical edger ahead of the stand */}
-      {[-1.05, 1.05].map((z) => (
-        <group key={z}>
-          <Cyl p={[-1.3, PASS_LINE, z]} radius={0.3} length={0.6} m={mat.steel} />
-          <Box p={[-1.3, 1.85, z]} s={[0.6, 0.5, 0.6]} m={mat.olive} />
-          <Box p={[-1.3, 0.45, z * 1.25]} s={[0.55, 0.9, 0.5]} m={mat.oliveDark} />
-        </group>
-      ))}
-      <Box p={[-1.3, 2.2, 0]} s={[0.4, 0.22, 2.7]} m={mat.oliveDark} />
     </group>
   )
 }

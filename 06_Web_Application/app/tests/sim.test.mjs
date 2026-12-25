@@ -1,7 +1,8 @@
 // Simulation logic tests. Run: npm.cmd test   (Node strips the TypeScript types; no test library.)
 import assert from 'node:assert/strict'
+import { PASS_LINE } from '../src/mill/assets.ts'
 import { test } from 'node:test'
-import { layout, rolls } from '../src/mill/rollMarks.ts'
+import { bite, layout, rolls, roughRolls, ROUGH_X } from '../src/mill/rollMarks.ts'
 import { BEARING_LIMITS, EQUIPMENT_IDS, SCENARIOS, SIM, STAND_IDS } from '../src/sim/config.ts'
 import { healthFor, snapshot, worstHealth } from '../src/sim/engine.ts'
 import { createSimStore } from '../src/sim/store.ts'
@@ -209,4 +210,19 @@ test('subscribers are told of changes and can leave', () => {
   leave()
   store.advance(1)
   assert.equal(calls, 1)
+})
+
+test('R1: backup rolls touch, work rolls leave a 70 mm exit and the incoming taper clears both', () => {
+  const [a, b, c, d] = roughRolls
+  const gap = (lo, hi) => hi.y - lo.y - lo.radius - hi.radius
+  assert.ok(Math.abs(gap(a, b)) < 1e-9 && Math.abs(gap(c, d)) < 1e-9)
+  assert.ok(a.y > a.radius && Math.abs(gap(b, c) - 0.07) < 1e-9)
+  for (let i = 1; i < bite.length; i++) {
+    for (let step = 0; step <= 100; step++) {
+      const [x, low, high] = bite[i].map((v, k) => v + (bite[i - 1][k] - v) * step / 100)
+      assert.ok(Math.hypot(x, PASS_LINE + low - b.y) >= b.radius - 1e-9)
+      assert.ok(Math.hypot(x, c.y - PASS_LINE - high) >= c.radius - 1e-9)
+    }
+  }
+  assert.ok(layout().filter((m) => m.kind === 'table').every((m) => Math.abs(m.x - ROUGH_X) > 1.04))
 })
