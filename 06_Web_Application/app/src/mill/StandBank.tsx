@@ -14,7 +14,7 @@ import { unitBox } from './materials'
 
 const neighbours = stands.map((_, i) => i).filter((i) => i !== 3)
 const plate = new PlaneGeometry(0.275, 0.165)
-const paint = new MeshStandardMaterial({ color: '#ead7a1', roughness: 0.68 })
+const paint = new MeshStandardMaterial({ color: '#ead7a1', roughness: 0.68, fog: false })
 const ignore = () => {}
 
 function numberPlate(label: string) {
@@ -33,7 +33,8 @@ function numberPlate(label: string) {
   const map = new CanvasTexture(canvas)
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 4
-  return new MeshStandardMaterial({ map, roughness: 0.68 })
+  // like the other line materials: the homepage's campus fog must not cover them
+  return new MeshStandardMaterial({ map, roughness: 0.68, fog: false })
 }
 
 function createBank(model: Group) {
