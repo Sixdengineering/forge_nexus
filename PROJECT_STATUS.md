@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 Started as a planning/startup kit. As of 2026-12-24 a local website with an interactive 3D line and simulated digital twin behaviour (M1C) exists; no Blender asset, accounts or public hosting.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M3A.1 detailed Blender F4 model complete (2026-12-25), awaiting review. M3A.2 NOT started.
-Next action: review 03_Blender_Assets\HSM-FM-F4\previews and open HSM-FM-F4.blend.
-Decisions pending: M3A.1 model review; M3A.2 scope (merge, UVs, textures, GLB); origin/licence of heat and site stills; whether the line view should follow the newer line references.
+Current gate: M3A.2 F4 realism and geometry correction complete (2026-12-25), awaiting review. M3A.3 NOT started.
+Next action: review 03_Blender_Assets\HSM-FM-F4_M3A2\previews.
+Decisions pending: M3A.2 review; M3A.3 scope (GLB export, texture compression, whether other stands adopt the new roll stack); origin/licence of reference and homepage images; project licence.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -89,3 +89,6 @@ Original four-high stand F4 built by script in Blender 5.3 (03_Blender_Assets\HS
 
 ## GitHub version control (2026-12-25)
 Project placed under git and published to https://github.com/Sixdengineering/forge_nexus (public, branch main). Excluded: dependencies, builds, logs, ZIPs, skill staging copies and checkpoint source/captures (kept locally). Images, previews and .blend use Git LFS. Workflow rules are in CLAUDE.md. Open: no project licence file; origin/licence of visual references and homepage stills still unrecorded.
+
+## M3A.2 results (2026-12-25)
+F4 roll stack corrected: work rolls radius 0.19, backups 0.40, exact 70 mm gap on the 1.25 strip centreline, backups touching, 35 mm above floor level, no roll intersects frame or foundation. Upper bearing axis moved from 2.27 to 2.065. Weathered materials, UVs and 18 baked PBR maps (4 sets at 2K, 2 at 1K, 10 MB of JPEG, about 300 MB GPU memory uncompressed). Static parts merged: 17 mesh objects, 6 materials, 94,304 triangles; pivots and inspection IDs kept. No website change or GLB export. Saved in 03_Blender_Assets\HSM-FM-F4_M3A2.

@@ -1,0 +1,93 @@
+{
+  "assetId": "HSM-FM-F4",
+  "displayName": "Finishing stand F4",
+  "zoneId": "HSM-FM-01",
+  "version": "M3A.2",
+  "date": "2026-12-25",
+  "filePath": "03_Blender_Assets/HSM-FM-F4_M3A2/HSM-FM-F4_M3A2.blend",
+  "editableSource": "03_Blender_Assets/HSM-FM-F4_M3A2/HSM-FM-F4_M3A2_source.blend",
+  "source": "build_f4.py and finish_f4.py, original procedural geometry and textures",
+  "units": "metres (website scene units); conceptual, not plant dimensions",
+  "axes": "website (x along line, y up, z front) = Blender (x, -z, y)",
+  "boundsWebsite": {
+    "x": [
+      -0.95,
+      0.95
+    ],
+    "y": [
+      0.0,
+      4.478
+    ],
+    "z": [
+      -3.805,
+      1.75
+    ]
+  },
+  "stripCentreline": {
+    "y": 1.25,
+    "z": 0,
+    "direction": "+x",
+    "thickness": 0.07
+  },
+  "rollAxisHeights": {
+    "Backup_Lower": 0.435,
+    "Work_Lower": 1.025,
+    "Work_Upper": 1.475,
+    "Backup_Upper": 2.065
+  },
+  "rollRadii": {
+    "Backup_Lower": 0.4,
+    "Work_Lower": 0.19,
+    "Work_Upper": 0.19,
+    "Backup_Upper": 0.4
+  },
+  "checks": {
+    "stripGapMm": 70.0,
+    "stripCentreY": 1.25,
+    "lowerBackupContactGapMm": -0.0,
+    "upperBackupContactGapMm": -0.0,
+    "lowerBackupAboveFloorMm": 35.0,
+    "lowerBackupAbovePitPlateMm": 15.0,
+    "rollIntersections": []
+  },
+  "triangles": 94304,
+  "meshObjects": 17,
+  "materials": [
+    "M_F4_Bearings",
+    "M_F4_Details",
+    "M_F4_Metal",
+    "M_F4_Paint_Front",
+    "M_F4_Paint_Rear",
+    "M_F4_Rolls"
+  ],
+  "textureSizes": {
+    "Paint_Front": 2048,
+    "Paint_Rear": 1024,
+    "Bearings": 2048,
+    "Rolls": 2048,
+    "Metal": 2048,
+    "Details": 1024
+  },
+  "textureMaps": "F4_<set>_color.jpg (sRGB), _orm.jpg (occlusion, roughness, metallic), _normal.jpg (tangent, +Y)",
+  "textureBytes": 10448344,
+  "movingNodeIds": [
+    "F4_Roll_Backup_Lower",
+    "F4_Roll_Work_Lower",
+    "F4_Roll_Work_Upper",
+    "F4_Roll_Backup_Upper",
+    "F4_Spindle_Work_Lower",
+    "F4_Spindle_Work_Upper"
+  ],
+  "inspectionNodeIds": [
+    "F4_Chock_OS_Backup_Upper",
+    "F4_Cover_OS_Backup_Upper_Disc",
+    "F4_Sensor_Probe"
+  ],
+  "cameraTargets": {
+    "bearingFace": [
+      0,
+      2.065,
+      1.6
+    ]
+  }
+}
