@@ -54,6 +54,28 @@ const standMarks = (x: number, surface: number): Mark[] =>
 // The heavy stand has a different roll train from the procedural finishing stands.
 export const ROUGH_X = assets.find((a) => a.id === 'HSM-RGH-01')!.x + 0.35
 export const outsideRougher = (x: number) => Math.abs(x - ROUGH_X) > 1.04
+// Keep the feed table clear of the edger cartridge without changing the roll count.
+// Local offsets are relative to the rolling stand, world positions to the line.
+export const edgerOffset = -1.84
+export const edgerX = ROUGH_X + edgerOffset
+export const edgerRadius = 0.25
+export const edgerFootWidth = 0.78
+export const chockWidth = 0.64
+export const tableRadius = 0.14
+export const feedSpans = [
+  [-15.1, edgerX - 0.42],
+  [edgerX + 0.42, ROUGH_X - 1.04],
+]
+export const tableLegs = Array.from({ length: 13 }, (_, i) => -15 + i * 2.7)
+  .filter(x => outsideRougher(x) && Math.abs(x - edgerX) > 0.5)
+  .concat(edgerX - 0.55, edgerX + 0.55)
+const feedOffsets = [-1.15, -0.85, -0.55, 0.55]
+export const tableRollers = Array.from({ length: 60 }, (_, i) => {
+  // The four stations between the descaler exit and the stand straddle the edger.
+  const x = i >= 8 && i <= 11 ? edgerX + feedOffsets[i - 8] : -15 + i * 0.55
+  return { x, y: rollerY(x) }
+}).filter(({ x }) => outsideRougher(x))
+
 export const roughSpeed = 0.28
 // A short taper joins the slab to the outgoing strip within the roll bite.
 // Values are longitudinal offset, bottom and top relative to the pass line.
@@ -80,11 +102,11 @@ export const roughRolls: Mark[] = train.map(({ kind, turn }, i) => {
 
 export function layout(): Mark[] {
   // Table rollers carry the strip on their tops, so they turn clockwise.
-  const table = Array.from({ length: 60 }, (_, i): Mark => ({
-    kind: 'table', x: -15 + i * 0.55, y: rollerY(-15 + i * 0.55), z: 0.86, radius: 0.14, length: 0.24, thickness: 0.045, speed: -4,
+  const table = tableRollers.map(({ x, y }): Mark => ({
+    kind: 'table', x, y, z: 0.86, radius: tableRadius, length: 0.24, thickness: 0.045, speed: -4,
   }))
   return [
-    ...table.filter((m) => outsideRougher(m.x)),
+    ...table,
     ...roughRolls,
     ...stands.flatMap((s, i) => standMarks(s.x, 0.32 + i * 0.14)),
     // The strip arrives above the coil's centre and wraps over the top: clockwise.

@@ -1,5 +1,6 @@
 // Simulation logic tests. Run: npm.cmd test   (Node strips the TypeScript types; no test library.)
 import assert from 'node:assert/strict'
+import { chockWidth, edgerFootWidth, edgerRadius, edgerX, feedSpans, tableLegs, tableRadius, tableRollers } from '../src/mill/rollMarks.ts'
 import { coilY, radius, rotors, windingRate, wrap } from '../src/mill/coiling.ts'
 import { coolingProgress, coolingLevel, headers, outlets, nozzleY, runoutStart, stripTop, table } from '../src/mill/cooling.ts'
 import { door, firing, hearthStart, skidTop } from '../src/mill/reheating.ts'
@@ -369,4 +370,36 @@ test('DC-01: all six shafts share rim speed and respond to mandrel telemetry', (
     assert.equal(windingRate(s), 0)
   }
   assert.equal(windingRate(snapshot('offline', 20, SIM.seed)), 0)
+})
+
+test('R1: rollers and their marks clear the vertical rolls and both chocks', () => {
+  const marks = layout().filter(m => m.kind === 'table')
+  assert.deepEqual(marks.map(({ x, y }) => ({ x, y })), tableRollers)
+  assert.equal(marks.length, 57)
+  for (const [i, m] of marks.entries()) {
+    const gap = Math.abs(m.x - edgerX) - m.radius
+    assert.ok(gap > Math.max(edgerRadius, chockWidth / 2))
+    if (i) assert.ok(m.x - marks[i - 1].x > 2 * tableRadius)
+  }
+  assert.equal(1 - edgerRadius, 0.75)
+})
+
+test('R1: each interrupted beam is supported and the footing clears the table legs', () => {
+  for (const x of tableLegs) assert.ok(Math.abs(x - edgerX) > edgerFootWidth / 2 + 0.08)
+  for (const [start, end] of feedSpans) {
+    assert.ok(start < end && (end < edgerX - chockWidth / 2 || start > edgerX + chockWidth / 2))
+    assert.ok(tableLegs.some(x => x - 0.08 >= start && x + 0.08 <= end))
+  }
+  for (const { x } of tableRollers.filter(r => r.x < ROUGH_X)) {
+    assert.ok(feedSpans.some(([a, b]) => x >= a && x <= b))
+  }
+})
+
+test('DC-01: visible wrap meets the drum without a raised end face', () => {
+  assert.equal(wrap[0].relief, 1)
+  assert.equal(wrap.at(-1).relief, 0)
+  for (const [i, arc] of wrap.entries()) {
+    assert.ok(arc.relief >= 0 && arc.relief <= 1)
+    if (i) assert.ok(arc.relief <= wrap[i - 1].relief)
+  }
 })

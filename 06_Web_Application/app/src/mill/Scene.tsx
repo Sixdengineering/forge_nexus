@@ -1,5 +1,5 @@
 import { coilX, coilY, radius, wrap } from './coiling.ts'
-import { coolingProgress, headers, rollerY, table } from './cooling.ts'
+import { coolingProgress, headers, table } from './cooling.ts'
 import { hearthStart } from './reheating.ts'
 import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
@@ -14,7 +14,7 @@ import { HeatGlow, Steam } from './Effects'
 import { HallShell } from './HallShell'
 import { HealthMarkers } from './Health'
 import { mat, unitBox, unitCylinder } from './materials'
-import { bite, ROUGH_X, outsideRougher } from './rollMarks.ts'
+import { bite, feedSpans, ROUGH_X, tableLegs, tableRadius, tableRollers } from './rollMarks.ts'
 import { Spinners } from './Motion'
 import { entry, exit, outsideBank, requestF4, useF4Model } from './f4.ts'
 
@@ -37,24 +37,19 @@ export type SceneProps = {
 
 export type Arrival = { width: number; height: number; left: number; top: number }
 
-const range = (from: number, to: number, step: number) =>
-  Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step)
-
 /** Roller table carrying the material. The hall around it is in HallShell. */
 function Table() {
   // The loaded bank has integrated supports and work rolls.
   const model = useF4Model()
-  const rollers: V3[] = range(-15, 17.6, 0.55)
-    .filter((x) => outsideRougher(x) && (!model || outsideBank(x)))
-    .map((x) => [x, rollerY(x), 0])
+  const rollers: V3[] = tableRollers.filter(({ x }) => !model || outsideBank(x)).map(({ x, y }) => [x, y, 0])
   // side beams as [centre, length]
-  const spans = [[-15.1, ROUGH_X - 1.04], [ROUGH_X + 1.04, model ? entry : 17.7]]
+  const spans = [...feedSpans, [ROUGH_X + 1.04, model ? entry : 17.7]]
   if (model) spans.push([exit, 17.7])
   const beams = spans.map(([a, b]) => [(a + b) / 2, b - a])
-  const legs: V3[] = range(-15, 17.4, 2.7).filter((x) => outsideRougher(x) && (!model || outsideBank(x))).flatMap((x) => [-0.92, 0.92].map((z) => [x, 0.45, z] as V3))
+  const legs: V3[] = tableLegs.filter((x) => !model || outsideBank(x)).flatMap((x) => [-0.92, 0.92].map((z) => [x, 0.45, z] as V3))
   return (
     <group>
-      <Repeated key={rollers.length} positions={rollers} scale={[0.14, 1.7, 0.14]} rotation={[Math.PI / 2, 0, 0]} material={mat.steel} geometry={unitCylinder} />
+      <Repeated key={rollers.length} positions={rollers} scale={[tableRadius, 1.7, tableRadius]} rotation={[Math.PI / 2, 0, 0]} material={mat.steel} geometry={unitCylinder} />
       {[-0.95, 0.95].flatMap((z) => beams.map(([x, length]) => <Box key={`${z}${x}`} p={[x, PASS_LINE - 0.33, z]} s={[length, 0.2, 0.14]} m={mat.dark} />))}
       <Repeated key={`legs-${legs.length}`} positions={legs} scale={[0.16, 0.9, 0.16]} material={mat.dark} />
     </group>
@@ -124,7 +119,7 @@ function stripProfile() {
     const edge = position.getY(i) > 0 ? high : low
     const arc = wrap[index - (sections.length - wrap.length)]
     if (arc) {
-      const r = radius + edge - low
+      const r = radius + (edge - low) * arc.relief
       position.setXY(i, coilX + r * arc.x, coilY + r * arc.y)
     } else position.setXY(i, x, PASS_LINE + edge)
     const heat = 1 - coolingProgress(x)

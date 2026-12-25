@@ -6,7 +6,7 @@ import { badge, batch } from './machineParts'
 import { random } from '../campus/textures.ts'
 import { PASS_LINE } from './assets.ts'
 import { mat } from './materials'
-import { roughRolls } from './rollMarks.ts'
+import { chockWidth, edgerFootWidth, edgerOffset, edgerRadius, roughRolls } from './rollMarks.ts'
 
 const sides = [-1, 1]
 const paint = mat.olive.clone()
@@ -111,25 +111,25 @@ function fixedParts() {
   }
   // Upstream vertical edger, with free space for the slab between its posts.
   for (const s of sides) {
-    box(mat.dark, [-1.84, 0.105, 1.25 * s], [0.78, 0.21, 0.86], 0.03)
-    box(paint, [-1.84, 1.24, 1.39 * s], [0.58, 2.1, 0.28], 0.038)
+    box(mat.dark, [edgerOffset, 0.105, 1.25 * s], [edgerFootWidth, 0.21, 0.86], 0.03)
+    box(paint, [edgerOffset, 1.24, 1.39 * s], [0.58, 2.1, 0.28], 0.038)
     for (const y of [0.83, 1.74]) {
-      box(mat.oliveDark, [-1.84, y, s * 1.13], [0.64, 0.22, 0.75], 0.03)
-      cyl(mat.chock, [-1.84, y, s * 1.53], 0.096, 0.06)
+      box(mat.oliveDark, [edgerOffset, y, s * 1.13], [chockWidth, 0.22, 0.75], 0.03)
+      cyl(mat.chock, [edgerOffset, y, s * 1.53], 0.096, 0.06)
     }
     // Outboard guide rods and bolted retainers on the edge-roll cartridge.
     for (const dx of [-0.21, 0.21]) {
-      cyl(mat.steelDull, [-1.84 + dx, 1.29, s * 1.55], 0.028, 1.58, 'y', 10)
+      cyl(mat.steelDull, [edgerOffset + dx, 1.29, s * 1.55], 0.028, 1.58, 'y', 10)
       for (const y of [0.56, 1.26, 2.01]) {
-        box(mat.dark, [-1.84 + dx, y, s * 1.56], [0.11, 0.086, 0.09])
-        cyl(mat.chock, [-1.84 + dx, y, s * 1.62], 0.03, 0.04, 'z', 6)
+        box(mat.dark, [edgerOffset + dx, y, s * 1.56], [0.11, 0.086, 0.09])
+        cyl(mat.chock, [edgerOffset + dx, y, s * 1.62], 0.03, 0.04, 'z', 6)
       }
     }
-    cyl(steel, [-1.84, 1.99, s], 0.105, 0.3, 'y')
-    cyl(mat.dark, [-1.84, 2.43, s], 0.21, 0.19, 'y')
-    hose(mat.black, 0.034, [[-1.84, 2.49, s], [-2.17, 2.56, s * 1.17], [-2.23, 2.1, s * 1.42], [-2.1, 1.95, s * 1.46]])
+    cyl(steel, [edgerOffset, 1.99, s], 0.105, 0.3, 'y')
+    cyl(mat.dark, [edgerOffset, 2.43, s], 0.21, 0.19, 'y')
+    hose(mat.black, 0.034, [[edgerOffset, 2.49, s], [-2.17, 2.56, s * 1.17], [-2.23, 2.1, s * 1.42], [-2.1, 1.95, s * 1.46]])
   }
-  box(paint, [-1.84, 2.22, 0], [0.64, 0.24, 3.08], 0.034)
+  box(paint, [edgerOffset, 2.22, 0], [0.64, 0.24, 3.08], 0.034)
   // Twin-output gearbox with one ribbed motor behind the drive-side housing.
   box(mat.dark, [0, 0.12, -3.52], [1.56, 0.24, 2.16], 0.025)
   box(motor, [0, 1.03, -2.97], [1.24, 1.72, 0.79], 0.09)
@@ -163,10 +163,10 @@ function rotatingParts() {
   })
   for (const s of sides) {
     const { cyl, box, finish } = batch()
-    cyl(steel, [0, 0, 0], 0.25, 0.67, 'y', 32)
-    box(mat.yellow, [0.25, 0.244, 0], [0.006, 0.09, 0.032])
+    cyl(steel, [0, 0, 0], edgerRadius, 0.67, 'y', 32)
+    box(mat.yellow, [edgerRadius, 0.244, 0], [0.006, 0.09, 0.032])
     const g = finish('R1-edge-' + s)
-    g.position.set(-1.84, PASS_LINE + 0.035, s)
+    g.position.set(edgerOffset, PASS_LINE + 0.035, s)
     parts.push(g)
   }
   return parts

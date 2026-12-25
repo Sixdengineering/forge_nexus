@@ -23,7 +23,11 @@ export const rotors = [
 // A fixed-size coil with a partial outer wrap. The incoming strip meets the crown tangentially.
 export const wrap = Array.from({ length: 17 }, (_, i) => {
   const a = i * Math.PI / 32
-  return { x: Math.sin(a), y: Math.cos(a) }
+  // Blend only the visible outer surface into the fixed drum over the final 45 degrees.
+  // This hides the cross-section at the seam without simulating a growing coil.
+  const t = Math.max(0, (i - 8) / 8)
+  const relief = 1 - t * t * (3 - 2 * t)
+  return { x: Math.sin(a), y: Math.cos(a), relief }
 })
 
 // Slow the simulated rpm for a readable animation.

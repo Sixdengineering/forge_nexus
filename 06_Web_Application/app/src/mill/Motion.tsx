@@ -5,7 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { InstancedMesh, MeshBasicMaterial, Object3D } from 'three'
 import { simStore } from '../sim/store.ts'
-import { layout, roughRolls, roughSpeed } from './rollMarks.ts'
+import { edgerRadius, layout, roughRolls, roughSpeed } from './rollMarks.ts'
 import { outsideBank, useF4Model } from './f4.ts'
 import { unitBox } from './materials'
 
@@ -50,7 +50,7 @@ export function Spinners({ animate }: { animate: boolean }) {
         node: machine.getObjectByName('R1-' + kind)!, axis: 'z' as const, speed,
       })),
       ...[-1, 1].map((side) => ({
-        node: machine.getObjectByName('R1-edge-' + side)!, axis: 'y' as const, speed: -side * roughSpeed / 0.25,
+        node: machine.getObjectByName('R1-edge-' + side)!, axis: 'y' as const, speed: -side * roughSpeed / edgerRadius,
       })),
     ]
     place()
