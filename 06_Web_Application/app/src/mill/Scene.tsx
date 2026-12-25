@@ -294,7 +294,7 @@ function CameraRig({ shot, selected, bearing, resetCount, reducedMotion, arrive 
     if (reducedMotion || !started.current) {
       started.current = true
       flight.current = null
-      limit(orbit, bearing)
+      limit(orbit, bearing || shot === 1)
       camera.position.copy(to.position)
       orbit.target.copy(to.target)
       orbit.update()
@@ -356,7 +356,7 @@ function CameraRig({ shot, selected, bearing, resetCount, reducedMotion, arrive 
     }
     if (move.t === 1) {
       flight.current = null
-      limit(orbit, bearing)
+      limit(orbit, bearing || shot === 1)
     }
     orbit.update()
   })

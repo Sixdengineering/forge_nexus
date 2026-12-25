@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'rea
 import {
   BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry,
   InstancedMesh, LatheGeometry, MeshBasicMaterial, MeshStandardMaterial, Object3D, Shape, Sprite, SpriteMaterial,
-  Color, Vector2, type DirectionalLight, type FogExp2, type Group, type HemisphereLight, type Material, type PointLight,
+  Color, Vector2, Vector3, type DirectionalLight, type FogExp2, type Group, type HemisphereLight, type Material, type PointLight,
 } from 'three'
 import { chimneys, coolingTowers, HSM, pipeRuns, RAIL_Z, roads, tanks, warehouses, type Block } from './layout.ts'
 import { asphalt, concrete, corrugated, glazing, puff, random } from './textures.ts'
@@ -480,6 +480,9 @@ function Outline({ m }: { m: Materials }) {
 
 const HAZE = new Color('#253444')
 const DUSK = new Color('#121c2c')
+// The middle of the site and the desktop viewing distance the haze is tuned for.
+const CENTRE = new Vector3(-6, 3, -5)
+const VIEW = 129
 
 /** Haze, light and surroundings: sunset over the campus, dissolving into the line view's studio. */
 function Atmosphere({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
@@ -489,10 +492,12 @@ function Atmosphere({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
   const cool = useRef<DirectionalLight>(null)
   const lamps = useRef<Group>(null)
   const moved = useRef(0)
-  useFrame(({ gl, scene }) => {
+  useFrame(({ gl, scene, camera }) => {
     const { studio = 0, roof = 0, wall = 0 } = shot?.current ?? {}
     fog.current!.color.lerpColors(HAZE, DUSK, Math.min(1, studio * 1.8))
-    fog.current!.density = .0054 + .0764 * studio * studio
+    // Portrait frames stand farther back: thin the haze to match, or the site turns black.
+    const haze = .0054 * Math.min(1, VIEW / camera.position.distanceTo(CENTRE))
+    fog.current!.density = haze + .0764 * studio * studio
     sky.current!.intensity = 1.9 * (1 - studio)
     sun.current!.intensity = 2.8 * (1 - studio)
     cool.current!.intensity = 1.3 * (1 - studio)

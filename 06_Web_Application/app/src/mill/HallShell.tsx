@@ -26,6 +26,9 @@ function useHallMaterials() {
     const panes = glazing()
     panes.repeat.set(6, 1)
     const floor = wetConcrete()
+    // one slab tile per 16.75 units, as in the bays around it, whatever the hall measures
+    floor.map.repeat.set((2 * L) / 16.75, (HALL.front - HALL.back) / 16.75)
+    floor.roughness.repeat.copy(floor.map.repeat)
     return {
       wall: std({ map: sheet, roughness: 0.72, metalness: 0.4 }),
       // the dusk sky seen through industrial glazing; the panes are warm, so the tint must be strongly blue

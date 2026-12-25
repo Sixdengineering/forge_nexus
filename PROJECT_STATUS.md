@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M3I mill lighting and material detail applied and verified on RTX 5080 (2026-12-25), awaiting review. M3J NOT started.
-Next action: run the site, open #/line and review the lighting and steel finishes.
-Pending: M3I review; ordinary laptop and physical phone performance (about 550,000 triangles in the line view); image provenance and project licensing.
+Current gate: M3J industrial district and full mill reveal applied and verified on RTX 5080 (2026-12-25), awaiting review. M3K NOT started.
+Next action: run the site, scroll the homepage through the mill reveal, then open #/line and try Present.
+Pending: M3J review; ordinary laptop and physical phone performance (about 640,000 triangles in the line view); image provenance and project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -131,3 +131,7 @@ Verified on RTX 5080: build, unit 36/36, smoke 51/51, line 74/74, simulation UI 
 ## M3I — 2026-12-25
 Cooler hall lighting, stronger steel highlights, textured paint and floor, oxide streaks on the strip and a darkened closing arc at the coil. Fixed two patch regressions: sage-tinted windows and ribbed flat steel. See 08_Checkpoints/M3I_2026-12-25/CHECKPOINT.md.
 Verified on RTX 5080: build, unit 38/38, smoke 51/51, line 74/74, simulation UI 123/123, inspection 27/27, homepage 25/25. Line view 0.82 ms per frame (0.78 before, within run-to-run variation), 224 draw calls and 552,272 triangles (unchanged).
+
+## M3J — 2026-12-25
+The campus sits in a continuous industrial district, the hall is filled with service bays around the line, and the reveal ends looking down the aisles. New desktop Present mode with Mill floor, Full line and Coiling cameras. Fixed three patch defects: near-black campus on portrait screens, a clamped Mill floor camera and a stretched hall floor texture. See 08_Checkpoints/M3J_2026-12-25/CHECKPOINT.md.
+Verified on RTX 5080: build, unit 39/39, smoke 51/51, line 74/74, simulation UI 123/123, inspection 27/27, homepage 25/25. Line view 0.83 ms per frame (0.79 before), 237 draw calls (224), 636,426 triangles (552,272); homepage campus 1.03 ms (0.91).
