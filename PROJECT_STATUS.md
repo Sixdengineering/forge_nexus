@@ -95,3 +95,6 @@ F4 roll stack corrected: work rolls radius 0.19, backups 0.40, exact 70 mm gap o
 
 ## M3A.3 results (2026-12-25)
 Only finishing stand F4 now uses the Blender model, loaded on demand (line view at once; homepage after the opening chapters) with the procedural stand as fallback. Textures resized to 92 MiB estimated GPU memory; bearing colour and normal stay 2K. Four rolls and two spindles turn; covers are static; index marks, table rollers and doubled platform rails removed only at F4. Camera, hotspot, ring, callout and beacon follow the manifest bearing height 2.065. Line view: 289 draw calls (294 before), 142,584 triangles (54,052), 0.77 ms frame (0.79), about 0.1 s later to ready, plus 7.6 MB transfer. Checks: unit 21/21, inspection 26/26, line 74/74, simulation 107/107, homepage 25/25. Open: F4 rotation is hard to see; measured on RTX 5080 only; real phones untested.
+
+## M3A.4 — 2026-12-25
+Refined F4 inspection lighting, framing, bearing ring and interactive temperature label. Build, 21 unit tests and targeted Chromium checks passed. See 08_Checkpoints/M3A.4_2026-12-25/CHECKPOINT.md for scope and limitations. No deployment.

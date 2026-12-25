@@ -3,7 +3,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import {
-  AdditiveBlending, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, Scene, SpriteMaterial, Vector3,
+  AdditiveBlending, MeshBasicMaterial, SpriteMaterial, Vector3,
   type Group, type Light, type PointLight,
 } from 'three'
 import { simStore } from '../sim/store.ts'
@@ -12,6 +12,7 @@ import type { EquipmentId } from './assets.ts'
 import { bearingFace } from './camera'
 import { useF4Model } from './f4.ts'
 import { unitCylinder } from './materials'
+import { createFocusPass } from './focusPass'
 import { softDot } from './surfaces.ts'
 
 const F4 = 'HSM-FM-F4'
@@ -33,32 +34,28 @@ export function Inspection({ selected, bearing, animate, callout }: Props) {
   const invalidate = useThree((state) => state.invalidate)
   const group = useRef<Group>(null)
   const light = useRef<PointLight>(null)
+  const warm = useRef<PointLight>(null)
+  const pass = useMemo(createFocusPass, [])
   const level = useRef(0)
   const time = useRef(0)
   const point = useMemo(() => new Vector3(), [])
 
-  const { ring, halo, lamp, glow, dot, veil, veilScene, veilCamera } = useMemo(() => {
+  const { ring, halo, lamp, glow, dot } = useMemo(() => {
     const dot = softDot()
     const additive = { map: dot, blending: AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false }
-    const veil = new MeshBasicMaterial({ color: '#04070c', transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, fog: false })
-    const veilScene = new Scene()
-    veilScene.add(new Mesh(new PlaneGeometry(2, 2), veil))
     return {
       dot,
       ring: new MeshBasicMaterial({ toneMapped: false, fog: false }),
       halo: new SpriteMaterial({ ...additive, opacity: 0.2 }),
       lamp: new MeshBasicMaterial({ toneMapped: false, fog: false }),
       glow: new SpriteMaterial({ ...additive, opacity: 0.8 }),
-      veil,
-      veilScene,
-      veilCamera: new OrthographicCamera(-1, 1, 1, -1, -1, 1),
     }
   }, [])
   useEffect(
     () => () => {
-      for (const item of [dot, ring, halo, lamp, glow, veil]) item.dispose()
+      for (const item of [dot, ring, halo, lamp, glow, pass]) item.dispose()
     },
-    [dot, ring, halo, lamp, glow, veil],
+    [dot, ring, halo, lamp, glow, pass],
   )
 
   useEffect(() => {
@@ -86,7 +83,8 @@ export function Inspection({ selected, bearing, animate, callout }: Props) {
     const beat = 0.5 + 0.5 * Math.sin(time.current * 3)
     halo.opacity = (alert ? 0.14 + 0.2 * beat : 0.1) * (model ? 0.4 : 1) // keep the steel cover its own colour
     glow.opacity = 0.55 + 0.4 * beat
-    light.current!.intensity = 9 * level.current
+    light.current!.intensity = 12 * level.current
+    warm.current!.intensity = simStore.getState().current.lineRunning ? 4.2 * level.current : 0
 
     const element = callout.current
     if (!element) return
@@ -97,30 +95,35 @@ export function Inspection({ selected, bearing, animate, callout }: Props) {
     const visible = focus && !bearing && point.z < 1 && x > 0 && x < size.width && y > 70 && y < size.height
     element.style.visibility = visible ? 'visible' : 'hidden'
     element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
-    element.dataset.flip = String(x + 230 > size.width)
+    element.dataset.flip = String(x > size.width / 2 && x + 245 > size.width)
   })
 
-  // Draw the hall, lay a veil over it, then draw F4 again at the same depth so it stays bright.
+  // Keep the original depth test so foreground structures still occlude F4.
   useFrame(({ gl, scene, camera }) => {
     gl.render(scene, camera)
-    if (level.current === 0) return
-    veil.opacity = 0.68 * level.current
-    gl.autoClear = false
-    gl.render(veilScene, veilCamera)
-    camera.layers.set(1)
-    gl.render(scene, camera)
-    camera.layers.set(0)
-    gl.autoClear = true
+    if (level.current === 0) return pass.release()
+    const mask = camera.layers.mask
+    const autoClear = gl.autoClear
+    try {
+      gl.autoClear = false
+      pass.render(gl, level.current, gl.domElement.clientWidth >= 720 && window.innerWidth > 900)
+      camera.layers.set(1)
+      gl.render(scene, camera)
+    } finally {
+      camera.layers.mask = mask
+      gl.autoClear = autoClear
+    }
   }, 1)
 
   const shown = focus || !!alert
   return (
     <>
-      <pointLight ref={light} position={[face.x + 1.5, face.y + 0.9, face.z + 1.9]} color={model ? '#eef0f2' : '#ffd7a8'} intensity={0} distance={9} />
+      <pointLight ref={light} position={[face.x + 1.65, face.y + 1.55, face.z + 1.6]} color={model ? '#deecff' : '#ffd7a8'} intensity={0} distance={9} />
+      <pointLight ref={warm} position={[face.x - 1.18, 1.38, 1.35]} color="#ff691c" intensity={0} distance={3.4} />
       <group ref={group}>
-        <group visible={shown} position={[face.x, face.y, face.z + 0.035]} scale={model ? 1.165 : 1}>
+        <group visible={shown} position={[face.x, face.y, face.z + (model ? 0.004 : 0.035)]} scale={model ? 1.10 : 1}>
           <mesh material={ring}>
-            <torusGeometry args={[0.268, 0.009, 10, 72]} />
+            <torusGeometry args={[0.268, bearing ? 0.003 : 0.007, 8, 96]} />
           </mesh>
           <sprite material={halo} scale={[0.95, 0.95, 1]} position={[0, 0, 0.02]} />
         </group>

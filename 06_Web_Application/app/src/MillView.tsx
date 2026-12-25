@@ -98,7 +98,7 @@ export default function MillView({ headingRef, selected, onSelect, onBack, beari
               </Suspense>
             </CanvasBoundary>
             <Pins selected={selected} onSelect={onSelect} labels={labels} bearing={bearing} />
-            <Callout anchor={callout} />
+            <Callout anchor={callout} onInspect={onInspect} />
             {handover && arrive && !ready && (
               <img className="handover" alt="" src={handover.image} style={{ left: -arrive.left, top: -arrive.top, width: arrive.width, height: arrive.height }} />
             )}

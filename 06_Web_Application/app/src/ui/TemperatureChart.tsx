@@ -23,22 +23,16 @@ export default function TemperatureChart({ id, hero = false }: { id: StandId; he
         {!hero &&
           [70, 80, 100].map((v) => <line key={v} className="chart__grid" x1="0" x2={W} y1={y(v)} y2={y(v)} />)}
         <line className="chart__limit" x1="0" x2={W} y1={limit} y2={limit} />
-        {hero ? (
-          <>
-            <clipPath id="above-limit">
-              <rect x="0" y="-10" width={W} height={limit + 10} />
-            </clipPath>
-            <clipPath id="below-limit">
-              <rect x="0" y={limit} width={W} height={H - limit + 10} />
-            </clipPath>
-            <polyline className="chart__line chart__line--below" clipPath="url(#below-limit)" points={points} />
-            <polyline className="chart__line chart__line--above" clipPath="url(#above-limit)" points={points} />
-            {latest != null && <circle className={hot ? 'chart__pulse chart__pulse--hot' : 'chart__pulse'} cx={x(values.length - 1)} cy={y(latest)} r="4" />}
-          </>
-        ) : (
-          <polyline className="chart__line" points={points} />
-        )}
-        {latest != null && <circle className={hero && hot ? 'chart__dot chart__dot--hot' : 'chart__dot'} cx={x(values.length - 1)} cy={y(latest)} r={hero ? 4 : 3} />}
+        <clipPath id="above-limit">
+          <rect x="0" y="-10" width={W} height={limit + 10} />
+        </clipPath>
+        <clipPath id="below-limit">
+          <rect x="0" y={limit} width={W} height={H - limit + 10} />
+        </clipPath>
+        <polyline className="chart__line chart__line--below" clipPath="url(#below-limit)" points={points} />
+        <polyline className="chart__line chart__line--above" clipPath="url(#above-limit)" points={points} />
+        {hero && latest != null && <circle className={hot ? 'chart__pulse chart__pulse--hot' : 'chart__pulse'} cx={x(values.length - 1)} cy={y(latest)} r="4" />}
+        {latest != null && <circle className={hot ? 'chart__dot chart__dot--hot' : 'chart__dot'} cx={x(values.length - 1)} cy={y(latest)} r={hero ? 4 : 3} />}
       </svg>
       <div className="chart__axis">
         <span>−60 s</span>

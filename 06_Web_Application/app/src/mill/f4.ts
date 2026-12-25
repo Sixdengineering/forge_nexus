@@ -34,6 +34,8 @@ function prepare(scene: Group) {
     mesh.raycast = () => {}
     const material = mesh.material as MeshStandardMaterial
     material.fog = false
+    // Stronger reflections from the existing hall light panels on machined steel.
+    if (/Bearings|Rolls|Metal/.test(material.name)) material.envMapIntensity = 1.45
     for (const map of [material.map, material.normalMap, material.roughnessMap]) if (map) map.anisotropy = 4
   })
 }

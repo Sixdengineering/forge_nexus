@@ -33,16 +33,16 @@ export function WarningCard({ onInspect }: { onInspect: () => void }) {
 }
 
 /** Anchored to the bearing by the 3D scene. */
-export function Callout({ anchor }: { anchor: Ref<HTMLDivElement> }) {
+export function Callout({ anchor, onInspect }: { anchor: Ref<HTMLDivElement>; onInspect: () => void }) {
   const kind = useSim(alertKind)
   const value = useSim(temperature)
   return (
-    <div ref={anchor} className={`callout callout--${kind || 'normal'}`} aria-hidden="true">
+    <div ref={anchor} className={`callout callout--${kind || 'normal'}`}>
       <span className="callout__line" />
       <span className="callout__dot" />
-      <span className="callout__box">
-        Bearing <b>• {value} °C</b>
-      </span>
+      <button type="button" className="callout__box" onClick={onInspect} aria-label={`Bearing ${value} °C, inspect F4 bearing`}>
+        Bearing <b>• {value} °C</b> <span aria-hidden="true">→</span>
+      </button>
     </div>
   )
 }

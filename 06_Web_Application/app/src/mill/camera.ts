@@ -55,8 +55,8 @@ export const bearingFace = (model: boolean) => ({ x: stands[3].x, y: model ? spe
 export function bearingPose(width: number, height: number, model = false): Pose {
   const face = bearingFace(model)
   const tan = Math.tan(MathUtils.degToRad(FOV / 2))
-  const distance = Math.max(0.6 / tan, 0.52 / (tan * (width / height))) * (model ? 1.14 : 1)
-  const az = MathUtils.degToRad(-15)
+  const distance = Math.max(0.6 / tan, 0.52 / (tan * (width / height))) * (model ? 1.21 : 1)
+  const az = MathUtils.degToRad(model ? -17 : -15)
   const el = MathUtils.degToRad(5)
   const target = new Vector3(face.x, face.y, face.z)
   const back = new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
@@ -77,7 +77,7 @@ export function poseFor(selected: EquipmentId | null, width: number, height: num
   }
   // F4 is the inspected stand: a low, close view that shows its roll ends and bearing face.
   if (selected === 'HSM-FM-F4') {
-    return fit(new Vector3(asset.x - 0.9, 0, -1.2), new Vector3(asset.x + 0.9, 4.45, 1.7), -21, 9, aspect, narrow ? 0.02 : 0.03)
+    return fit(new Vector3(asset.x - 0.95, -0.12, -1.2), new Vector3(asset.x + 0.95, 4.57, 1.75), -20, 8, aspect, narrow ? 0.02 : 0.03)
   }
   const half = asset.length / 2
   const long = asset.length > 6

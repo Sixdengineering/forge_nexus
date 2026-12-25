@@ -166,7 +166,8 @@ try {
   check(!(await has('.f4card')), 'floating card leaves once F4 is in view')
   await screenshot('2-f4.png')
 
-  await click('.panel .inspect')
+  check(await has('button.callout__box'), 'bearing label is an interactive control')
+  await click('.callout__box')
   await sleep(2200)
   check((await text('.bearing__number')) === (await bearingValue()) && (await has('.chart--hero')), 'close-up shows the temperature and 60 s trend')
   check(await js(`getComputedStyle(document.querySelector('.selector')).display === 'none' && document.activeElement?.classList.contains('backline')`), 'close-up is uncluttered and focus is on Back to line')

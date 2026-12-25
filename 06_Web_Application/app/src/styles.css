@@ -1538,8 +1538,11 @@ button.button {
 .inspect {
   width: 100%;
   margin-top: 0.75rem;
-  font-family: var(--serif);
-  font-size: 1.15rem;
+  font-size: 1rem;
+}
+
+.inspect:hover, .f4card__go:hover {
+  background: #8be7ff;
 }
 
 /* keep the floating card clear of the caption in narrower stages */
@@ -1614,12 +1617,24 @@ button.button {
 
 .callout__box {
   position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--ivory);
+  min-height: 36px;
   left: 60px;
   bottom: 32px;
   padding: 0.35rem 0.8rem;
   background: rgb(8 13 20 / 0.92);
   border: 1px solid var(--accent);
   white-space: nowrap;
+}
+
+.callout__box:is(:hover, :focus-visible) {
+  background: #101d2d;
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
 }
 
 .callout__box b {
@@ -1635,6 +1650,22 @@ button.button {
 .callout[data-flip='true'] .callout__box {
   left: auto;
   right: 60px;
+}
+
+@media (max-width: 540px) {
+  .callout__box,
+  .callout[data-flip='true'] .callout__box {
+    left: 0;
+    right: auto;
+    translate: -50% 0;
+    bottom: 28px;
+  }
+
+  .callout__line,
+  .callout[data-flip='true'] .callout__line {
+    rotate: -90deg;
+    width: 28px;
+  }
 }
 
 .backline {
@@ -1689,7 +1720,7 @@ button.button {
 
 @keyframes tick {
   from {
-    opacity: 0.45;
+    opacity: 0.85;
   }
 }
 
