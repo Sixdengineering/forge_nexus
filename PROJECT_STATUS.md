@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M3G downcoiler applied and verified on RTX 5080 (2026-12-25), awaiting review. M3H NOT started.
-Next action: run the site, open #/line and inspect the downcoiler.
-Pending: M3G review; ordinary laptop and physical phone performance (about 550,000 triangles in the line view); edger and table overlap; image provenance and project licensing.
+Current gate: M3H edger clearance and coil seam applied and verified on RTX 5080 (2026-12-25), awaiting review. M3I NOT started.
+Next action: run the site, open #/line and inspect the edger and the downcoiler.
+Pending: M3H review; ordinary laptop and physical phone performance (about 550,000 triangles in the line view); image provenance and project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -123,3 +123,7 @@ Verified on RTX 5080: build, unit 30/30, smoke 51/51, line 74/74, simulation UI 
 ## M3G — 2026-12-25
 Rebuilt the downcoiler: entry pinch rolls, mandrel with a layered coil, three wrapper rolls and drive; the strip wraps a quarter turn. All six shafts follow the simulated mandrel speed, slowed tenfold. Fixed: hard-edged heat halo at the pinch frame. See 08_Checkpoints/M3G_2026-12-25/CHECKPOINT.md.
 Verified on RTX 5080: build, unit 33/33, smoke 51/51, line 74/74, simulation UI 123/123, inspection 27/27, homepage 25/25. Line view 0.79 ms per frame (0.76 before), 222 draw calls (198), 552,200 triangles (542,302).
+
+## M3H — 2026-12-25
+Moved four feed rollers and split the side beams so the table clears the vertical edger; the outer strip surface now blends into the coil over its last 45 degrees. No code changes beyond the patch. See 08_Checkpoints/M3H_2026-12-25/CHECKPOINT.md.
+Verified on RTX 5080: build, unit 36/36, smoke 51/51, line 74/74, simulation UI 123/123, inspection 27/27, homepage 25/25. Line view 0.79 ms per frame (0.70 before, within run-to-run variation), 224 draw calls (222), 552,272 triangles (552,200).
