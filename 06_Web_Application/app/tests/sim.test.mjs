@@ -1,5 +1,6 @@
 // Simulation logic tests. Run: npm.cmd test   (Node strips the TypeScript types; no test library.)
 import assert from 'node:assert/strict'
+import { door, firing, hearthStart, skidTop } from '../src/mill/reheating.ts'
 import { PASS_LINE } from '../src/mill/assets.ts'
 import { jets, pinchRadius, pinchX, slabTop, sprayLevel, tipY } from '../src/mill/descaling.ts'
 import { test } from 'node:test'
@@ -258,4 +259,29 @@ test('DSC-01: spray tracks both readings and cuts out on stop or missing water',
   }
   assert.equal(sprayLevel(snapshot('offline', 20, SIM.seed)), 0)
   assert.ok(sprayLevel(snapshot('f4Bearing', 45, SIM.seed)) > 0)
+})
+
+test('FUR-01: the slab sits on the skids and clears the discharge opening', () => {
+  assert.equal(skidTop, PASS_LINE - .07)
+  assert.ok(door.bottom < skidTop && door.top > slabTop && door.halfWidth > .75)
+  assert.ok(hearthStart < -19 && hearthStart >= -22.42)
+})
+
+test('FUR-01: temperature and valve drive firing, never a stopped line', () => {
+  const s = snapshot('normal', 5, SIM.seed)
+  const furnace = s.equipment['HSM-FUR-01']
+  const normal = firing(s)
+  assert.ok(normal > 0 && normal <= 1)
+  for (const key of ['zoneTemp', 'fuelValve']) {
+    const r = furnace.readings.find(v => v.key === key)
+    const old = r.value
+    r.value = old / 2
+    assert.ok(firing(s) > 0 && firing(s) < normal)
+    r.value = null
+    assert.equal(firing(s), 0)
+    r.value = old
+  }
+  assert.equal(firing(snapshot('offline', 20, SIM.seed)), 0)
+  furnace.operating = 'stopped'
+  assert.equal(firing(s), 0)
 })

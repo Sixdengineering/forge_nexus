@@ -37,7 +37,7 @@ export function HeatGlow() {
       {/* along the strip: one band seen from above, one from the side */}
       <mesh geometry={sheet} material={halo} position={[3.2, PASS_LINE + 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[31, 3, 1]} />
       <mesh geometry={sheet} material={halo} position={[3.2, PASS_LINE, 0.77]} scale={[31, 0.85, 1]} />
-      <sprite material={core} position={[-18.9, 1.55, 2.5]} scale={[7.5, 2.4, 1]} />
+      <sprite material={core} position={[-18.9, 1.55, 2.5]} scale={[6.1, 1.6, 1]} />
       <sprite material={core} position={[-15, 1.6, 0.4]} scale={[3.6, 2.8, 1]} />
     </group>
   )

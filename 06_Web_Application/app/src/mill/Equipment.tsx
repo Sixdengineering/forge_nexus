@@ -1,3 +1,4 @@
+import { Furnace } from './Furnace'
 import { Descaler } from './Descaler'
 import { Rougher } from './Rougher'
 // Original procedural geometry. Each model is drawn around its own origin: x along the line,
@@ -130,41 +131,6 @@ function Stand({ x = 0, name }: { x?: number; name?: string }) {
       {/* anchor bolts on the housing and the painted trim above the window */}
       <Repeated positions={anchors} scale={[0.045, 0.07, 0.045]} rotation={[Math.PI / 2, 0, 0]} material={mat.steelDull} geometry={unitCylinder} />
       <Box p={[0, 3.36, 1.515]} s={[1.46, 0.085, 0.05]} m={mat.yellow} />
-    </group>
-  )
-}
-
-function Furnace() {
-  const ribs: V3[] = Array.from({ length: 9 }, (_, i) => [-3.6 + i * 0.9, 1.6, 2.04])
-  return (
-    <group>
-      <Box p={[0, 0.2, 0]} s={[7.7, 0.4, 4.3]} m={mat.dark} />
-      <Box p={[0, 1.75, -0.05]} s={[7.4, 2.7, 4]} m={mat.cladding} />
-      <Box p={[0, 3.18, -0.05]} s={[7.6, 0.18, 4.15]} m={mat.dark} />
-      <Repeated positions={ribs} scale={[0.12, 2.9, 0.14]} material={mat.dark} />
-      {/* side viewing slot */}
-      <Box p={[0.1, 1.6, 2.08]} s={[5.6, 0.95, 0.12]} m={mat.black} />
-      {[-1.98, -0.94, 0.1, 1.14, 2.18].map((x) => (
-        <group key={x}>
-          <Box p={[x, 1.55, 2.15]} s={[0.9, 0.62, 0.04]} m={mat.glow} />
-          <Box p={[x, 1.3, 2.18]} s={[0.74, 0.1, 0.02]} m={mat.ember} />
-        </group>
-      ))}
-      <Box p={[0.1, 0.95, 2.3]} s={[5.9, 0.08, 0.45]} m={mat.steelDull} />
-      <Repeated positions={[-2.7, -1.3, 0.1, 1.5, 2.9].map((x) => [x, 0.68, 2.3] as V3)} scale={[0.14, 0.5, 0.35]} material={mat.dark} />
-      <Box p={[0, 2.75, 2.05]} s={[7.4, 0.12, 0.1]} m={mat.steelDull} />
-      <Box p={[0, 3.0, 2.06]} s={[7.4, 0.05, 0.05]} m={mat.yellow} />
-      <Box p={[0.1, 2.14, 2.2]} s={[5.8, 0.14, 0.16]} m={mat.steelDull} />
-      {/* discharge door */}
-      <Box p={[3.72, 1.45, 0]} s={[0.08, 1.05, 2.3]} m={mat.black} />
-      <Box p={[3.77, 1.38, 0]} s={[0.04, 0.6, 1.9]} m={mat.glow} />
-      <Box p={[3.75, 2.35, 0]} s={[0.25, 0.55, 2.5]} m={mat.oliveDark} />
-      {[-2.4, 0, 2.4].map((x) => (
-        <group key={x}>
-          <Box p={[x, 3.45, -0.7]} s={[1.1, 0.4, 1.5]} m={mat.dark} />
-          <Cyl p={[x, 3.95, -0.9]} radius={0.3} length={0.8} m={mat.steelDull} />
-        </group>
-      ))}
     </group>
   )
 }

@@ -1,3 +1,4 @@
+import { hearthStart } from './reheating.ts'
 import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react'
@@ -106,7 +107,7 @@ function stripTexture() {
 // One continuous mesh with unbroken texture coordinates across the reduction.
 function stripProfile() {
   const sections = [
-    [-15.25, -0.07, 0.17],
+    [hearthStart, -0.07, 0.17],
     ...bite.map(([dx, bottom, top]) => [ROUGH_X + dx, bottom, top]),
     [18.85, -0.035, 0.035],
   ]
@@ -123,7 +124,7 @@ function stripProfile() {
 }
 const stripGeometry = stripProfile()
 
-/** Hot slab, then thinner strip, from the furnace door to the coil. */
+/** Hot slab, then thinner strip, from inside the furnace to the coil. */
 function Strip({ moving }: { moving: boolean }) {
   const material = useMemo(() => new MeshBasicMaterial({ map: stripTexture(), toneMapped: false, fog: false }), [])
   useEffect(

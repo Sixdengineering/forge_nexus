@@ -75,6 +75,10 @@ export function poseFor(selected: EquipmentId | null, width: number, height: num
     const [az, el] = aspect < 0.8 ? [-62, 27] : narrow ? [-42, 21] : [-17, 15]
     return fit(new Vector3(-23, 0, -2), new Vector3(22, 4.6, 2.4), az, el, aspect, headroom ?? (narrow ? 0.18 : 0.3))
   }
+  if (selected === 'HSM-FUR-01') {
+    return fit(new Vector3(asset.x - 3.78, 0, -2.06), new Vector3(asset.x + 3.78, 4.56, 2.4),
+      narrow ? 36 : 27, 10, aspect, 0.12)
+  }
   if (selected === 'HSM-DSC-01') {
     // Look through the open service side, with room above the piping for its pin.
     return fit(new Vector3(asset.x - 1.45, -0.03, -1.37), new Vector3(asset.x + 1.45, 3.17, 1.58),
