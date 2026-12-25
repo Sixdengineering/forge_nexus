@@ -1,0 +1,18 @@
+* text=auto
+
+# Skill files are kept byte for byte: third-party copies record their hashes
+.claude/skills/** -text
+
+# Large or often-rewritten binaries go to Git LFS
+*.blend filter=lfs diff=lfs merge=lfs -text
+*.glb filter=lfs diff=lfs merge=lfs -text
+*.fbx filter=lfs diff=lfs merge=lfs -text
+*.psd filter=lfs diff=lfs merge=lfs -text
+*.mp4 filter=lfs diff=lfs merge=lfs -text
+*.webm filter=lfs diff=lfs merge=lfs -text
+02_Visual_References/**/*.png filter=lfs diff=lfs merge=lfs -text
+02_Visual_References/**/*.webp filter=lfs diff=lfs merge=lfs -text
+03_Blender_Assets/**/*.png filter=lfs diff=lfs merge=lfs -text
+
+# The website's own images stay in ordinary git, so a clone builds without LFS
+06_Web_Application/**/*.webp -filter -diff -merge -text

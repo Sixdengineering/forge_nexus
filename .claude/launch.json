@@ -1,0 +1,16 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "forge-nexus",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": [
+        "06_Web_Application/app/node_modules/vite/bin/vite.js",
+        "06_Web_Application/app",
+        "--config",
+        "06_Web_Application/app/vite.config.ts"
+      ],
+      "port": 5173
+    }
+  ]
+}

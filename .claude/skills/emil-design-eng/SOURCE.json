@@ -1,0 +1,22 @@
+{
+    "skill":  "emil-design-eng",
+    "repository":  "https://github.com/emilkowalski/skills",
+    "commit":  "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+    "license":  "MIT",
+    "installedOn":  "2026-12-24",
+    "modified":  [
+                     "SKILL.md"
+                 ],
+    "files":  [
+                  {
+                      "path":  "SKILL.md",
+                      "upstreamSha256":  "4227D85116F3AEDBFAF59BEAD116CE21DBB7071D5134551AE8CCA5DC2A52C6A8",
+                      "installedSha256":  "E6FBDFC3CDFCCC18DEC534CD682E58031AFFCF27CB85A46F230D9469DB87DB27"
+                  },
+                  {
+                      "path":  "LICENSE",
+                      "upstreamSha256":  "4FF5BDB7887EC1435C9CAB0E8D1A7CAEE704D894D65C2A008CCC68B1CC2F260B",
+                      "installedSha256":  "4FF5BDB7887EC1435C9CAB0E8D1A7CAEE704D894D65C2A008CCC68B1CC2F260B"
+                  }
+              ]
+}

@@ -1,0 +1,33 @@
+{
+  "name": "forge-nexus",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc -b",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "smoke": "node scripts/smoke.mjs",
+    "qa:mill": "node scripts/mill.mjs",
+    "perf": "node scripts/perf.mjs",
+    "qa:journey": "node scripts/journey.mjs",
+    "qa:twin": "node scripts/twin.mjs",
+    "test": "node --test tests/sim.test.mjs tests/timeline.test.mjs"
+  },
+  "dependencies": {
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.180.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "typescript": "6.0.3",
+    "vite": "8.4.6"
+  }
+}

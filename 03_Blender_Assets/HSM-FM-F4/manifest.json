@@ -1,0 +1,75 @@
+{
+  "assetId": "HSM-FM-F4",
+  "displayName": "Finishing stand F4",
+  "zoneId": "HSM-FM-01",
+  "version": "M3A.1",
+  "date": "2026-12-25",
+  "filePath": "03_Blender_Assets/HSM-FM-F4/HSM-FM-F4.blend",
+  "source": "build_f4.py, original procedural geometry; visual references supplied by the owner",
+  "units": "metres (website scene units); conceptual, not plant dimensions",
+  "axes": "website (x along line, y up, z front) = Blender (x, -z, y)",
+  "boundsWebsite": {
+    "x": [
+      -0.95,
+      0.95
+    ],
+    "y": [
+      -0.03,
+      4.478
+    ],
+    "z": [
+      -3.805,
+      1.75
+    ]
+  },
+  "stripCentreline": {
+    "y": 1.25,
+    "z": 0,
+    "direction": "+x"
+  },
+  "triangles": 92616,
+  "trianglesUniqueMeshes": 39156,
+  "meshObjects": 567,
+  "uniqueMeshes": 134,
+  "materials": [
+    "M_Cable_Braid",
+    "M_Chrome_Rod",
+    "M_Hose_Rubber",
+    "M_Label_White",
+    "M_Paint_Olive",
+    "M_Paint_Olive_Dark",
+    "M_Paint_Yellow",
+    "M_Steel_Bolt",
+    "M_Steel_Chock",
+    "M_Steel_Dark",
+    "M_Steel_Machined",
+    "M_Steel_Roll"
+  ],
+  "textureSizes": [],
+  "movingNodeIds": [
+    "F4_Roll_Backup_Lower",
+    "F4_Roll_Work_Lower",
+    "F4_Roll_Work_Upper",
+    "F4_Roll_Backup_Upper",
+    "F4_Spindle_Work_Lower",
+    "F4_Spindle_Work_Upper"
+  ],
+  "inspectionNodeIds": [
+    "F4_Chock_OS_Backup_Upper",
+    "F4_Cover_OS_Backup_Upper_Disc",
+    "F4_Sensor_Probe"
+  ],
+  "cameraTargets": {
+    "bearingFace": [
+      0,
+      2.27,
+      1.6
+    ]
+  },
+  "rollRadii": {
+    "Backup_Lower": 0.46,
+    "Work_Lower": 0.19,
+    "Work_Upper": 0.25,
+    "Backup_Upper": 0.46
+  }
+}

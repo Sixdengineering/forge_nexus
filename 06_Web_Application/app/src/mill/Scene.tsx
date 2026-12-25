@@ -1,0 +1,482 @@
+import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei'
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
+import { useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react'
+import { CatmullRomCurve3, CanvasTexture, MathUtils, MeshBasicMaterial, RepeatWrapping, SRGBColorSpace, Vector3, type Group, type Light, type Mesh, type MeshStandardMaterial, type PerspectiveCamera } from 'three'
+import { simStore } from '../sim/store.ts'
+import { assets, equipment, findEquipment, isStand, PASS_LINE, stands, type EquipmentId } from './assets.ts'
+import { bearingPose, journeyPose, poseFor, type Pose } from './camera'
+import { Inspection } from './Inspection'
+import { Box, models, Repeated } from './Equipment'
+import { HeatGlow, Steam } from './Effects'
+import { HallShell } from './HallShell'
+import { HealthMarkers } from './Health'
+import { mat, unitBox, unitCylinder } from './materials'
+import { Spinners } from './Motion'
+
+type V3 = [number, number, number]
+
+export type SceneProps = {
+  selected: EquipmentId | null
+  onSelect: (id: EquipmentId) => void
+  /** Changes whenever the camera should return to the pose for the current selection. */
+  resetCount: number
+  reducedMotion: boolean
+  labels: RefObject<Map<EquipmentId, HTMLElement>>
+  onReady: () => void
+  /** Set when arriving from the journey: where this canvas sits inside the window. */
+  arrive?: Arrival
+  /** close-up of the F4 bearing */
+  bearing: boolean
+  callout: RefObject<HTMLDivElement | null>
+}
+
+export type Arrival = { width: number; height: number; left: number; top: number }
+
+const range = (from: number, to: number, step: number) =>
+  Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step)
+
+/** Roller table carrying the material. The hall around it is in HallShell. */
+function Table() {
+  const rollers: V3[] = range(-15, 17.6, 0.55).map((x) => [x, PASS_LINE - 0.21, 0])
+  const legs: V3[] = range(-15, 17.4, 2.7).flatMap((x) => [-0.92, 0.92].map((z) => [x, 0.45, z] as V3))
+  return (
+    <group>
+      <Repeated positions={rollers} scale={[0.14, 1.7, 0.14]} rotation={[Math.PI / 2, 0, 0]} material={mat.steel} geometry={unitCylinder} />
+      {[-0.95, 0.95].map((z) => (
+        <Box key={z} p={[1.3, PASS_LINE - 0.33, z]} s={[32.8, 0.2, 0.14]} m={mat.dark} />
+      ))}
+      <Repeated positions={legs} scale={[0.16, 0.9, 0.16]} material={mat.dark} />
+    </group>
+  )
+}
+
+/** Everything that does not change with selection: hall, table and atmosphere. */
+function Surroundings({ animate }: { animate: boolean }) {
+  return (
+    <>
+      <HallShell />
+      <Table />
+      <HeatGlow />
+      <Steam animate={animate} />
+    </>
+  )
+}
+
+/** Turns on shadows for solid objects once, after they are built. */
+function Shadows({ children }: { children: ReactNode }) {
+  const group = useRef<Group>(null)
+  const gl = useThree((state) => state.gl)
+  useLayoutEffect(() => {
+    group.current!.traverse((object) => {
+      const mesh = object as Mesh
+      if (!mesh.isMesh || !(mesh.material as MeshStandardMaterial).isMeshStandardMaterial) return
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+    })
+    gl.shadowMap.needsUpdate = true
+  }, [gl])
+  return <group ref={group}>{children}</group>
+}
+
+function stripTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 8
+  const g = canvas.getContext('2d')!
+  const gradient = g.createLinearGradient(0, 0, 256, 0)
+  for (const [stop, color] of [[0, '#ff7a14'], [0.3, '#ffa53d'], [0.5, '#ffd08a'], [0.7, '#ff9228'], [1, '#ff7a14']] as const)
+    gradient.addColorStop(stop, color)
+  g.fillStyle = gradient
+  g.fillRect(0, 0, 256, 8)
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  texture.wrapS = RepeatWrapping
+  texture.repeat.x = 3
+  return texture
+}
+
+/** Hot slab, then thinner strip, from the furnace door to the coil. */
+function Strip({ moving }: { moving: boolean }) {
+  const material = useMemo(() => new MeshBasicMaterial({ map: stripTexture(), toneMapped: false, fog: false }), [])
+  useEffect(
+    () => () => {
+      material.map?.dispose()
+      material.dispose()
+    },
+    [material],
+  )
+  // The strip follows the simulation: it stops when paused or held, and dims while held.
+  useFrame((_, delta) => {
+    const { paused, current } = simStore.getState()
+    material.color.set(current.lineRunning ? '#ffffff' : '#8c6f66')
+    if (moving && !paused && current.lineRunning) material.map!.offset.x -= Math.min(delta, 0.05) * 0.25
+  })
+  return (
+    <group>
+      <mesh geometry={unitBox} material={material} position={[-11.9, PASS_LINE + 0.05, 0]} scale={[6.7, 0.24, 1.5]} />
+      <mesh geometry={unitBox} material={material} position={[5.15, PASS_LINE, 0]} scale={[27.4, 0.07, 1.5]} />
+      {[-10, 0, 10].map((x) => (
+        <pointLight key={x} position={[x, PASS_LINE + 0.5, 1]} color="#ff8a24" intensity={9} distance={8} />
+      ))}
+    </group>
+  )
+}
+
+function Highlight({ id }: { id: EquipmentId }) {
+  const asset = findEquipment(id)
+  const w = isStand(id) ? 1.98 : asset.length + 0.2
+  const d = asset.width + 0.3
+  const edge = useMemo(() => new MeshBasicMaterial({ color: '#42d4ff', toneMapped: false }), [])
+  const fill = useMemo(() => new MeshBasicMaterial({ color: '#42d4ff', transparent: true, opacity: 0.09, depthWrite: false }), [])
+  useEffect(
+    () => () => {
+      edge.dispose()
+      fill.dispose()
+    },
+    [edge, fill],
+  )
+  return (
+    <group position={[asset.x, 0.03, 0]}>
+      <Box p={[0, 0, 0]} s={[w, 0.01, d]} m={fill} />
+      {[-d / 2, d / 2].map((z) => (
+        <Box key={z} p={[0, 0.02, z]} s={[w, 0.04, 0.07]} m={edge} />
+      ))}
+      {[-w / 2, w / 2].map((x) => (
+        <Box key={x} p={[x, 0.02, 0]} s={[0.07, 0.04, d]} m={edge} />
+      ))}
+    </group>
+  )
+}
+
+function Sections({ selected, onSelect }: Pick<SceneProps, 'selected' | 'onSelect'>) {
+  // Inside the finishing mill, a click picks the individual stand.
+  const inFinishing = selected === 'HSM-FM-01' || isStand(selected)
+  const gl = useThree((state) => state.gl)
+  const hitMaterial = useMemo(() => new MeshBasicMaterial({ visible: false }), [])
+  return (
+    <>
+      {assets.map((asset) => {
+        const Model = models[asset.id]
+        return (
+          <group
+            key={asset.id}
+            name={asset.id}
+            position={[asset.x, 0, 0]}
+            onClick={(event: ThreeEvent<MouseEvent>) => {
+              event.stopPropagation()
+              // A drag that orbits the camera must not count as a selection.
+              if (event.delta > 8) return
+              const stand = inFinishing ? event.intersections.find((hit) => hit.object.userData.stand)?.object.userData.stand : undefined
+              onSelect(stand ?? asset.id)
+            }}
+            onPointerOver={() => (gl.domElement.style.cursor = 'pointer')}
+            onPointerOut={() => (gl.domElement.style.cursor = '')}
+          >
+            <Model />
+            {asset.id === 'HSM-FM-01' &&
+              stands.map((s) => (
+                <mesh key={s.id} userData={{ stand: s.id }} geometry={unitBox} material={hitMaterial} position={[s.x - asset.x, 2.05, 0]} scale={[1.6, 4.1, 2.6]} />
+              ))}
+            <mesh geometry={unitBox} material={hitMaterial} position={[0, asset.height / 2, 0]} scale={[asset.length * 0.95, asset.height, asset.width * 0.75]} />
+          </group>
+        )
+      })}
+    </>
+  )
+}
+
+/** The bearing close-up sits nearer and lower than free orbiting is allowed to go. */
+function limit(orbit: ComponentRef<typeof OrbitControls>, close: boolean) {
+  orbit.minDistance = close ? 1.2 : 5
+  orbit.maxPolarAngle = close ? 1.55 : 1.44
+}
+
+function CameraRig({ selected, bearing, resetCount, reducedMotion, arrive }: Pick<SceneProps, 'selected' | 'bearing' | 'resetCount' | 'reducedMotion' | 'arrive'>) {
+  // Arrival from the journey: start by drawing exactly the part of the journey's last frame that
+  // this canvas covers, then ease to this view's own framing.
+  const arrival = useRef(arrive ? { ...arrive, frames: 0, t: 0 } : null)
+  const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
+  const camera = useThree((state) => state.camera)
+  const size = useThree((state) => state.size)
+  const invalidate = useThree((state) => state.invalidate)
+  const flight = useRef<{ path: Pose[]; t: number; duration: number } | null>(null)
+  const started = useRef(false)
+  const last = useRef({ selected, bearing, resetCount })
+  const point = useMemo(() => new Vector3(), [])
+
+  useEffect(() => {
+    const orbit = controls.current
+    if (!orbit) return
+    if (arrival.current && !selected) {
+      limit(orbit, false)
+      return
+    }
+    arrival.current = null
+    ;(camera as PerspectiveCamera).clearViewOffset()
+    ;(camera as PerspectiveCamera).aspect = size.width / size.height
+    ;(camera as PerspectiveCamera).updateProjectionMatrix()
+    const to = bearing ? bearingPose(size.width, size.height) : poseFor(selected, size.width, size.height)
+    orbit.maxDistance = Math.max(70, poseFor(null, size.width, size.height).position.distanceTo(to.target) * 1.35)
+    const before = last.current
+    last.current = { selected, bearing, resetCount }
+    const moved = before.selected !== selected || before.bearing !== bearing || before.resetCount !== resetCount
+    if (reducedMotion || !started.current) {
+      started.current = true
+      flight.current = null
+      limit(orbit, bearing)
+      camera.position.copy(to.position)
+      orbit.target.copy(to.target)
+      orbit.update()
+    } else if (!moved && flight.current) {
+      // the view changed size on the way: keep flying, to the re-framed destination
+      flight.current.path[flight.current.path.length - 1] = to
+    } else {
+      // Inspecting F4 and leaving it both travel along the finishing mill.
+      const approach = selected === 'HSM-FM-F4' && !bearing && !before.bearing && before.selected !== 'HSM-FM-01' && !isStand(before.selected)
+      const retreat = before.selected === 'HSM-FM-F4' && selected === null
+      const from = { position: camera.position.clone(), target: orbit.target.clone() }
+      const long = approach || retreat
+      flight.current = {
+        path: long ? [from, poseFor('HSM-FM-01', size.width, size.height), to] : [from, to],
+        t: 0,
+        duration: long ? 2.6 : bearing || before.bearing ? 1.6 : 1.1,
+      }
+      limit(orbit, true)
+    }
+    invalidate()
+  }, [selected, bearing, resetCount, size.width, size.height, reducedMotion, camera, invalidate])
+
+  useFrame((_, delta) => {
+    const from = arrival.current
+    const orbit = controls.current
+    if (from && orbit) {
+      // Hold still while the first frames are drawn under the journey's last picture.
+      if (++from.frames > 8) from.t = Math.min(1, from.t + Math.min(delta, 0.05) / 0.9)
+      const k = from.t * from.t * (3 - 2 * from.t)
+      const a = journeyPose(from.width, from.height)
+      const b = poseFor(null, size.width, size.height)
+      const view = camera as PerspectiveCamera
+      const fullWidth = MathUtils.lerp(from.width, size.width, k)
+      const fullHeight = MathUtils.lerp(from.height, size.height, k)
+      view.position.lerpVectors(a.position, b.position, k)
+      orbit.target.lerpVectors(a.target, b.target, k)
+      view.lookAt(orbit.target)
+      view.aspect = fullWidth / fullHeight
+      view.setViewOffset(fullWidth, fullHeight, MathUtils.lerp(from.left, 0, k), MathUtils.lerp(from.top, 0, k), size.width, size.height)
+      if (from.t === 1) {
+        arrival.current = null
+        view.clearViewOffset()
+        view.aspect = size.width / size.height
+        view.updateProjectionMatrix()
+        orbit.update()
+      }
+      invalidate()
+      return
+    }
+    const move = flight.current
+    if (!move || !orbit) return
+    move.t = Math.min(1, move.t + Math.min(delta, 0.05) / move.duration)
+    const k = move.t * move.t * (3 - 2 * move.t)
+    for (const key of ['position', 'target'] as const) {
+      const points = move.path.map((pose) => pose[key])
+      if (points.length === 2) point.lerpVectors(points[0], points[1], k)
+      else new CatmullRomCurve3(points, false, 'centripetal').getPoint(k, point)
+      ;(key === 'position' ? camera.position : orbit.target).copy(point)
+    }
+    if (move.t === 1) {
+      flight.current = null
+      limit(orbit, bearing)
+    }
+    orbit.update()
+  })
+
+  return (
+    <OrbitControls
+      ref={controls}
+      makeDefault
+      enabled={!bearing}
+      enablePan={false}
+      enableDamping={!reducedMotion}
+      dampingFactor={0.09}
+      minPolarAngle={0.2}
+      // Stay on the open side of the cut-away building, so its frame never hides the line.
+      minAzimuthAngle={-1.3}
+      maxAzimuthAngle={0.95}
+      onStart={() => (flight.current = null)}
+    />
+  )
+}
+
+/** Moves the HTML labels to their 3D anchors and stacks any that would overlap. */
+function LabelAnchors({ selected, labels }: Pick<SceneProps, 'selected' | 'labels'>) {
+  const point = useMemo(() => new Vector3(), [])
+  useFrame(({ camera, size }) => {
+    camera.updateMatrixWorld()
+    const placed: { left: number; right: number; top: number; bottom: number }[] = []
+    const priority = (id: EquipmentId) => (id === selected ? 2 : labels.current.get(id)?.dataset.alert ? 1 : 0)
+    const order = [...equipment].sort((a, b) => priority(b.id) - priority(a.id))
+    for (const asset of order) {
+      const element = labels.current.get(asset.id)
+      if (!element) continue
+      if (element.dataset.show === 'false') {
+        element.style.visibility = 'hidden'
+        continue
+      }
+      point.set(asset.x, asset.height, 0).project(camera)
+      const x = ((point.x + 1) / 2) * size.width
+      const y = ((1 - point.y) / 2) * size.height
+      const box = element.lastElementChild as HTMLElement
+      const w = box.offsetWidth
+      const h = box.offsetHeight
+      if (point.z > 1 || x < 0 || x > size.width || y < h + 12 || y > size.height) {
+        element.style.visibility = 'hidden'
+        continue
+      }
+      const centred = size.width < 560 ? x - w + 14 : x - w / 2
+      const left = Math.min(Math.max(centred, 4), size.width - w - 4)
+      const hits = (top: number) =>
+        placed.some((p) => left < p.right + 6 && left + w > p.left - 6 && top < p.bottom + 4 && top + h > p.top - 4)
+      let lift = Math.min(34, y - h - 4)
+      while (hits(y - lift - h) && y - lift - h * 2 - 8 > 0) lift += h + 8
+      const top = y - lift - h
+      if (hits(top)) {
+        element.style.visibility = 'hidden'
+        continue
+      }
+      placed.push({ left, right: left + w, top, bottom: top + h })
+      element.style.visibility = 'visible'
+      element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+      element.style.setProperty('--lift', `${lift.toFixed(1)}px`)
+      element.style.setProperty('--shift', `${(left - x).toFixed(1)}px`)
+    }
+  })
+  return null
+}
+
+/** Signals the first drawn frames and exposes read-only figures for local QA. */
+function Probe({ onReady, renders }: Pick<SceneProps, 'onReady'> & { renders: RefObject<number> }) {
+  const gl = useThree((state) => state.gl)
+  const camera = useThree((state) => state.camera)
+  const invalidate = useThree((state) => state.invalidate)
+  const get = useThree((state) => state.get)
+  const frames = useRef(0)
+  useEffect(() => {
+    const target = window as unknown as { __mill?: unknown }
+    target.__mill = {
+      info: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures }),
+      camera: () => camera.position.toArray(),
+      sceneRenders: () => renders.current,
+      // local tooling only: free camera for making stills
+      ...(import.meta.env.DEV && {
+        look: (position: [number, number, number], target: [number, number, number], fov: number) => {
+          const orbit = get().controls as unknown as { target: Vector3; minDistance: number; minAzimuthAngle: number; maxAzimuthAngle: number; maxPolarAngle: number; update: () => void }
+          const view = camera as PerspectiveCamera
+          Object.assign(orbit, { minDistance: 0, minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, maxPolarAngle: Math.PI })
+          view.fov = fov
+          view.updateProjectionMatrix()
+          view.position.set(...position)
+          orbit.target.set(...target)
+          orbit.update()
+          invalidate()
+        },
+      }),
+    }
+    return () => {
+      delete target.__mill
+    }
+  }, [gl, camera, renders, get, invalidate])
+  useFrame(() => {
+    if (frames.current > 3) return
+    frames.current += 1
+    if (frames.current > 3) onReady()
+    else invalidate()
+  })
+  return null
+}
+
+/** The hall's lighting. `level` lets the journey bring it up gradually. */
+export function LineLights({ level }: { level?: RefObject<number> }) {
+  const lights = useRef<Group>(null)
+  useFrame(() => {
+    if (!level) return
+    for (const light of lights.current!.children as Light[]) light.intensity = light.userData.full * level.current
+  })
+  const at = (full: number) => ({ userData: { full }, intensity: level ? 0 : full })
+  return (
+    <>
+      <group ref={lights}>
+        <hemisphereLight args={['#a7b8da', '#5a4330']} {...at(1.5)} />
+        <directionalLight
+          {...at(3.2)}
+          position={[-13, 20, 14]}
+          color="#ffe0b8"
+          castShadow
+          shadow-mapSize={[2048, 2048]}
+          shadow-camera-left={-34}
+          shadow-camera-right={34}
+          shadow-camera-top={20}
+          shadow-camera-bottom={-20}
+          shadow-camera-near={4}
+          shadow-camera-far={60}
+          shadow-bias={-0.0005}
+          shadow-normalBias={0.05}
+        />
+        <directionalLight {...at(0.7)} position={[20, 9, -6]} color="#7fb0ee" />
+        <pointLight {...at(95)} position={[-9, 8.2, -3.4]} color="#ffbe78" distance={22} />
+        <pointLight {...at(95)} position={[11, 8.2, -3.4]} color="#ffbe78" distance={22} />
+        <pointLight {...at(26)} position={[-18.5, 2.2, 3.6]} color="#ff7a1e" distance={11} />
+      </group>
+      {/* Built from light panels, so no HDR file is downloaded. The narrow strips give steel its highlights. */}
+      <Environment resolution={128} frames={1}>
+        <color attach="background" args={['#34363d']} />
+        <Lightformer intensity={2} position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={[40, 4, 1]} />
+        <Lightformer intensity={3} color="#ffd2a0" position={[-6, 6, 10]} scale={[24, 0.8, 1]} />
+        <Lightformer intensity={1.2} position={[4, 2.5, 12]} scale={[30, 3, 1]} />
+        <Lightformer intensity={1.1} color="#8fbcff" position={[0, 6, -14]} scale={[40, 3, 1]} />
+        <Lightformer intensity={1.4} color="#ffa45c" position={[-20, 2, 3]} rotation-y={Math.PI / 2} scale={[10, 3, 1]} />
+      </Environment>
+    </>
+  )
+}
+
+const ignore = () => {}
+
+/** The machinery and its live behaviour, without camera, lights or selection. */
+export function LineModel({ animate }: { animate: boolean }) {
+  return (
+    <>
+      <Shadows>
+        <Surroundings animate={animate} />
+        <Sections selected={null} onSelect={ignore} />
+      </Shadows>
+      <Strip moving={animate} />
+      <Spinners animate={animate} />
+      <HealthMarkers />
+      <ContactShadows position={[0, 0.012, -0.4]} scale={[50, 11]} resolution={1024} far={5} blur={1.4} opacity={0.65} frames={1} />
+    </>
+  )
+}
+
+export default function Scene(props: SceneProps) {
+  // Counted so QA can show that telemetry ticks do not re-render the scene.
+  const renders = useRef(0)
+  renders.current += 1
+  return (
+    <>
+      <LineLights />
+      <Shadows>
+        <Surroundings animate={!props.reducedMotion} />
+        <Sections selected={props.selected} onSelect={props.onSelect} />
+      </Shadows>
+      <Strip moving={!props.reducedMotion} />
+      <Spinners animate={!props.reducedMotion} />
+      <HealthMarkers inspected={props.selected} />
+      {props.selected && <Highlight id={props.selected} />}
+      <Inspection selected={props.selected} bearing={props.bearing} animate={!props.reducedMotion} callout={props.callout} />
+      <ContactShadows position={[0, 0.012, -0.4]} scale={[50, 11]} resolution={1024} far={5} blur={1.4} opacity={0.65} frames={1} />
+      <CameraRig {...props} />
+      <LabelAnchors {...props} />
+      <Probe onReady={props.onReady} renders={renders} />
+    </>
+  )
+}

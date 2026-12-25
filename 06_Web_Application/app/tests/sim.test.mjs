@@ -1,0 +1,212 @@
+// Simulation logic tests. Run: npm.cmd test   (Node strips the TypeScript types; no test library.)
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { layout, rolls } from '../src/mill/rollMarks.ts'
+import { BEARING_LIMITS, EQUIPMENT_IDS, SCENARIOS, SIM, STAND_IDS } from '../src/sim/config.ts'
+import { healthFor, snapshot, worstHealth } from '../src/sim/engine.ts'
+import { createSimStore } from '../src/sim/store.ts'
+
+const reading = (snap, id, key) => snap.equipment[id].readings.find((r) => r.key === key)
+const read = (snap, id, key) => reading(snap, id, key).value
+/** Equipment whose health or operating state departs from normal production. */
+const unhealthy = (snap) => EQUIPMENT_IDS.filter((id) => snap.equipment[id].health !== 'normal')
+const leaves = EQUIPMENT_IDS.filter((id) => id !== 'HSM-FM-01')
+const state = (snap, id) => `${snap.equipment[id].health}/${snap.equipment[id].operating}`
+const SCENARIO_IDS = Object.keys(SCENARIOS)
+
+test('same seed, scenario and tick give identical snapshots', () => {
+  for (const scenario of SCENARIO_IDS)
+    for (const tick of [-5, 0, 2, 3, 17, 300]) assert.deepEqual(snapshot(scenario, tick, SIM.seed), snapshot(scenario, tick, SIM.seed))
+})
+
+test('a different seed gives different readings', () => {
+  assert.notDeepEqual(snapshot('normal', 10, 1).equipment, snapshot('normal', 10, 2).equipment)
+})
+
+test('normal production: everything healthy and running for ten simulated minutes', () => {
+  for (let tick = 0; tick <= 600; tick++) {
+    const snap = snapshot('normal', tick, SIM.seed)
+    assert.deepEqual(snap.alerts, [])
+    assert.deepEqual(snap.line, { health: 'normal', operating: 'running' })
+    for (const id of EQUIPMENT_IDS) assert.equal(state(snap, id), 'normal/running', `${id} at ${tick}`)
+  }
+})
+
+test('F4 warning rises across 90 °C towards 94 °C; only F4 originates it', () => {
+  let previous = 0
+  let crossedAt = null
+  for (let tick = 5; tick <= 120; tick++) {
+    const snap = snapshot('f4Bearing', tick, SIM.seed)
+    const temp = read(snap, 'HSM-FM-F4', 'bearingTemp')
+    const { health } = snap.equipment['HSM-FM-F4']
+    assert.equal(health, temp >= BEARING_LIMITS.warnAt ? 'warning' : 'normal')
+    assert.deepEqual(snap.alerts.map((a) => a.equipmentId), health === 'warning' ? ['HSM-FM-F4'] : [])
+    if (health === 'warning') crossedAt ??= tick
+    if (crossedAt !== null) assert.equal(health, 'warning', `warning flickered at tick ${tick}`)
+    if (tick <= 34) assert.ok(temp >= previous, `temperature fell during the ramp at tick ${tick}`)
+    previous = temp
+  }
+  assert.ok(crossedAt > 10 && crossedAt < 34, `crossed at ${crossedAt}`)
+  assert.ok(Math.abs(previous - 94) <= 0.3, `settled at ${previous}`)
+})
+
+test('a child warning propagates to the finishing mill and the line, not to healthy stands', () => {
+  const snap = snapshot('f4Bearing', 60, SIM.seed)
+  assert.equal(state(snap, 'HSM-FM-F4'), 'warning/running')
+  assert.equal(state(snap, 'HSM-FM-01'), 'warning/running')
+  assert.deepEqual(snap.line, { health: 'warning', operating: 'running' })
+  assert.deepEqual(unhealthy(snap).sort(), ['HSM-FM-01', 'HSM-FM-F4'])
+  // Before the threshold is crossed, parents are still normal.
+  const before = snapshot('f4Bearing', 5, SIM.seed)
+  assert.equal(before.equipment['HSM-FM-01'].health, 'normal')
+  assert.equal(before.line.health, 'normal')
+})
+
+test('section health is the worst of its stands', () => {
+  assert.equal(worstHealth(['normal', 'normal']), 'normal')
+  assert.equal(worstHealth(['normal', 'warning', 'critical']), 'critical')
+  assert.equal(worstHealth(['unavailable', 'warning']), 'warning', 'a warning is not hidden by a missing sibling')
+  assert.equal(worstHealth(['normal', 'unavailable']), 'unavailable')
+})
+
+test('parent summaries never add alert records or change the count', () => {
+  for (const scenario of SCENARIO_IDS)
+    for (const tick of [0, 3, 20, 60, 200]) {
+      const { alerts } = snapshot(scenario, tick, SIM.seed)
+      assert.ok(alerts.length <= 1, `${scenario} ${tick}: ${alerts.length} records`)
+      assert.ok(!alerts.some((a) => a.equipmentId === 'HSM-FM-01'))
+      assert.equal(new Set(alerts.map((a) => a.equipmentId)).size, alerts.length)
+    }
+})
+
+test('F3 offline: F3 offline and unavailable, healthy stands on standby, section and line stopped', () => {
+  assert.equal(state(snapshot('offline', 2, SIM.seed), 'HSM-FM-F3'), 'normal/running')
+  const snap = snapshot('offline', 20, SIM.seed)
+  assert.equal(state(snap, 'HSM-FM-F3'), 'unavailable/offline')
+  assert.ok(snap.equipment['HSM-FM-F3'].readings.every((r) => r.value === null && r.note === 'No data'))
+  for (const id of STAND_IDS.filter((id) => id !== 'HSM-FM-F3')) assert.equal(state(snap, id), 'normal/standby', id)
+  for (const id of leaves.filter((id) => !id.startsWith('HSM-FM-'))) assert.equal(state(snap, id), 'normal/standby', id)
+  assert.equal(snap.equipment['HSM-FM-01'].operating, 'stopped')
+  assert.equal(snap.line.operating, 'stopped')
+  assert.equal(snap.lineRunning, false)
+  assert.deepEqual(snap.alerts.map((a) => `${a.equipmentId}:${a.kind}`), ['HSM-FM-F3:offline'])
+  assert.equal(read(snap, 'HSM-FM-01', 'standsOnline'), 4)
+})
+
+test('missing strip temperatures are null with a reason, never zero', () => {
+  const snap = snapshot('offline', 20, SIM.seed)
+  for (const [id, key] of [['HSM-COL-01', 'entryTemp'], ['HSM-COL-01', 'exitTemp'], ['HSM-COIL-01', 'coilingTemp']]) {
+    assert.equal(read(snap, id, key), null, `${id} ${key}`)
+    assert.equal(reading(snap, id, key).note, 'No strip measurement')
+    assert.equal(typeof read(snapshot('normal', 20, SIM.seed), id, key), 'number')
+    assert.equal(typeof read(snapshot('offline', 2, SIM.seed), id, key), 'number', 'still measured before the stop')
+  }
+  for (const scenario of SCENARIO_IDS)
+    for (let tick = 0; tick <= 120; tick++)
+      for (const equipment of Object.values(snapshot(scenario, tick, SIM.seed).equipment))
+        for (const r of equipment.readings.filter((r) => r.unit === '°C')) assert.notEqual(r.value, 0, `${r.key} read 0 °C`)
+  // Quantities that really are zero when stopped stay zero.
+  assert.equal(read(snap, 'HSM-COIL-01', 'mandrelSpeed'), 0)
+  assert.equal(read(snap, 'HSM-FM-F2', 'rollSpeed'), 0)
+})
+
+// Surface velocity of a roll at a given point, from its angular velocity about +z.
+const velocity = (mark, y, x, centreY) => [-mark.speed * (y - centreY), mark.speed * (x - mark.x)]
+
+test('contacting rolls counter-rotate and move the strip towards +x', () => {
+  const marks = layout()
+  const stands = new Set(marks.filter((m) => m.kind === 'workUpper').map((m) => m.x))
+  assert.equal(stands.size, 6, 'roughing stand and F1–F5')
+  for (const x of stands) {
+    const [backupLower, workLower, workUpper, backupUpper] = ['backupLower', 'workLower', 'workUpper', 'backupUpper'].map((kind) =>
+      marks.find((m) => m.kind === kind && m.x === x),
+    )
+    assert.ok(workUpper.speed > 0, 'upper work roll anticlockwise')
+    assert.ok(workLower.speed < 0, 'lower work roll clockwise')
+    assert.ok(backupUpper.speed < 0 && backupLower.speed > 0, 'backups oppose their work rolls')
+    // Underside of the upper roll and top of the lower roll both travel forwards.
+    assert.ok(velocity(workUpper, workUpper.y - workUpper.radius, x, workUpper.y)[0] > 0)
+    assert.ok(velocity(workLower, workLower.y + workLower.radius, x, workLower.y)[0] > 0)
+    // No slip: every roll in the stand has the same rim speed.
+    const rim = [backupLower, workLower, workUpper, backupUpper].map((m) => Math.abs(m.speed) * m.radius)
+    for (const value of rim) assert.ok(Math.abs(value - rim[0]) < 1e-9)
+  }
+  assert.equal(rolls.length, 4)
+})
+
+test('table rollers and coil turn the way the strip travels', () => {
+  const marks = layout()
+  for (const m of marks.filter((m) => m.kind === 'table')) assert.ok(velocity(m, m.y + m.radius, m.x, m.y)[0] > 0)
+  const coil = marks.find((m) => m.kind === 'coil')
+  assert.ok(velocity(coil, coil.y + coil.radius, coil.x, coil.y)[0] > 0, 'strip wraps over the top')
+})
+
+test('alert texts name the affected stand', () => {
+  assert.equal(snapshot('f4Bearing', 60, SIM.seed).alerts[0].short, 'F4 bearing temperature warning')
+  assert.equal(snapshot('offline', 20, SIM.seed).alerts[0].short, 'F3 offline · line stopped')
+  assert.match(snapshot('f4Bearing', 60, SIM.seed).alerts[0].message, /^F4 .*90 °C demo limit/)
+})
+
+test('section figures agree with the stands', () => {
+  const snap = snapshot('f4Bearing', 60, SIM.seed)
+  assert.equal(read(snap, 'HSM-FM-01', 'maxBearing'), Math.max(...STAND_IDS.map((id) => read(snap, id, 'bearingTemp'))))
+  assert.equal(read(snap, 'HSM-FM-01', 'exitSpeed'), read(snap, 'HSM-FM-F5', 'rollSpeed'))
+})
+
+test('threshold levels', () => {
+  assert.equal(healthFor(89.9, BEARING_LIMITS), 'normal')
+  assert.equal(healthFor(90, BEARING_LIMITS), 'warning')
+  assert.equal(healthFor(100, BEARING_LIMITS), 'critical')
+})
+
+test('history stays at 60 seconds and matches the engine', () => {
+  const store = createSimStore()
+  assert.equal(store.getState().history.length, SIM.historySeconds)
+  store.advance(500)
+  const { history, tick } = store.getState()
+  assert.equal(history.length, SIM.historySeconds)
+  assert.deepEqual(history.map((s) => s.tick), Array.from({ length: 60 }, (_, i) => tick - 59 + i))
+  assert.deepEqual(history.at(-1), snapshot('normal', 500, SIM.seed))
+})
+
+test('pause freezes time and resume continues', () => {
+  const store = createSimStore()
+  store.advance(7)
+  store.pause()
+  const frozen = store.getState().current
+  store.advance(30)
+  assert.equal(store.getState().tick, 7)
+  assert.equal(store.getState().current, frozen)
+  store.resume()
+  store.advance(1)
+  assert.equal(store.getState().tick, 8)
+})
+
+test('replay reproduces every scenario; reset restores the initial state', () => {
+  for (const scenario of SCENARIO_IDS) {
+    const store = createSimStore()
+    const initial = store.getState()
+    store.selectScenario(scenario)
+    store.advance(45)
+    const first = store.getState().history
+    store.pause()
+    store.replay()
+    assert.equal(store.getState().scenario, scenario)
+    assert.equal(store.getState().tick, 0)
+    assert.equal(store.getState().paused, false)
+    store.advance(45)
+    assert.deepEqual(store.getState().history, first, scenario)
+    store.reset()
+    assert.deepEqual(store.getState(), initial)
+  }
+})
+
+test('subscribers are told of changes and can leave', () => {
+  const store = createSimStore()
+  let calls = 0
+  const leave = store.subscribe(() => calls++)
+  store.advance(1)
+  leave()
+  store.advance(1)
+  assert.equal(calls, 1)
+})

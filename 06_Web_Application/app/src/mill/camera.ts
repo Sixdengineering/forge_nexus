@@ -1,0 +1,90 @@
+import { MathUtils, Vector3 } from 'three'
+import { equipment, isStand, stands, type EquipmentId } from './assets.ts'
+import { rolls } from './rollMarks.ts'
+
+export const FOV = 30
+
+export type Pose = { position: Vector3; target: Vector3 }
+
+/** Camera pose that fits a box in the frustum, seen from a given azimuth and elevation. */
+function fit(min: Vector3, max: Vector3, azimuth: number, elevation: number, aspect: number, headroom: number): Pose {
+  const az = MathUtils.degToRad(azimuth)
+  const el = MathUtils.degToRad(elevation)
+  const back = new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
+  const forward = back.clone().negate()
+  const right = forward.clone().cross(new Vector3(0, 1, 0)).normalize()
+  const up = right.clone().cross(forward)
+  const tanV = Math.tan(MathUtils.degToRad(FOV / 2))
+  const tanH = tanV * aspect
+
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(
+    (i) => new Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z),
+  )
+  const target = min.clone().add(max).multiplyScalar(0.5)
+  let distance = 0
+  // Alternate between finding the distance and re-centring the projected box.
+  for (let pass = 0; pass < 6; pass++) {
+    distance = 0
+    for (const corner of corners) {
+      const p = corner.clone().sub(target)
+      const depth = p.dot(forward)
+      distance = Math.max(distance, Math.abs(p.dot(right)) / tanH - depth, Math.abs(p.dot(up)) / (tanV * (1 - headroom)) - depth)
+    }
+    let [left, rightmost, bottom, top] = [Infinity, -Infinity, Infinity, -Infinity]
+    for (const corner of corners) {
+      const p = corner.clone().sub(target)
+      const z = distance + p.dot(forward)
+      const x = p.dot(right) / (z * tanH)
+      const y = p.dot(up) / (z * tanV)
+      left = Math.min(left, x)
+      rightmost = Math.max(rightmost, x)
+      bottom = Math.min(bottom, y)
+      top = Math.max(top, y)
+    }
+    target.addScaledVector(right, ((left + rightmost) / 2) * distance * tanH)
+    target.addScaledVector(up, ((bottom + top + headroom) / 2) * distance * tanV)
+  }
+  return { target, position: target.clone().addScaledVector(back, distance * 1.02) }
+}
+
+/** Face of the F4 upper bearing cap, in line coordinates. */
+export const BEARING = { x: stands[3].x, y: rolls[3][0], z: 1.6 }
+
+/** Close-up on that bearing, slightly from the left so the housing shows its depth. */
+export function bearingPose(width: number, height: number): Pose {
+  const tan = Math.tan(MathUtils.degToRad(FOV / 2))
+  const distance = Math.max(0.6 / tan, 0.52 / (tan * (width / height)))
+  const az = MathUtils.degToRad(-15)
+  const el = MathUtils.degToRad(5)
+  const target = new Vector3(BEARING.x, BEARING.y, BEARING.z)
+  const back = new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
+  return { target, position: target.clone().addScaledVector(back, distance) }
+}
+
+/** Room kept above the line for the text of the journey's closing chapter. */
+export const journeyPose = (width: number, height: number) => poseFor(null, width, height, width / height < 0.8 ? 0.34 : 0.4)
+
+export function poseFor(selected: EquipmentId | null, width: number, height: number, headroom?: number): Pose {
+  const aspect = width / height
+  const narrow = aspect < 1.25
+  const asset = equipment.find((a) => a.id === selected)
+  if (!asset) {
+    // Portrait screens look further down the line so it recedes instead of shrinking.
+    const [az, el] = aspect < 0.8 ? [-62, 27] : narrow ? [-42, 21] : [-17, 15]
+    return fit(new Vector3(-23, 0, -2), new Vector3(22, 4.6, 2.4), az, el, aspect, headroom ?? (narrow ? 0.18 : 0.3))
+  }
+  // F4 is the inspected stand: a low, close view that shows its roll ends and bearing face.
+  if (selected === 'HSM-FM-F4') {
+    return fit(new Vector3(asset.x - 0.9, 0, -1.2), new Vector3(asset.x + 0.9, 4.45, 1.7), -21, 9, aspect, narrow ? 0.02 : 0.03)
+  }
+  const half = asset.length / 2
+  const long = asset.length > 6
+  return fit(
+    new Vector3(asset.x - half, 0, -asset.width / 2),
+    new Vector3(asset.x + half, asset.height, asset.width / 2),
+    isStand(selected) ? -28 : long ? (narrow ? -55 : -18) : -36,
+    isStand(selected) ? 19 : 17,
+    aspect,
+    0.22,
+  )
+}

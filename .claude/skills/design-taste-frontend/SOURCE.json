@@ -1,0 +1,232 @@
+{
+    "skill":  "design-taste-frontend",
+    "repository":  "https://github.com/Leonxlnx/taste-skill",
+    "commit":  "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb",
+    "license":  "MIT",
+    "installedOn":  "2026-12-24",
+    "modified":  [
+                     "SKILL.md"
+                 ],
+    "files":  [
+                  {
+                      "path":  "SKILL.md",
+                      "upstreamSha256":  "EB02BF1F1B24813F44BCF548D7036327DD0860379E2FC8699A2B1BBFB8C71E78",
+                      "installedSha256":  "1CFE9F81973AF87164CC92F654465B85D0E8F9ABA27F61AE8E2396DF648CB67C"
+                  },
+                  {
+                      "path":  "references/architecture.md",
+                      "upstreamSha256":  "D14F847F384DBAE225B348DC87836818BF0BB1E0D8AE16A96F4F341AE10B19CA",
+                      "installedSha256":  "D14F847F384DBAE225B348DC87836818BF0BB1E0D8AE16A96F4F341AE10B19CA"
+                  },
+                  {
+                      "path":  "references/backgrounds.md",
+                      "upstreamSha256":  "B5324D91E64A21B83BA8C64998BDEB044841998BBEE637254F5C9FEAEBD5CA2E",
+                      "installedSha256":  "B5324D91E64A21B83BA8C64998BDEB044841998BBEE637254F5C9FEAEBD5CA2E"
+                  },
+                  {
+                      "path":  "references/cards.md",
+                      "upstreamSha256":  "2A98E5F77FBAF6E33331DD36C8FD170D89010061B29C565162BE44E15B0BE0FE",
+                      "installedSha256":  "2A98E5F77FBAF6E33331DD36C8FD170D89010061B29C565162BE44E15B0BE0FE"
+                  },
+                  {
+                      "path":  "references/compose.md",
+                      "upstreamSha256":  "8BDDBDFDA9BEF69BA960E353F582344A13021291508EFC58028DF79E97462CA9",
+                      "installedSha256":  "8BDDBDFDA9BEF69BA960E353F582344A13021291508EFC58028DF79E97462CA9"
+                  },
+                  {
+                      "path":  "references/copy-moves.md",
+                      "upstreamSha256":  "A08CFC45301A0B16D3307BAA6987C631D090C70D3A50610E5E33FC19ED290FF0",
+                      "installedSha256":  "A08CFC45301A0B16D3307BAA6987C631D090C70D3A50610E5E33FC19ED290FF0"
+                  },
+                  {
+                      "path":  "references/copy-registers.md",
+                      "upstreamSha256":  "5AE053231C0C96A361A122975E40C35A62B93D56D3ACBD78E3598DE8CA2475F5",
+                      "installedSha256":  "5AE053231C0C96A361A122975E40C35A62B93D56D3ACBD78E3598DE8CA2475F5"
+                  },
+                  {
+                      "path":  "references/copy-tells.md",
+                      "upstreamSha256":  "E39FC654B97CABB9C8A2DCF7DB81D555DFAE945B6BA78B4D24DFE15D22F1481C",
+                      "installedSha256":  "E39FC654B97CABB9C8A2DCF7DB81D555DFAE945B6BA78B4D24DFE15D22F1481C"
+                  },
+                  {
+                      "path":  "references/copy-voice.md",
+                      "upstreamSha256":  "D1A8222176087849D0252E20AF02540C3115DFF6488BA0F6A353B41E5CAC275E",
+                      "installedSha256":  "D1A8222176087849D0252E20AF02540C3115DFF6488BA0F6A353B41E5CAC275E"
+                  },
+                  {
+                      "path":  "references/copy.md",
+                      "upstreamSha256":  "7E26E4A13CF19B3CB908F804237683246D74B532FD3BF73F30184D3D214C6F60",
+                      "installedSha256":  "7E26E4A13CF19B3CB908F804237683246D74B532FD3BF73F30184D3D214C6F60"
+                  },
+                  {
+                      "path":  "references/craft.md",
+                      "upstreamSha256":  "E931D05FC354A0EFF5083DBB3B528BFA926832FF600A5662FBE440BB18DE51FE",
+                      "installedSha256":  "E931D05FC354A0EFF5083DBB3B528BFA926832FF600A5662FBE440BB18DE51FE"
+                  },
+                  {
+                      "path":  "references/diagrams.md",
+                      "upstreamSha256":  "9D525843984590294578C407B21E0F3E459C6E53FC6F1CDAFBC66BB75A013537",
+                      "installedSha256":  "9D525843984590294578C407B21E0F3E459C6E53FC6F1CDAFBC66BB75A013537"
+                  },
+                  {
+                      "path":  "references/drawing.md",
+                      "upstreamSha256":  "521A421F422AE3FC2FB46A8CE83DAAFC7FCCDA1B3FB6657B88BA7B3967DA8EA2",
+                      "installedSha256":  "521A421F422AE3FC2FB46A8CE83DAAFC7FCCDA1B3FB6657B88BA7B3967DA8EA2"
+                  },
+                  {
+                      "path":  "references/effects-creative.md",
+                      "upstreamSha256":  "27B3194C8712266F319B335367C9C31E038DE6C851ACA25DB78250E968503911",
+                      "installedSha256":  "27B3194C8712266F319B335367C9C31E038DE6C851ACA25DB78250E968503911"
+                  },
+                  {
+                      "path":  "references/effects-objects.md",
+                      "upstreamSha256":  "594EFF12BDFC9A19FC2F8EEF255A26F515744C48F1ED6EA853B6171E4F4F7B88",
+                      "installedSha256":  "594EFF12BDFC9A19FC2F8EEF255A26F515744C48F1ED6EA853B6171E4F4F7B88"
+                  },
+                  {
+                      "path":  "references/effects-usage.md",
+                      "upstreamSha256":  "277CDC728999FA864E50D3D5935471DE72EE2BB9F60DC1F60A4AC719E81BBF2B",
+                      "installedSha256":  "277CDC728999FA864E50D3D5935471DE72EE2BB9F60DC1F60A4AC719E81BBF2B"
+                  },
+                  {
+                      "path":  "references/expressive.md",
+                      "upstreamSha256":  "C89AC2DAF4E2B059FB2802792CA1DC26085433C14AB6EC5232BA4AD220856598",
+                      "installedSha256":  "C89AC2DAF4E2B059FB2802792CA1DC26085433C14AB6EC5232BA4AD220856598"
+                  },
+                  {
+                      "path":  "references/frameworks.md",
+                      "upstreamSha256":  "BAB7C4EB8615B22E6FE29CEDA0B7CC2F2E41556234AFDCEFB252B314F5942AD9",
+                      "installedSha256":  "BAB7C4EB8615B22E6FE29CEDA0B7CC2F2E41556234AFDCEFB252B314F5942AD9"
+                  },
+                  {
+                      "path":  "references/gate.md",
+                      "upstreamSha256":  "A1C71F2E68FFD913C6CEB4369967B07F45D07DAE1822B90AB52763323BF6F02C",
+                      "installedSha256":  "A1C71F2E68FFD913C6CEB4369967B07F45D07DAE1822B90AB52763323BF6F02C"
+                  },
+                  {
+                      "path":  "references/grounds.md",
+                      "upstreamSha256":  "BE3D0A1FA8AB76A82F75BF07C689AFB57D89B331FD3DE74E3483598DEF12F713",
+                      "installedSha256":  "BE3D0A1FA8AB76A82F75BF07C689AFB57D89B331FD3DE74E3483598DEF12F713"
+                  },
+                  {
+                      "path":  "references/icons.md",
+                      "upstreamSha256":  "BE029A877EA06F93E987AA9AB64CA6179312589A7D234C11E404FE8B9CC625A4",
+                      "installedSha256":  "BE029A877EA06F93E987AA9AB64CA6179312589A7D234C11E404FE8B9CC625A4"
+                  },
+                  {
+                      "path":  "references/interactions.md",
+                      "upstreamSha256":  "69782579E09D318C930B0D0F9D3DC96606AE2D963EAF585478C223E5D1A0725D",
+                      "installedSha256":  "69782579E09D318C930B0D0F9D3DC96606AE2D963EAF585478C223E5D1A0725D"
+                  },
+                  {
+                      "path":  "references/kit.md",
+                      "upstreamSha256":  "194A6B290493D9582097B76620F6AF4C3B343A7B1D21FC3D643B0CF447031A7E",
+                      "installedSha256":  "194A6B290493D9582097B76620F6AF4C3B343A7B1D21FC3D643B0CF447031A7E"
+                  },
+                  {
+                      "path":  "references/layout-v4.md",
+                      "upstreamSha256":  "7FFAB68EAF93090B7E8696F17D1DB0523D289DCE2DBB48AB5B3800323E7C8E28",
+                      "installedSha256":  "7FFAB68EAF93090B7E8696F17D1DB0523D289DCE2DBB48AB5B3800323E7C8E28"
+                  },
+                  {
+                      "path":  "references/layouts.md",
+                      "upstreamSha256":  "B83618EBCD9C2A367E664CC9CDF82CEA1017F37D75E6CADB3C802B3D99E317FE",
+                      "installedSha256":  "B83618EBCD9C2A367E664CC9CDF82CEA1017F37D75E6CADB3C802B3D99E317FE"
+                  },
+                  {
+                      "path":  "references/library.md",
+                      "upstreamSha256":  "A9C611352731D1C8DF6868BCF70046730FC7879DE7F5F9296D5684DBBA7C696C",
+                      "installedSha256":  "A9C611352731D1C8DF6868BCF70046730FC7879DE7F5F9296D5684DBBA7C696C"
+                  },
+                  {
+                      "path":  "references/mockups.md",
+                      "upstreamSha256":  "3DA88116BA12117B75A2348563CDCDC83868344482034DD87471B181BB7F9ECA",
+                      "installedSha256":  "3DA88116BA12117B75A2348563CDCDC83868344482034DD87471B181BB7F9ECA"
+                  },
+                  {
+                      "path":  "references/moments.md",
+                      "upstreamSha256":  "11991B488EA10D2DD24C63D6F908934D52958A880B0D83724C0BBD5652021286",
+                      "installedSha256":  "11991B488EA10D2DD24C63D6F908934D52958A880B0D83724C0BBD5652021286"
+                  },
+                  {
+                      "path":  "references/motion.md",
+                      "upstreamSha256":  "DCB607E2255AD0979ABD3AE4840EAEDB4396B1661BB3004FF66667B807821CF2",
+                      "installedSha256":  "DCB607E2255AD0979ABD3AE4840EAEDB4396B1661BB3004FF66667B807821CF2"
+                  },
+                  {
+                      "path":  "references/perf.md",
+                      "upstreamSha256":  "86E1CA5FAE6BB8EFF0C4F7BF1D889633590CE5930B3E527145C23EDB7860314F",
+                      "installedSha256":  "86E1CA5FAE6BB8EFF0C4F7BF1D889633590CE5930B3E527145C23EDB7860314F"
+                  },
+                  {
+                      "path":  "references/photos.md",
+                      "upstreamSha256":  "EC9B2E5B1AFAB0EF08303FB97E13C3618E96301100574475A72D4602678616A7",
+                      "installedSha256":  "EC9B2E5B1AFAB0EF08303FB97E13C3618E96301100574475A72D4602678616A7"
+                  },
+                  {
+                      "path":  "references/picture-idea.md",
+                      "upstreamSha256":  "4819661A4B1BC88FCD8CE4CD3C0234C0DCE4C22B26391868F8E110EBB53DFDF7",
+                      "installedSha256":  "4819661A4B1BC88FCD8CE4CD3C0234C0DCE4C22B26391868F8E110EBB53DFDF7"
+                  },
+                  {
+                      "path":  "references/scene.md",
+                      "upstreamSha256":  "2D4E5BADF0801BA2F6CCE5741E74381E0CC5055E03EB9C89C79FF14E448CFCA1",
+                      "installedSha256":  "2D4E5BADF0801BA2F6CCE5741E74381E0CC5055E03EB9C89C79FF14E448CFCA1"
+                  },
+                  {
+                      "path":  "references/scenes.md",
+                      "upstreamSha256":  "F9DA6C792841A691425242EBB7A053F0F8496C654E07BFD447CE25210C1AC1D7",
+                      "installedSha256":  "F9DA6C792841A691425242EBB7A053F0F8496C654E07BFD447CE25210C1AC1D7"
+                  },
+                  {
+                      "path":  "references/sections-library.md",
+                      "upstreamSha256":  "71A64035D9BC73ED3DD05066579F001FDCD9B53CD56D78EF98FC199E68A1CA97",
+                      "installedSha256":  "71A64035D9BC73ED3DD05066579F001FDCD9B53CD56D78EF98FC199E68A1CA97"
+                  },
+                  {
+                      "path":  "references/sections.md",
+                      "upstreamSha256":  "5BED50AD0FB449D77A1E5D1CCBB05FCB2195273FB3AAC201AF382D9C5360CE7E",
+                      "installedSha256":  "5BED50AD0FB449D77A1E5D1CCBB05FCB2195273FB3AAC201AF382D9C5360CE7E"
+                  },
+                  {
+                      "path":  "references/story.md",
+                      "upstreamSha256":  "81B93D72AAB6413E1D9289DF287174F17A8F5B76BE71CC1B796F26286977B3E5",
+                      "installedSha256":  "81B93D72AAB6413E1D9289DF287174F17A8F5B76BE71CC1B796F26286977B3E5"
+                  },
+                  {
+                      "path":  "references/studio.md",
+                      "upstreamSha256":  "2802D3F8C626D3F3DDDD61D2FDC75A982E9AEFB8E6EBEEA2CA8E0CDC4C57C1DC",
+                      "installedSha256":  "2802D3F8C626D3F3DDDD61D2FDC75A982E9AEFB8E6EBEEA2CA8E0CDC4C57C1DC"
+                  },
+                  {
+                      "path":  "references/system.md",
+                      "upstreamSha256":  "18A5A8A104488DCB258B4E88332B75C6826EC55FE3D3C1674B5646D2023A1AE4",
+                      "installedSha256":  "18A5A8A104488DCB258B4E88332B75C6826EC55FE3D3C1674B5646D2023A1AE4"
+                  },
+                  {
+                      "path":  "references/three.md",
+                      "upstreamSha256":  "F631F6B3FFA37E86C72A5D8D9BA5808D80F80DC612C97D072E5AFEE940199AE1",
+                      "installedSha256":  "F631F6B3FFA37E86C72A5D8D9BA5808D80F80DC612C97D072E5AFEE940199AE1"
+                  },
+                  {
+                      "path":  "references/tools.md",
+                      "upstreamSha256":  "B6026787FD5CF7170345384C3505D67312844607FDA26D08382ED6D82BA51567",
+                      "installedSha256":  "B6026787FD5CF7170345384C3505D67312844607FDA26D08382ED6D82BA51567"
+                  },
+                  {
+                      "path":  "references/type-elements.md",
+                      "upstreamSha256":  "B0156775D846F1EE1E5127E39BE0349B7AAA33A506516F82F4999E0C393D948F",
+                      "installedSha256":  "B0156775D846F1EE1E5127E39BE0349B7AAA33A506516F82F4999E0C393D948F"
+                  },
+                  {
+                      "path":  "references/writing.md",
+                      "upstreamSha256":  "A9515FED522DD10F750CA37C533B3E6D490365561CBD63FCDC1C0E5700F6B43D",
+                      "installedSha256":  "A9515FED522DD10F750CA37C533B3E6D490365561CBD63FCDC1C0E5700F6B43D"
+                  },
+                  {
+                      "path":  "LICENSE",
+                      "upstreamSha256":  "4575A543AB88DAD12CCEA7D97E563D0BCE5B448B06072E65D3264497DAD326DF",
+                      "installedSha256":  "4575A543AB88DAD12CCEA7D97E563D0BCE5B448B06072E65D3264497DAD326DF"
+                  }
+              ]
+}

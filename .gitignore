@@ -1,0 +1,43 @@
+# Dependencies and build output
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+smoke-output/
+
+# Caches, logs and temporary files
+__pycache__/
+*.pyc
+*.log
+*.tmp
+*.temp
+~$*
+Thumbs.db
+desktop.ini
+.DS_Store
+*.blend[1-9]
+*.blend@
+
+# Secrets and local-only settings (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+credentials*.json
+.claude/settings.local.json
+
+# Redundant copies: git history replaces them
+*.zip
+00_Setup/_staging_M1D/
+# duplicates of .claude/skills
+00_Setup/Claude_Skill_ZIPs/
+
+# Checkpoints: keep only their written records, not source copies, captures or packages
+08_Checkpoints/**
+!08_Checkpoints/*/
+!08_Checkpoints/README.md
+!08_Checkpoints/*/CHECKPOINT.md
+!08_Checkpoints/*/README_REVIEW.md

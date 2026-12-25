@@ -1,0 +1,91 @@
+# Status — FORGE NEXUS
+Started as a planning/startup kit. As of 2026-12-24 a local website with an interactive 3D line and simulated digital twin behaviour (M1C) exists; no Blender asset, accounts or public hosting.
+Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
+Current gate: M3A.1 detailed Blender F4 model complete (2026-12-25), awaiting review. M3A.2 NOT started.
+Next action: review 03_Blender_Assets\HSM-FM-F4\previews and open HSM-FM-F4.blend.
+Decisions pending: M3A.1 model review; M3A.2 scope (merge, UVs, textures, GLB); origin/licence of heat and site stills; whether the line view should follow the newer line references.
+
+## Approved V1 scope revision (2026-12-24, project owner)
+Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
+M1A (website foundation) approved and completed. M1B not approved.
+
+## M0 results (2026-12-24)
+Workspace: D:\FORGE_NEXUS. Not a Git repository; Git not initialized.
+Installed during M0 (user-authorized, system-wide): Node.js LTS 26.15.1 with npm/npx 11.21.3, C:\Program Files\nodejs, via winget OpenJS.NodeJS.LTS. MSI hash matched nodejs.org SHASUMS256; node.exe signature valid (OpenJS Foundation).
+Already present: Git 2.55.0.windows.3 (LFS 3.7.1; global user name/email not set), Blender 5.3.1 (C:\Program Files\Blender Foundation\Blender 5.3\blender.exe, not on PATH), Chrome 159.0.8154.110, Edge 159.0.4402.78.
+Skills: all eight on disk, listed by Claude Code, identical to their ZIP and extracted copies. forge-product-architecture invoked successfully for a read-only review; the other seven not invoked.
+Compatibility (registry engine/peer metadata only, nothing installed or built): Node 26.15.1 satisfies vite 8.4.6, @vitejs/plugin-react 6.4.0, vitest 5.1.2, eslint 10.17.0, create-vite 9.4.2.
+
+## Notes for M1
+- Fully quit and reopen Claude Desktop (and any open terminals) so they pick up the new PATH.
+- Use npm.cmd / npx.cmd; PowerShell execution policy left unchanged.
+- Pin TypeScript ~6.0.3 if using typescript-eslint 8.77.0 (requires <6.1.0; latest TypeScript is 7.1.2).
+- @react-three/fiber 9.8.2 requires React <19.4 (19.3.1 fits).
+- 06_Web_Application holds a README.md: scaffold into a subfolder.
+- Unverified: GLB export from Blender, create-vite flags and lint template, contents of the concept mockup, any build or browser run.
+- M0 checkpoint was written at the start of M1A: 08_Checkpoints\M0_2026-12-24.
+
+## M1A results (2026-12-24)
+App: 06_Web_Application\app (React 19.3.1, Vite 8.4.6, TypeScript 6.0.3). Hand-written scaffold. Three.js/R3F not installed (no 3D in M1A). Landing page plus static HSM route placeholder (#/line) with Back.
+Checks: typecheck and production build passed (JS 223.60 kB, 70.29 kB gzip); npm audit 0 vulnerabilities; headless Edge 159 smoke test 34/34 at 1920x1080, 1280x720, 390x844, 320x568 (emulated), keyboard, browser history, reduced motion, no console or network problems.
+Evidence: 08_Checkpoints\M1A_2026-12-24 (screenshots, smoke.log, source copy).
+Not tested: physical phone/tablet, Chrome/Firefox/Safari, screen reader, frame rate. No lint or unit tests configured.
+Run: from the app folder, npm.cmd run dev (127.0.0.1:5173 only); smoke test: npm.cmd run smoke.
+
+## M1A.1 results (2026-12-24)
+Owner accepted the M1A technical foundation and requested landing refinement.
+Hero image: 02_Visual_References\HSM_Hero_Background.png.png (double extension; left as supplied, unmodified, SHA-256 3BD230AA...DDAD), 1672x941, 2,255,389 bytes. Web copy: app\src\assets\hsm-hero.webp, 1672x941, 231,384 bytes (quality 0.86, encoded with headless Edge). Owner-approved; fictional plant; origin and licence not yet recorded. Labelled on page "Concept image - fictional plant".
+Changes: full-viewport image, left scrim (bottom scrim on phones), 25 s CSS zoom to 1.06 (off under reduced motion), larger branding, cyan button, eyebrow and old SVG illustration removed (kept in the M1A checkpoint). HSM view unchanged (its four screenshots are byte-identical to M1A).
+Checks: typecheck and build passed; smoke test 51/51 in headless Edge 159. No new dependencies; Three.js not installed.
+Limitations: image is upscaled on 1920x1080 and above, noticeably on high-density phones; phone portrait shows about a quarter of the image width. Frame rate, physical devices and other browsers not tested.
+Evidence: 08_Checkpoints\M1A.1_2026-12-24.
+
+## M1B results (2026-12-24)
+Owner approved M1A.1 and authorized M1B with independent visual QA. Permanent milestone workflow added to CLAUDE.md.
+Design reference: no image arrived with the M1B message; used the top-right screen of 02_Visual_References\FORGE_NEXUS_Concept_Mockup.png (six sections on a 3D line).
+Built: procedural 3D line with six selectable sections (HSM-FUR-01, HSM-DSC-01, HSM-RGH-01, HSM-FM-01, HSM-COL-01, HSM-COIL-01), orbit/zoom/touch, camera focus, info panel, reset, Back/Home, anchored labels, reduced motion, WebGL fallback. Registry: app\src\mill\assets.ts. Geometry: app\src\mill\Equipment.tsx (replace an entry in `models` to use a Blender GLB).
+Dependencies added: three 0.180.0, @react-three/fiber 9.8.2, @react-three/drei 10.7.9, @types/three 0.180.0. three is held at 0.180.0: newer versions raised a THREE.Clock deprecation warning (0.188) or a Direct3D shader precision warning (0.182).
+Checks: typecheck and build passed; npm audit 0; M1B browser QA 74/74 (npm.cmd run qa:mill); existing smoke test 51/51. Three visual correction cycles used.
+Performance (RTX 5080, headless Edge 159, D3D11, dev server, 1920x1080): 248 draw calls, 26,536 triangles, frame interval median 10 ms / p95 10.1 ms (probably display-capped), first 3D frames about 0.6 s, JS heap 25.6 to 29.1 MB over 12 visits. Production 3D chunk 954.93 kB (258.96 kB gzip), loaded only on the line view.
+Not tested: ordinary or integrated GPU, software rendering, physical phone, Chrome/Firefox/Safari, screen reader. No lint or unit tests.
+Limitations: simpler geometry than the mockup; descaler sprays mostly hidden by its hood; on phones the info panel is below the fold.
+Evidence: 08_Checkpoints\M1B_2026-12-24 (before, cycle1 to cycle3, final).
+
+## M1B review package (2026-12-24)
+Owner reviewed the M1B technical report and requested a review package: 08_Checkpoints\M1B_Review_Package.zip. No application changes. Review package is now a standard milestone deliverable (CLAUDE.md). M1C and M2 NOT started.
+
+## M1C results (2026-12-24)
+Architect approved M1B. Decisions: keep landing page and procedural machinery; Blender geometry deferred; keep the concept's overall composition; improve the mobile panel.
+Built: stand identities HSM-FM-F1 to F5 with selection and camera focus; seeded deterministic simulator (app\src\sim) with one clock and 60 s history; scenarios normal, F4 bearing warning, F3 offline; pause, resume, replay, reset; roll marks and strip follow the simulation; health markers separate from cyan selection; improved panel with F4 chart; collapsible phone panel. No new dependencies.
+Interpretations to confirm: F3 is the offline equipment; the finishing mill section stays Normal during the F4 warning; Reset returns to normal, Replay restarts the current scenario.
+Checks: logic tests 12/12 (npm.cmd test), M1C QA 94/94 (qa:twin), M1B QA 74/74, smoke 51/51, typecheck and build passed, npm audit 0. Three visual correction cycles used.
+Performance against M1B (RTX 5080, same script): 248 to 249 draw calls; uncapped mean frame 0.439 to 0.454 ms; capped 10 ms unchanged. Not measured on ordinary hardware.
+Evidence: 08_Checkpoints\M1C_2026-12-24 and 08_Checkpoints\M1C_Review_Package.zip. M1B checkpoint preserved.
+
+## M1C.1 results (2026-12-24) Architect: M1C conditionally approved; four corrections only. Done: finishing mill and line health derived from children (F4 stays the only alert); health (Normal/Warning/Critical/Unavailable) separated from operating state (Running/Standby/Stopped/Offline); strip temperatures null with "No strip measurement" when stopped; work rolls counter-rotate and backups oppose them (app\src\mill\rollMarks.ts). This supersedes the M1C interpretation that the finishing mill stays Normal during an F4 warning. Checks: logic 18/18, M1C QA 107/107, M1B QA 74/74, smoke 51/51, typecheck and build passed, console clean, npm audit 0. No new dependencies. Performance: back-to-back with M1C shows no clear regression (RTX 5080 only); 249 draw calls unchanged. Evidence: 08_Checkpoints\M1C.1_2026-12-24 and 08_Checkpoints\M1C.1_Review_Package.zip. Earlier checkpoints preserved.
+
+## M1D results (2026-12-24) Preparation only; no application, dependency or global-setting change. Added: skills emil-design-eng, impeccable, design-taste-frontend (reviewed text-only copies, user-invoked, no hooks or scripts) and forge-cinematic-experience; DESIGN.md; coordination section in CLAUDE.md; 00_Setup\THIRD_PARTY_SKILLS.md. Project skills: 12. Note: DESIGN.md journey proposes a plant map and bearing inspection, which go beyond the approved three-screen V1 and its deferral of internal mechanisms; both need approval. Read-only landing critique: 08_Checkpoints\M1D_2026-12-24\DESIGN_CRITIQUE_landing.md. Unverified: third-party invocation after the user-only flag (needs a new session). This milestone has no UI change, so no new screenshots; the review package carries documents and verification evidence.
+
+## M2A results (2026-12-24) M1D approved. Built the scroll introduction (app\src\Landing.tsx, mill\JourneyCamera.tsx), Begin journey / Explore freely, phone header and badge changes. No new dependencies. Checks: journey 58/58, smoke 51/51, M1B 74/74, twin 107/107, logic 18/18, build passed. Recording: 08_Checkpoints\M2A_2026-12-24\final\journey.webm. Open: cross-fade rather than continuous camera from image to 3D; soft image when zoomed; touch emulated only; scroll frame rate unmeasured.
+
+## M2B results (2026-12-24) M2A approved. Built the procedural 3D campus (app\src\campus), scroll approach, free campus view (#/campus) with minimap, and Enter Mill into the existing line. No new dependencies. Checks: journey 68/68, smoke 51/51, M1B 74/74, twin 107/107, logic 18/18, build passed, npm audit 0. Three correction cycles (framing and light; hills and phone layout). Open: stylised not photorealistic; cross-fades between chapters; line chapter frame cost up about 0.2 ms; ordinary hardware unmeasured.
+
+## M2C results (2026-12-24) M2B approved. Built the one-canvas reveal (app\src\campus\CampusCanvas.tsx, timeline.ts), opening hall, and hand-over into the line view (app\src\handover.ts). No new dependencies. Checks: journey 71/71, smoke 51/51, M1B 74/74, twin 107/107, logic 21/21, build passed, npm audit 0. Skills invoked: forge-cinematic-experience, forge-web-3d-performance, forge-testing-release. Open: heaviest reveal frame 1.25 ms / 369 draws on RTX 5080 only; 3D code now preloaded 0.4 s after landing; ordinary hardware unmeasured.
+
+## M2D results (2026-12-25)
+M2C approved. Added the cut-away hall (walls, windows, columns, trusses, crane, walkways, railings), warmer lighting with shadows, worn materials, strip glow and steam; lower cameras; chapter text kept off machinery; campus building resized to enclose the interior. No new dependencies, Blender or external services. Checks: unit 21/21, smoke 51/51, line 74/74, simulation 107/107, journey 75/75, build passed. Line view 0.66 ms and 288 draw calls (M2C 0.47 ms, 249) on RTX 5080. Open: flatter than the concept art, no water curtains, static crane, phones emulated only. Details: 08_Checkpoints\M2D_2026-12-25\README_REVIEW.md.
+
+## M2E results (2026-12-25)
+M2D approved. Added floating F4 warning, camera approach along the finishing mill, amber bearing hotspot and background dimming, bolted bearing blocks and turned caps on all stands, bearing close-up with temperature and 60 s trend, station-line process navigation and Back to line. No homepage code, Blender or new dependencies; the journey shares the improved stand geometry. Checks: build passed, unit 21/21, inspection 19/19, simulation UI 107/107, line view 74/74. Journey and smoke suites not run (fast workflow). Open: no phone reference supplied; no depth-of-field blur; materials flatter than the concept art; real phones untested. Checkpoint: 08_Checkpoints\M2E_2026-12-25. Skills: forge-cinematic-experience, forge-industrial-3d-assets, forge-industrial-frontend.
+
+## M2F results (2026-12-25)
+M2E approved. Homepage is now four scroll chapters (Follow the steel, site, campus, mill reveal) with counter, Explore freely header, mouse parallax, sparks and steam; campus restyled as a lit site plate on a plan grid with a cyan mill outline. Footage slots in app\src\media (heat is a temporary graded still of our own 3D line; site is the existing concept image). Minimap removed from the journey only. Checks: build passed, unit 21/21, homepage 24/24, landing smoke 51/51, line view 74/74, simulation UI 107/107. Open: heat still is below the reference's realism; campus is simpler than the reference; no video tested; real phones untested. Checkpoint: 08_Checkpoints\M2F_2026-12-25. Skills: forge-cinematic-experience (forge-industrial-frontend guidance followed from M2E).
+
+## M2F.1 results (2026-12-25)
+Owner-supplied heat.webp and site.webp installed in app\src\media. Framing, gradients, sparks and HSM 01 marker retuned. Site now dissolves (with a soft blur) into the 3D campus seen from a matched viewpoint, then pulls back; the old no-overlap rule is replaced by a short overlap. Video slots unchanged; spark overlay is off when a heat video exists. Checks: build, unit 21/21, homepage 25/25, smoke 51/51. Open: the 3D model is visibly simpler than the photo; motion not recorded or judged; video untested; real phones untested. Checkpoint: 08_Checkpoints\M2F.1_2026-12-25. Skill: forge-cinematic-experience.
+
+## M3A.1 results (2026-12-25)
+Original four-high stand F4 built by script in Blender 5.3 (03_Blender_Assets\HSM-FM-F4): housing, foundations, four rolls with axis pivots, chocks with six-bolt covers, hydraulics, hoses, sensor cable, platform, drive. Website dimensions, orientation and strip centreline (y 1.25). 92,616 triangles (39,156 unique), 567 mesh objects, 134 shared meshes, 12 materials; reopened and pivots checked. No website change, GLB export, UVs or textures. Open: merge static parts before web use; move the F4 rotation marks and widen the hotspot ring at integration; narrower than the reference because of the website footprint. Checkpoint: 08_Checkpoints\M3A.1_2026-12-25.
+
+## GitHub version control (2026-12-25)
+Project placed under git and published to https://github.com/Sixdengineering/forge_nexus (public, branch main). Excluded: dependencies, builds, logs, ZIPs, skill staging copies and checkpoint source/captures (kept locally). Images, previews and .blend use Git LFS. Workflow rules are in CLAUDE.md. Open: no project licence file; origin/licence of visual references and homepage stills still unrecorded.
