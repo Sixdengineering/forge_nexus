@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M3F run-out cooling table applied and verified on RTX 5080 (2026-12-25), awaiting review. M3G NOT started.
-Next action: run the site, open #/line and inspect the cooling table.
-Pending: M3F review; ordinary laptop and physical phone performance (about 540,000 triangles in the line view); edger and table overlap; image provenance and project licensing.
+Current gate: M3G downcoiler applied and verified on RTX 5080 (2026-12-25), awaiting review. M3H NOT started.
+Next action: run the site, open #/line and inspect the downcoiler.
+Pending: M3G review; ordinary laptop and physical phone performance (about 550,000 triangles in the line view); edger and table overlap; image provenance and project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -119,3 +119,7 @@ Verified on RTX 5080: build, unit 26/26, smoke 51/51, line 74/74, simulation UI 
 ## M3F — 2026-12-25
 Rebuilt the run-out cooling table: six numbered banks of nine streams, rear manifold, drain channel; water and steam follow synthetic flow and valve opening; strip colour cools along the banks. See 08_Checkpoints/M3F_2026-12-25/CHECKPOINT.md.
 Verified on RTX 5080: build, unit 30/30, smoke 51/51, line 74/74, simulation UI 120/120, inspection 27/27, homepage 25/25. Line view 0.79 ms per frame, 198 draw calls, 542,302 triangles (before: 0.69 ms, within run-to-run variation; 207; 528,650). Fixed: the heat halo hid most of the strip's cooling colour.
+
+## M3G — 2026-12-25
+Rebuilt the downcoiler: entry pinch rolls, mandrel with a layered coil, three wrapper rolls and drive; the strip wraps a quarter turn. All six shafts follow the simulated mandrel speed, slowed tenfold. Fixed: hard-edged heat halo at the pinch frame. See 08_Checkpoints/M3G_2026-12-25/CHECKPOINT.md.
+Verified on RTX 5080: build, unit 33/33, smoke 51/51, line 74/74, simulation UI 123/123, inspection 27/27, homepage 25/25. Line view 0.79 ms per frame (0.76 before), 222 draw calls (198), 552,200 triangles (542,302).

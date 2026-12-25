@@ -14,11 +14,15 @@ export function HeatGlow() {
     const band = glowBand()
     const dot = softDot()
     const additive = { blending: AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false }
-    // the halo along the strip fades across the cooling banks, or it would hide the cooled colour
+    // the halo along the strip fades across the cooling banks, or it would hide the cooled colour,
+    // and reaches zero over its last 1.5 m so it has no hard end inside the downcoiler's pinch frame
     const sheet = new PlaneGeometry(1, 1, 124)
     const at = sheet.attributes.position
     const shade = new Float32BufferAttribute(new Float32Array(at.count * 3), 3)
-    for (let i = 0; i < at.count; i++) shade.array.fill(1 - 0.85 * coolingProgress(3.2 + 31 * at.getX(i)), i * 3, i * 3 + 3)
+    for (let i = 0; i < at.count; i++) {
+      const end = Math.min(1, ((0.5 - at.getX(i)) * 31) / 1.5)
+      shade.array.fill(end * (1 - 0.85 * coolingProgress(3.2 + 31 * at.getX(i))), i * 3, i * 3 + 3)
+    }
     sheet.setAttribute('color', shade)
     return {
       band,
