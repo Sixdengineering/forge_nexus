@@ -28,8 +28,8 @@ function useHallMaterials() {
     const floor = wetConcrete()
     return {
       wall: std({ map: sheet, roughness: 0.72, metalness: 0.4 }),
-      // the dusk sky seen through industrial glazing
-      window: std({ map: panes, emissiveMap: panes, color: '#20242c', emissive: '#70a5dd', emissiveIntensity: 1.25, roughness: 0.25 }),
+      // the dusk sky seen through industrial glazing; the panes are warm, so the tint must be strongly blue
+      window: std({ map: panes, emissiveMap: panes, color: '#20242c', emissive: '#5081ff', emissiveIntensity: 1.25, roughness: 0.25 }),
       floor: std({ map: floor.map, roughnessMap: floor.roughness, roughness: 1, metalness: 0.09 }),
       column: std({ color: '#3b424c', roughness: 0.55, metalness: 0.65 }),
       grate: std({ map: grating(), roughness: 0.6, metalness: 0.7 }),

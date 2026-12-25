@@ -83,12 +83,13 @@ export function wornPaint() {
 }
 
 /** Ground and polished steel: fine circumferential banding in the roughness. */
-export function brushed() {
+/** Soft keeps the variation low: on small flat faces the full grain reads as ribbing. */
+export function brushed(soft = false) {
   const map = canvasTexture(256, 23, false, (g, next) => {
-    g.fillStyle = '#b4b4b4'
+    g.fillStyle = soft ? '#d4d4d4' : '#b4b4b4'
     g.fillRect(0, 0, 256, 256)
     for (let y = 0; y < 256; y++) {
-      const v = Math.round(110 + next() * 130)
+      const v = Math.round(soft ? 195 + next() * 45 : 110 + next() * 130)
       g.fillStyle = `rgba(${v},${v},${v},0.75)`
       g.fillRect(0, y, 256, 1)
     }
