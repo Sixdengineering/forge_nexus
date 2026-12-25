@@ -44,7 +44,6 @@ export function HeatGlow() {
 }
 
 const SOURCES = [
-  { x: -12.6, spread: 2.2, rise: 3.2, count: 26 },
   { x: 8.8, spread: 2.4, rise: 2.4, count: 16 },
   { x: 12.4, spread: 3, rise: 2.4, count: 18 },
   { x: 15.6, spread: 2.4, rise: 2.4, count: 14 },

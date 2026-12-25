@@ -44,10 +44,10 @@ export const assets: Asset[] = [
     x: -12.6,
     length: 2.8,
     width: 3.4,
-    height: 2.7,
+    height: 3.16,
     role: 'Removes surface scale',
     description: 'High-pressure water jets clear the oxide layer from the hot slab before rolling.',
-    parts: ['Spray headers', 'Containment hood', 'Pinch rolls'],
+    parts: ['Twin spray headers', 'Cutaway hood', 'Pinch rolls', 'Scale collection trough'],
   },
   {
     id: 'HSM-RGH-01',

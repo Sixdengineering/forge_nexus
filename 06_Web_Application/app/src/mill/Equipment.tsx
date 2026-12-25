@@ -1,3 +1,4 @@
+import { Descaler } from './Descaler'
 import { Rougher } from './Rougher'
 // Original procedural geometry. Each model is drawn around its own origin: x along the line,
 // y up from the floor, z across the line. Replace an entry in `models` with a GLB loader later.
@@ -164,31 +165,6 @@ function Furnace() {
           <Cyl p={[x, 3.95, -0.9]} radius={0.3} length={0.8} m={mat.steelDull} />
         </group>
       ))}
-    </group>
-  )
-}
-
-function Descaler() {
-  return (
-    <group>
-      {[-1.1, 1.1].flatMap((x) =>
-        [-1.35, 1.35].map((z) => <Box key={`${x}${z}`} p={[x, 1.1, z]} s={[0.22, 2.2, 0.22]} m={mat.oliveDark} />),
-      )}
-      <Box p={[0, 2.3, 0]} s={[2.5, 0.4, 3]} m={mat.olive} />
-      <Box p={[0, 1.6, -1.35]} s={[2.2, 1, 0.12]} m={mat.oliveDark} />
-      {[-0.65, 0.65].map((x) => (
-        <group key={x}>
-          <Cyl p={[x, 1.85, 0]} radius={0.1} length={2.5} m={mat.steel} axis="z" />
-          <Repeated
-            positions={[-0.6, -0.2, 0.2, 0.6].map((z) => [x, 1.7, z] as V3)}
-            scale={[0.04, 0.14, 0.04]}
-            material={mat.steelDull}
-            geometry={unitCylinder}
-          />
-          <Cyl p={[x, PASS_LINE + 0.34, 0]} radius={0.17} length={1.9} m={mat.steelDull} axis="z" />
-        </group>
-      ))}
-      <Cyl p={[0, 2.75, 0.6]} radius={0.14} length={2.4} m={mat.steelDull} axis="x" />
     </group>
   )
 }

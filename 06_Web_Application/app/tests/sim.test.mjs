@@ -1,6 +1,7 @@
 // Simulation logic tests. Run: npm.cmd test   (Node strips the TypeScript types; no test library.)
 import assert from 'node:assert/strict'
 import { PASS_LINE } from '../src/mill/assets.ts'
+import { jets, pinchRadius, pinchX, slabTop, sprayLevel, tipY } from '../src/mill/descaling.ts'
 import { test } from 'node:test'
 import { bite, layout, rolls, roughRolls, ROUGH_X } from '../src/mill/rollMarks.ts'
 import { BEARING_LIMITS, EQUIPMENT_IDS, SCENARIOS, SIM, STAND_IDS } from '../src/sim/config.ts'
@@ -225,4 +226,36 @@ test('R1: backup rolls touch, work rolls leave a 70 mm exit and the incoming tap
     }
   }
   assert.ok(layout().filter((m) => m.kind === 'table').every((m) => Math.abs(m.x - ROUGH_X) > 1.04))
+})
+
+test('DSC-01: two rows of six jets reach the slab clear of the pinch rolls', () => {
+  assert.equal(jets.length, 12)
+  assert.equal(new Set(jets.map(({ x, z }) => [x, z].join())).size, 12)
+  assert.ok(tipY > slabTop)
+  for (const { x, hitX, z } of jets) {
+    assert.ok(Math.abs(z) < 0.75)
+    for (const roll of pinchX) {
+      assert.ok(Math.min(Math.abs(roll - x), Math.abs(roll - hitX)) > pinchRadius + 0.075)
+    }
+  }
+})
+
+test('DSC-01: spray tracks both readings and cuts out on stop or missing water', () => {
+  const s = snapshot('normal', 5, SIM.seed)
+  const d = s.equipment['HSM-DSC-01']
+  const initial = sprayLevel(s)
+  assert.ok(initial > 0 && initial <= 1.2)
+  for (const key of ['waterFlow', 'waterPressure']) {
+    const metric = d.readings.find((r) => r.key === key)
+    const v = metric.value
+    metric.value = v / 2
+    assert.ok(sprayLevel(s) > 0 && sprayLevel(s) < initial)
+    for (const unavailable of [0, null]) {
+      metric.value = unavailable
+      assert.equal(sprayLevel(s), 0)
+    }
+    metric.value = v
+  }
+  assert.equal(sprayLevel(snapshot('offline', 20, SIM.seed)), 0)
+  assert.ok(sprayLevel(snapshot('f4Bearing', 45, SIM.seed)) > 0)
 })

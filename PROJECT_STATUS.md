@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M3C roughing mill applied and verified on RTX 5080 (2026-12-25), awaiting review. M3D NOT started.
-Next action: run the site, open #/line and inspect the rougher.
-Pending: M3C review; ordinary laptop and physical phone performance (about 510,000 triangles in the line view); image provenance and project licensing.
+Current gate: M3D descaler implemented, pending local GPU verification.
+Next action: check the rougher and descaler on the RTX 5080, including the homepage handoff and offline stop.
+Pending: ordinary laptop and physical phone performance, image provenance and project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -107,3 +107,6 @@ Verified on RTX 5080: build, unit 21/21, simulation UI 109/109, inspection 27/27
 ## M3C — 2026-12-25
 Replaced the placeholder rougher with an original procedural four-high stand and vertical edger. The strip now narrows at the work rolls. See 08_Checkpoints/M3C_2026-12-25/CHECKPOINT.md.
 Verified on RTX 5080: build, unit 22/22, simulation UI 111/111, inspection 27/27, line 74/74, homepage 25/25. Line view 0.81 ms per frame (0.84 before), 218 draw calls, 510,848 triangles. Minor: edger rolls overlap the table slightly by the dimensions.
+
+## M3D — 2026-12-25
+The cutaway descaler shows two spray rows driven by synthetic water flow and pressure. The pinch rolls and mist follow the simulation. See 08_Checkpoints/M3D_2026-12-25/CHECKPOINT.md.
