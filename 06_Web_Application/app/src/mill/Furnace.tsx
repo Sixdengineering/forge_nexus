@@ -1,7 +1,7 @@
 // Conceptual FUR-01. The near wall is sectioned so the actual line slab is visible.
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace, type Group } from 'three'
+import { CanvasTexture, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Group } from 'three'
 import { simStore } from '../sim/store.ts'
 import { useReducedMotion } from '../ui/webgl'
 import { batch, badge } from './machineParts'
@@ -10,7 +10,7 @@ import { door, firing, skidTop } from './reheating'
 
 const bays = [-2.8, -1.4, 0, 1.4, 2.8]
 function shell() {
-  const { box, cyl, hose, finish } = batch()
+  const { add, box, cyl, hose, finish } = batch()
   const shellPaint = mat.olive.clone()
   shellPaint.color.set('#627372')
   const lining = mat.cladding.clone()
@@ -75,7 +75,8 @@ function shell() {
     for (const y of [3.76, 4.01, 4.45]) cyl(mat.dark, [x, y, -.69], .454, .078, 'y')
     cyl(mat.black, [x, 4.49, -.69], .373, .02, 'y')
   }
-  box(badge('F-01'), [2.8, .7, 2.07], [.87, .34, .05])
+  // a flat plate: a box would repeat the lettering on its edges
+  add(badge('F-01'), new PlaneGeometry(.87, .34), [2.8, .7, 2.097])
   return finish('FUR-01 • refractory shell and burner train')
 }
 

@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M3D descaler applied and verified on RTX 5080 (2026-12-25), awaiting review. M3E NOT started.
-Next action: run the site, open #/line and inspect the descaler.
-Pending: M3D review; ordinary laptop and physical phone performance (about 520,000 triangles in the line view); image provenance and project licensing.
+Current gate: M3E reheating furnace applied and verified on RTX 5080 (2026-12-25), awaiting review. M3F NOT started.
+Next action: run the site, open #/line and inspect the furnace.
+Pending: M3E review; ordinary laptop and physical phone performance (about 530,000 triangles in the line view); edger and table overlap; image provenance and project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -111,3 +111,7 @@ Verified on RTX 5080: build, unit 22/22, simulation UI 111/111, inspection 27/27
 ## M3D — 2026-12-25
 The cutaway descaler shows two spray rows driven by synthetic water flow and pressure. The pinch rolls and mist follow the simulation. See 08_Checkpoints/M3D_2026-12-25/CHECKPOINT.md.
 Verified on RTX 5080: build, unit 24/24, simulation UI 114/114, inspection 27/27, line 74/74, homepage 25/25. Line view 0.85 ms per frame (0.79 before, within run-to-run variation), 225 draw calls, 520,238 triangles.
+
+## M3E — 2026-12-25
+Opened the reheating furnace: open service side, five burners, three flues, raised discharge door, slab running through, chamber glow from synthetic temperature and valve opening. See 08_Checkpoints/M3E_2026-12-25/CHECKPOINT.md.
+Verified on RTX 5080: build, unit 26/26, smoke 51/51, line 74/74, simulation UI 117/117, inspection 27/27, homepage 25/25. Line view 0.80 ms per frame (0.82 before), 207 draw calls, 528,650 triangles. Fixed: repeated F-01 lettering; smoke test rejecting the model's blob: addresses (failing since M3A.3, not run then).

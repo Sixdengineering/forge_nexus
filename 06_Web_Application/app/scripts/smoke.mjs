@@ -66,7 +66,7 @@ ws.addEventListener('message', ({ data }) => {
   if (msg.method === 'Network.loadingFailed') problems.push(`request failed: ${p.errorText}`)
   if (msg.method === 'Network.responseReceived' && p.response.status >= 400)
     problems.push(`HTTP ${p.response.status}: ${p.response.url}`)
-  if (msg.method === 'Network.requestWillBeSent' && !/^(http:\/\/127\.0\.0\.1:5173\/|data:)/.test(p.request.url))
+  if (msg.method === 'Network.requestWillBeSent' && !/^(http:\/\/127\.0\.0\.1:5173\/|data:|blob:http:\/\/127\.0\.0\.1:5173\/)/.test(p.request.url))
     problems.push(`external request: ${p.request.url}`)
 })
 const send = (method, params = {}) =>
