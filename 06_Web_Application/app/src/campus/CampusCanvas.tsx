@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, type ComponentRef, type RefObject } from 'r
 import { CatmullRomCurve3, MathUtils, Vector3, type Group, type PerspectiveCamera } from 'three'
 import { assets } from '../mill/assets.ts'
 import { journeyPose } from '../mill/camera.ts'
+import { requestF4 } from '../mill/f4.ts'
 import { LineLights, LineModel } from '../mill/Scene'
 import CampusScene from './CampusScene'
 import { HSM } from './layout.ts'
@@ -145,6 +146,7 @@ function Reveal({ progress, shot, reducedMotion }: { progress: RefObject<number>
   useFrame(() => {
     shot.current = timeline(progress.current)
     studio.current = shot.current.studio
+    if (progress.current > 0.2) requestF4()
     // Drawn for the first frames so shaders and contact shadows are built before they are needed.
     frames.current += 1
     line.current!.visible = frames.current < 8 || progress.current > 0.52

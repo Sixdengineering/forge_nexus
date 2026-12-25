@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { clearHandover, peekHandover } from './handover.ts'
 import { assets, isStand, type EquipmentId } from './mill/assets.ts'
 import type { Arrival } from './mill/Scene'
+import { useF4Model } from './mill/f4.ts'
 import InfoPanel from './ui/InfoPanel'
 import { BackToLine, BearingPanel, Callout, WarningCard } from './ui/F4'
 import Pins from './ui/Pins'
@@ -24,6 +25,7 @@ const ignore = () => {}
 
 export default function MillView({ headingRef, selected, onSelect, onBack, bearing, onInspect }: Props) {
   const reducedMotion = useReducedMotion()
+  const f4 = useF4Model()
   const [failed, setFailed] = useState(() => !hasWebGL())
   const [ready, setReady] = useState(false)
   const [resetCount, setResetCount] = useState(0)
@@ -69,7 +71,7 @@ export default function MillView({ headingRef, selected, onSelect, onBack, beari
 
       <SimControls />
 
-      <div ref={stage} className="stage" data-ready={ready && !failed}>
+      <div ref={stage} className="stage" data-ready={ready && !failed} data-f4={f4 ? 'model' : 'procedural'}>
         {failed ? (
           <div className="stage__fallback" role="alert">
             <h2>3D view unavailable</h2>

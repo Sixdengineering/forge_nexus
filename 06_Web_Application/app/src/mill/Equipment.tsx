@@ -1,9 +1,13 @@
 // Original procedural geometry. Each model is drawn around its own origin: x along the line,
 // y up from the floor, z across the line. Replace an entry in `models` with a GLB loader later.
-import { useLayoutEffect, useRef, type FC } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useLayoutEffect, useMemo, useRef, type FC } from 'react'
 import { CircleGeometry, CylinderGeometry, ExtrudeGeometry, InstancedMesh, Object3D, Path, Shape, type BufferGeometry, type Material } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { simStore } from '../sim/store.ts'
+import { useReducedMotion } from '../ui/webgl'
 import { PASS_LINE, type AssetId } from './assets'
+import { F4_ROLLS, useF4Model } from './f4.ts'
 import { mat, unitBox, unitCylinder } from './materials'
 import { rolls } from './rollMarks.ts'
 
@@ -209,12 +213,39 @@ function Rougher() {
   )
 }
 
+/** Finishing stand F4: the textured model once loaded, turning with the line. */
+function F4({ x }: { x: number }) {
+  const model = useF4Model()
+  const animate = !useReducedMotion()
+  const gl = useThree((state) => state.gl)
+  const invalidate = useThree((state) => state.invalidate)
+  // each canvas draws its own copy; geometry and textures are shared
+  const copy = useMemo(() => model?.clone(true), [model])
+  const turning = useMemo(() => (copy ? F4_ROLLS.map((roll) => ({ node: copy.getObjectByName(roll.node)!, speed: roll.speed })) : []), [copy])
+  const turned = useRef(0)
+  useEffect(() => {
+    if (!copy) return
+    gl.shadowMap.needsUpdate = true
+    invalidate()
+    if (import.meta.env.DEV) (window as unknown as { __f4?: () => number[] }).__f4 = () => turning.map((t) => t.node.rotation.z)
+  }, [copy, turning, gl, invalidate])
+  useFrame((_, delta) => {
+    const { paused, current } = simStore.getState()
+    if (!animate || paused || !current.lineRunning) return
+    turned.current += Math.min(delta, 0.05)
+    for (const { node, speed } of turning) node.rotation.z = turned.current * speed
+  })
+  return (
+    <group position={[x, 0, 0]} name="stand-HSM-FM-F4">
+      {copy ? <primitive object={copy} dispose={null} /> : <Stand />}
+    </group>
+  )
+}
+
 function Finishing() {
   return (
     <group>
-      {[-4, -2, 0, 2, 4].map((x, i) => (
-        <Stand key={x} x={x} name={`stand-HSM-FM-F${i + 1}`} />
-      ))}
+      {[-4, -2, 0, 2, 4].map((x, i) => (i === 3 ? <F4 key={x} x={x} /> : <Stand key={x} x={x} name={`stand-HSM-FM-F${i + 1}`} />))}
       {/* loopers between stands */}
       {[-3, -1, 1, 3].map((x) => (
         <Cyl key={x} p={[x, PASS_LINE - 0.2, 0]} radius={0.12} length={1.9} m={mat.yellow} axis="z" />

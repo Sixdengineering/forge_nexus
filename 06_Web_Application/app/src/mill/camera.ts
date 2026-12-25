@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
+import spec from '../assets/hsm-fm-f4.json' with { type: 'json' }
 import { equipment, isStand, stands, type EquipmentId } from './assets.ts'
 import { rolls } from './rollMarks.ts'
 
@@ -48,15 +49,16 @@ function fit(min: Vector3, max: Vector3, azimuth: number, elevation: number, asp
 }
 
 /** Face of the F4 upper bearing cap, in line coordinates. */
-export const BEARING = { x: stands[3].x, y: rolls[3][0], z: 1.6 }
+export const bearingFace = (model: boolean) => ({ x: stands[3].x, y: model ? spec.bearingFace[1] : rolls[3][0], z: spec.bearingFace[2] })
 
 /** Close-up on that bearing, slightly from the left so the housing shows its depth. */
-export function bearingPose(width: number, height: number): Pose {
+export function bearingPose(width: number, height: number, model = false): Pose {
+  const face = bearingFace(model)
   const tan = Math.tan(MathUtils.degToRad(FOV / 2))
-  const distance = Math.max(0.6 / tan, 0.52 / (tan * (width / height)))
+  const distance = Math.max(0.6 / tan, 0.52 / (tan * (width / height))) * (model ? 1.14 : 1)
   const az = MathUtils.degToRad(-15)
   const el = MathUtils.degToRad(5)
-  const target = new Vector3(BEARING.x, BEARING.y, BEARING.z)
+  const target = new Vector3(face.x, face.y, face.z)
   const back = new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
   return { target, position: target.clone().addScaledVector(back, distance) }
 }

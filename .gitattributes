@@ -17,3 +17,4 @@
 
 # The website's own images stay in ordinary git, so a clone builds without LFS
 06_Web_Application/**/*.webp -filter -diff -merge -text
+06_Web_Application/**/*.glb -filter -diff -merge -text

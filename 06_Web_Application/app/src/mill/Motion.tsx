@@ -5,11 +5,17 @@ import { useEffect, useMemo, useRef } from 'react'
 import { InstancedMesh, MeshBasicMaterial, Object3D } from 'three'
 import { simStore } from '../sim/store.ts'
 import { layout } from './rollMarks.ts'
+import { F4_X, useF4Model } from './f4.ts'
 import { unitBox } from './materials'
 
 /** One instanced draw call: index marks on roll ends and the coil face, turning with the line. */
 export function Spinners({ animate }: { animate: boolean }) {
-  const marks = useMemo(layout, [])
+  // The F4 model has static bearing covers and turns its own rolls, so it takes no marks.
+  const model = !!useF4Model()
+  const marks = useMemo(
+    () => layout().filter((m) => !model || (m.kind === 'table' ? Math.abs(m.x - F4_X) > 0.75 : m.x !== F4_X)),
+    [model],
+  )
   const ref = useRef<InstancedMesh>(null)
   const turned = useRef(0)
   const invalidate = useThree((state) => state.invalidate)
@@ -45,7 +51,7 @@ export function Spinners({ animate }: { animate: boolean }) {
       delete target.__motion
       delete target.__marks
     }
-  }, [])
+  }, [marks])
 
   useEffect(() => () => material.dispose(), [material])
 
@@ -56,5 +62,5 @@ export function Spinners({ animate }: { animate: boolean }) {
     place()
   })
 
-  return <instancedMesh ref={ref} args={[unitBox, material, marks.length]} />
+  return <instancedMesh key={marks.length} ref={ref} args={[unitBox, material, marks.length]} />
 }

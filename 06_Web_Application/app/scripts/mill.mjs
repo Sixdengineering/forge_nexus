@@ -224,8 +224,10 @@ try {
   for (let i = 0; i < 12; i++) {
     await click('.button--explore')
     await ready()
+    await until(`document.querySelector('.stage').dataset.f4 === 'model'`)
     await sleep(350)
-    counts.push(await js('window.__mill.info().geometries'))
+    // the first visit may also have drawn the stand that stood in while the model arrived
+    if (i > 0) counts.push(await js('window.__mill.info().geometries'))
     await click('.mill__bar a[href="#/"]')
     await until(`!document.querySelector('.stage')`)
     await sleep(250)
@@ -236,7 +238,7 @@ try {
       else say(`      JS heap after 2 and 12 visits: ${heapStart.toFixed(1)} MB, ${used.toFixed(1)} MB`)
     }
   }
-  check(new Set(counts).size === 1, `12 entries and exits, geometry count steady (${[...new Set(counts)]})`)
+  check(new Set(counts).size === 1, `12 entries and exits, geometry count steady after the first (${[...new Set(counts)]})`)
   check(!(await js('!!window.__mill || !!document.querySelector(".stage canvas")')), 'canvas is removed on exit')
 
   // Touch: one finger orbits, two fingers pinch.

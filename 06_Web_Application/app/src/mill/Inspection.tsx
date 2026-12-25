@@ -9,7 +9,8 @@ import {
 import { simStore } from '../sim/store.ts'
 import { useSim } from '../sim/useSim.ts'
 import type { EquipmentId } from './assets.ts'
-import { BEARING } from './camera'
+import { bearingFace } from './camera'
+import { useF4Model } from './f4.ts'
 import { unitCylinder } from './materials'
 import { softDot } from './surfaces.ts'
 
@@ -26,6 +27,8 @@ type Props = {
 export function Inspection({ selected, bearing, animate, callout }: Props) {
   const alert = useSim((s) => s.current.alerts.find((a) => a.equipmentId === F4)?.kind ?? '')
   const focus = selected === F4
+  const model = useF4Model()
+  const face = bearingFace(!!model)
   const scene = useThree((state) => state.scene)
   const invalidate = useThree((state) => state.invalidate)
   const group = useRef<Group>(null)
@@ -64,12 +67,13 @@ export function Inspection({ selected, bearing, animate, callout }: Props) {
   }, [alert, ring, halo, lamp, glow, invalidate])
 
   // Layer 1 holds what stays bright: the F4 stand, its hotspot and every light.
+  // (run again when the loaded model replaces the procedural stand)
   useEffect(() => {
     scene.getObjectByName(`stand-${F4}`)?.traverse((object) => object.layers.enable(1))
     group.current!.traverse((object) => object.layers.enable(1))
     scene.traverse((object) => (object as Light).isLight && object.layers.enable(1))
     invalidate()
-  }, [scene, focus, invalidate])
+  }, [scene, focus, model, invalidate])
 
   useFrame(({ camera, size }, delta) => {
     const target = focus ? (bearing ? 1 : 0.85) : 0
@@ -80,14 +84,14 @@ export function Inspection({ selected, bearing, animate, callout }: Props) {
     }
     if (animate && !simStore.getState().paused) time.current += Math.min(delta, 0.05)
     const beat = 0.5 + 0.5 * Math.sin(time.current * 3)
-    halo.opacity = alert ? 0.14 + 0.2 * beat : 0.1
+    halo.opacity = (alert ? 0.14 + 0.2 * beat : 0.1) * (model ? 0.4 : 1) // keep the steel cover its own colour
     glow.opacity = 0.55 + 0.4 * beat
     light.current!.intensity = 9 * level.current
 
     const element = callout.current
     if (!element) return
     camera.updateMatrixWorld()
-    point.set(BEARING.x + 0.12, BEARING.y + 0.08, BEARING.z).project(camera)
+    point.set(face.x + 0.12, face.y + 0.08, face.z).project(camera)
     const x = ((point.x + 1) / 2) * size.width
     const y = ((1 - point.y) / 2) * size.height
     const visible = focus && !bearing && point.z < 1 && x > 0 && x < size.width && y > 70 && y < size.height
@@ -112,15 +116,15 @@ export function Inspection({ selected, bearing, animate, callout }: Props) {
   const shown = focus || !!alert
   return (
     <>
-      <pointLight ref={light} position={[BEARING.x + 1.5, BEARING.y + 0.9, BEARING.z + 1.9]} color="#ffd7a8" intensity={0} distance={9} />
+      <pointLight ref={light} position={[face.x + 1.5, face.y + 0.9, face.z + 1.9]} color={model ? '#eef0f2' : '#ffd7a8'} intensity={0} distance={9} />
       <group ref={group}>
-        <group visible={shown} position={[BEARING.x, BEARING.y, BEARING.z + 0.035]}>
+        <group visible={shown} position={[face.x, face.y, face.z + 0.035]} scale={model ? 1.165 : 1}>
           <mesh material={ring}>
             <torusGeometry args={[0.268, 0.009, 10, 72]} />
           </mesh>
           <sprite material={halo} scale={[0.95, 0.95, 1]} position={[0, 0, 0.02]} />
         </group>
-        <group visible={!!alert} position={[BEARING.x, 4.36, 0.65]}>
+        <group visible={!!alert} position={[face.x, model ? 4.5 : 4.36, 0.65]}>
           <mesh geometry={unitCylinder} material={lamp} scale={[0.1, 0.18, 0.1]} />
           <sprite material={glow} scale={[0.9, 0.9, 1]} />
         </group>

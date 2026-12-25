@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 Started as a planning/startup kit. As of 2026-12-24 a local website with an interactive 3D line and simulated digital twin behaviour (M1C) exists; no Blender asset, accounts or public hosting.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M3A.2 F4 realism and geometry correction complete (2026-12-25), awaiting review. M3A.3 NOT started.
-Next action: review 03_Blender_Assets\HSM-FM-F4_M3A2\previews.
-Decisions pending: M3A.2 review; M3A.3 scope (GLB export, texture compression, whether other stands adopt the new roll stack); origin/licence of reference and homepage images; project licence.
+Current gate: M3A.3 textured Blender F4 integrated and checked locally (2026-12-25), awaiting review. M3A.4 NOT started.
+Next action: run the site, open #/line, and inspect F4.
+Decisions pending: M3A.3 review; whether F4 needs a visible rotation cue; whether other stands adopt the Blender model; performance check on an ordinary laptop and real phone; origin/licence of images; project licence.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -92,3 +92,6 @@ Project placed under git and published to https://github.com/Sixdengineering/for
 
 ## M3A.2 results (2026-12-25)
 F4 roll stack corrected: work rolls radius 0.19, backups 0.40, exact 70 mm gap on the 1.25 strip centreline, backups touching, 35 mm above floor level, no roll intersects frame or foundation. Upper bearing axis moved from 2.27 to 2.065. Weathered materials, UVs and 18 baked PBR maps (4 sets at 2K, 2 at 1K, 10 MB of JPEG, about 300 MB GPU memory uncompressed). Static parts merged: 17 mesh objects, 6 materials, 94,304 triangles; pivots and inspection IDs kept. No website change or GLB export. Saved in 03_Blender_Assets\HSM-FM-F4_M3A2.
+
+## M3A.3 results (2026-12-25)
+Only finishing stand F4 now uses the Blender model, loaded on demand (line view at once; homepage after the opening chapters) with the procedural stand as fallback. Textures resized to 92 MiB estimated GPU memory; bearing colour and normal stay 2K. Four rolls and two spindles turn; covers are static; index marks, table rollers and doubled platform rails removed only at F4. Camera, hotspot, ring, callout and beacon follow the manifest bearing height 2.065. Line view: 289 draw calls (294 before), 142,584 triangles (54,052), 0.77 ms frame (0.79), about 0.1 s later to ready, plus 7.6 MB transfer. Checks: unit 21/21, inspection 26/26, line 74/74, simulation 107/107, homepage 25/25. Open: F4 rotation is hard to see; measured on RTX 5080 only; real phones untested.

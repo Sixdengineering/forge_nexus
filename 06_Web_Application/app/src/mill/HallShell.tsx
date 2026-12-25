@@ -6,6 +6,7 @@ import { MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three'
 import { corrugated, glazing, random } from '../campus/textures.ts'
 import { assets, stands } from './assets.ts'
 import { Box, Cyl, Repeated } from './Equipment'
+import { F4_X, useF4Model } from './f4.ts'
 import { HALL } from './hall.ts'
 import { mat, unitCylinder } from './materials'
 import { grating, wetConcrete } from './surfaces.ts'
@@ -62,21 +63,23 @@ function Railing({ from, to, y, z, height = 0.95 }: { from: number; to: number; 
 
 /** Yellow guard rails round the top of every mill stand. */
 function StandPlatforms() {
+  const model = !!useF4Model()
   const { posts, long, short } = useMemo(() => {
     const rougher = assets.find((a) => a.id === 'HSM-RGH-01')!
-    const tops = [{ x: rougher.x + 0.35, y: 4.13 }, ...stands.map((s) => ({ x: s.x, y: 3.9 }))]
+    // the F4 model brings its own platform
+    const tops = [{ x: rougher.x + 0.35, y: 4.13 }, ...stands.filter((s) => !model || s.x !== F4_X).map((s) => ({ x: s.x, y: 3.9 }))]
     return {
       posts: tops.flatMap(({ x, y }) => [-0.78, 0.78].flatMap((dx) => [-1.45, 1.45].map((z) => [x + dx, y + 0.28, z] as V3))),
       long: tops.flatMap(({ x, y }) => [-1.45, 1.45].map((z) => [x, y + 0.56, z] as V3)),
       short: tops.flatMap(({ x, y }) => [-0.78, 0.78].map((dx) => [x + dx, y + 0.56, 0] as V3)),
     }
-  }, [])
+  }, [model])
   return (
-    <>
+    <group key={String(model)}>
       <Repeated positions={posts} scale={[0.055, 0.56, 0.055]} material={mat.yellow} />
       <Repeated positions={long} scale={[1.62, 0.05, 0.05]} material={mat.yellow} />
       <Repeated positions={short} scale={[0.05, 0.05, 2.9]} material={mat.yellow} />
-    </>
+    </group>
   )
 }
 

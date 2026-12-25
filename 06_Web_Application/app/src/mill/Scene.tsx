@@ -12,6 +12,7 @@ import { HallShell } from './HallShell'
 import { HealthMarkers } from './Health'
 import { mat, unitBox, unitCylinder } from './materials'
 import { Spinners } from './Motion'
+import { F4_X, requestF4, useF4Model } from './f4.ts'
 
 type V3 = [number, number, number]
 
@@ -37,14 +38,18 @@ const range = (from: number, to: number, step: number) =>
 
 /** Roller table carrying the material. The hall around it is in HallShell. */
 function Table() {
-  const rollers: V3[] = range(-15, 17.6, 0.55).map((x) => [x, PASS_LINE - 0.21, 0])
+  // inside the F4 model the table stops short, where its work rolls carry the strip
+  const model = useF4Model()
+  const rollers: V3[] = range(-15, 17.6, 0.55)
+    .filter((x) => !model || Math.abs(x - F4_X) > 0.75)
+    .map((x) => [x, PASS_LINE - 0.21, 0])
+  // side beams as [centre, length]
+  const beams = model ? [[(-15.1 + F4_X - 0.75) / 2, F4_X - 0.75 + 15.1], [(F4_X + 0.75 + 17.7) / 2, 17.7 - F4_X - 0.75]] : [[1.3, 32.8]]
   const legs: V3[] = range(-15, 17.4, 2.7).flatMap((x) => [-0.92, 0.92].map((z) => [x, 0.45, z] as V3))
   return (
     <group>
-      <Repeated positions={rollers} scale={[0.14, 1.7, 0.14]} rotation={[Math.PI / 2, 0, 0]} material={mat.steel} geometry={unitCylinder} />
-      {[-0.95, 0.95].map((z) => (
-        <Box key={z} p={[1.3, PASS_LINE - 0.33, z]} s={[32.8, 0.2, 0.14]} m={mat.dark} />
-      ))}
+      <Repeated key={rollers.length} positions={rollers} scale={[0.14, 1.7, 0.14]} rotation={[Math.PI / 2, 0, 0]} material={mat.steel} geometry={unitCylinder} />
+      {[-0.95, 0.95].flatMap((z) => beams.map(([x, length]) => <Box key={`${z}${x}`} p={[x, PASS_LINE - 0.33, z]} s={[length, 0.2, 0.14]} m={mat.dark} />))}
       <Repeated positions={legs} scale={[0.16, 0.9, 0.16]} material={mat.dark} />
     </group>
   )
@@ -203,6 +208,9 @@ function CameraRig({ selected, bearing, resetCount, reducedMotion, arrive }: Pic
   const started = useRef(false)
   const last = useRef({ selected, bearing, resetCount })
   const point = useMemo(() => new Vector3(), [])
+  const model = !!useF4Model()
+  // only the close-up depends on which F4 is shown, so a late load never moves other views
+  const closeOnModel = bearing && model
 
   useEffect(() => {
     const orbit = controls.current
@@ -215,7 +223,7 @@ function CameraRig({ selected, bearing, resetCount, reducedMotion, arrive }: Pic
     ;(camera as PerspectiveCamera).clearViewOffset()
     ;(camera as PerspectiveCamera).aspect = size.width / size.height
     ;(camera as PerspectiveCamera).updateProjectionMatrix()
-    const to = bearing ? bearingPose(size.width, size.height) : poseFor(selected, size.width, size.height)
+    const to = bearing ? bearingPose(size.width, size.height, closeOnModel) : poseFor(selected, size.width, size.height)
     orbit.maxDistance = Math.max(70, poseFor(null, size.width, size.height).position.distanceTo(to.target) * 1.35)
     const before = last.current
     last.current = { selected, bearing, resetCount }
@@ -244,7 +252,7 @@ function CameraRig({ selected, bearing, resetCount, reducedMotion, arrive }: Pic
       limit(orbit, true)
     }
     invalidate()
-  }, [selected, bearing, resetCount, size.width, size.height, reducedMotion, camera, invalidate])
+  }, [selected, bearing, closeOnModel, resetCount, size.width, size.height, reducedMotion, camera, invalidate])
 
   useFrame((_, delta) => {
     const from = arrival.current
@@ -458,6 +466,7 @@ export function LineModel({ animate }: { animate: boolean }) {
 }
 
 export default function Scene(props: SceneProps) {
+  useEffect(requestF4, [])
   // Counted so QA can show that telemetry ticks do not re-render the scene.
   const renders = useRef(0)
   renders.current += 1

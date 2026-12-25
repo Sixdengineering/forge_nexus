@@ -153,7 +153,9 @@ try {
   }
   const drawn = await spin()
   const want = { table: -1, backupLower: 1, workLower: -1, workUpper: 1, backupUpper: -1, coil: -1 }
-  check(drawn.length === 85 && drawn.every((m) => m.turn === want[m.kind]), 'drawn marks turn correctly: work rolls counter-rotate, backups oppose them')
+  // the F4 model turns its own rolls, so it draws none of its four marks or the three table rollers it replaces
+  const onModel = await js("document.querySelector('.stage').dataset.f4 === 'model'")
+  check(drawn.length === (onModel ? 78 : 85) && drawn.every((m) => m.turn === want[m.kind]), 'drawn marks turn correctly: work rolls counter-rotate, backups oppose them')
 
   for (const standId of STANDS) {
     const before = await js('window.__mill.camera()')

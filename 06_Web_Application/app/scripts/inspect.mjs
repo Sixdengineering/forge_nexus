@@ -139,13 +139,23 @@ try {
 
   await viewport(1440, 810, false)
   await load()
+  const f4 = () => js(`document.querySelector('.stage').dataset.f4`)
+  const angles = () => js('window.__f4()')
+  check(await until(`document.querySelector('.stage').dataset.f4 === 'model'`), 'the F4 model loads in the line view')
+  await sleep(600)
+  const a = await angles()
+  await sleep(500)
+  const b = await angles()
+  const turn = b.map((v, i) => Math.sign(v - a[i]))
+  check(a.length === 4 && turn.join() === '1,-1,1,-1', `F4 rolls turn the right way (${turn.join()})`)
   const overview = await camera()
   check(!(await has('.f4card')), 'no floating warning in normal production')
 
   await scenario('f4Bearing')
   await advance(40)
   check((await text('.f4card__value')).startsWith(await bearingValue()), 'F4 warning floats with the simulated temperature')
-  await screenshot('1-line-warning.png')
+  check((await f4()) === 'model', 'model in place under the F4 warning')
+  await screenshot('1-line.png')
 
   await js(`document.querySelector('.f4card__go').click()`)
   const approach = await track(3200)
@@ -154,17 +164,21 @@ try {
   check((await text('.panel__id')).startsWith('HSM-FM-F4') && (await has('.inspect')), 'Inspect F4 arrives at the stand with its panel')
   check((await shown('.callout__box')) && (await text('.callout__box')).includes(await bearingValue()), 'bearing callout shows the same temperature')
   check(!(await has('.f4card')), 'floating card leaves once F4 is in view')
-  await screenshot('2-f4-stand.png')
+  await screenshot('2-f4.png')
 
   await click('.panel .inspect')
   await sleep(2200)
   check((await text('.bearing__number')) === (await bearingValue()) && (await has('.chart--hero')), 'close-up shows the temperature and 60 s trend')
   check(await js(`getComputedStyle(document.querySelector('.selector')).display === 'none' && document.activeElement?.classList.contains('backline')`), 'close-up is uncluttered and focus is on Back to line')
+  const height = (await camera())[1]
+  check(height > 2.1 && height < 2.45, `close-up is aimed at the model's bearing (camera y ${height.toFixed(2)})`)
   await screenshot('3-bearing.png')
   await click('.panel--bearing .control')
   const frozen = (await sim()).tick
+  const held = await angles()
   await sleep(1300)
   check((await sim()).paused && (await sim()).tick === frozen, 'Pause in the close-up holds the simulation')
+  check((await angles()).join() === held.join(), 'paused: the F4 rolls stand still')
 
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await sleep(2000)
@@ -201,10 +215,26 @@ try {
   await sleep(2200)
   check((await shown('.bearing__value')) && (await shown('.backline')) && (await shown('.chart--hero svg')), 'phone: close-up fits one screen')
   check(await js('document.documentElement.scrollWidth <= innerWidth'), 'phone: no horizontal overflow')
-  await screenshot('4-phone-bearing.png')
+  check((await f4()) === 'model', 'phone: the model is used')
 
   check(problems.length === 0, `console clean, no external requests (${problems.length})`)
   for (const p of [...new Set(problems)]) say('      ' + p)
+
+  // the model cannot be fetched: the procedural stand must carry on
+  await viewport(1440, 810, false)
+  // fail only the data request; the script that holds the file's address must still load
+  ws.addEventListener('message', ({ data }) => {
+    const msg = JSON.parse(data)
+    if (msg.method === 'Fetch.requestPaused') void send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'Failed' })
+  })
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*hsm-fm-f4.glb', resourceType: 'Fetch' }] })
+  await load()
+  await scenario('f4Bearing')
+  await advance(40)
+  await click('.f4card__go')
+  await sleep(3200)
+  check((await f4()) === 'procedural' && (await shown('.callout__box')), 'blocked model: procedural F4 with its inspection still works')
+  await send('Fetch.disable')
 } finally {
   await send('Browser.close').catch(() => child.kill())
   ws.close()
