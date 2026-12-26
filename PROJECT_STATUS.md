@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M3K with its M3K.1 and M3K.2 corrections verified on RTX 5080 (2026-12-26), one local commit awaiting owner approval to push. M3L NOT started.
-Next action: owner reviews the results and approves the push.
-Pending: M3K review and push approval; ordinary laptop and physical phone performance (about 700,000 triangles in the line view); project licensing.
+Current gate: M3L realism pass applied and verified on RTX 5080 (2026-12-26), committed locally on top of M3K. Neither is pushed. M3M NOT started.
+Next action: owner reviews M3L and approves the push of M3K and M3L.
+Pending: M3L review; push approval for M3K and M3L; ordinary laptop and physical phone performance (about 700,000 triangles in the line view); project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -148,3 +148,7 @@ Not pushed: the old textures remain in local history and need removing from the 
 ## M3K.2 — 2026-12-26
 Stopped the development-only memory growth by leaving Fast Refresh off by default, moved the stand lube units to the drive side and removed the unused homepage stills. The superseded M3K textures and flight images are not in the published history. See 08_Checkpoints/M3K.2_2026-12-26/CHECKPOINT.md.
 Verified on RTX 5080: build, unit 39/39, smoke 51/51, line 74/74, simulation UI 123/123, inspection 27/27, homepage 24/24.
+
+## M3L — 2026-12-26
+Richer daylight and site detail on the campus, and light shafts, steam and sparks in the mill. Fixed the new strip glow staying lit on a line hold. See 08_Checkpoints/M3L_2026-12-26/CHECKPOINT.md.
+Verified on RTX 5080: build, unit 41/41, smoke 51/51, line 74/74, simulation UI 123/123, inspection 27/27, homepage 24/24. Line view 1.01 ms per frame (1.09 before), 279 draw calls, 701,422 triangles.

@@ -1,6 +1,7 @@
 import { siteShade } from './siteShade'
+import { simStore } from '../sim/store'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { useThree, useLoader } from '@react-three/fiber'
+import { useFrame, useThree, useLoader } from '@react-three/fiber'
 import {
   BufferAttribute,
   FileLoader,
@@ -115,6 +116,8 @@ const volumes = [millVolume, yardVolume].map((url) => {
   return tex
 })
 const patina = atlas('plate')
+// Glow the hot strip casts on the machinery. It dims with the strip on a line hold.
+const stripHeat = { value: 1 }
 const applied = new WeakSet<MeshStandardMaterial>()
 const coordinates = new WeakMap<WebGLRenderer, Vector2>()
 
@@ -128,6 +131,7 @@ function light(material: MeshStandardMaterial, site: boolean) {
     before.call(material, shader, renderer)
     shader.uniforms.factoryBake = { value: volumes[Number(site)] }
     shader.uniforms.patina = { value: patina }
+    shader.uniforms.stripHeat = stripHeat
     shader.uniforms.fromWorld = { value: site ? new Vector2(0, 1) : (coordinates.get(renderer) ?? new Vector2(0, 1)) }
     shader.vertexShader =
       `attribute float forgeCavity; varying float cavity; uniform vec2 fromWorld; varying vec3 plantP;
@@ -150,6 +154,7 @@ function light(material: MeshStandardMaterial, site: boolean) {
       varying float cavity;
       uniform sampler2D factoryBake;
       uniform sampler2D patina;
+      uniform float stripHeat;
       vec3 probeSlice(vec2 st,float slice){
         vec2 tile=vec2(mod(slice,8.),floor(slice/8.));
         vec2 dims=vec2(192.,${site ? `128.` : `80.`});
@@ -206,7 +211,7 @@ function light(material: MeshStandardMaterial, site: boolean) {
       shaded*=mix(.92,1.12,smoothstep(.024,.087,streak));
       shaded*=vec3(.89,.92,.97)+vec3(.66,.72,.76)*lit*aisle;
       shaded+=vec3(1.,.19,.018)*exp(-abs(plantP.z)*1.27-abs(plantP.y-1.25)*1.7)
-        *smoothstep(-21.,-14.,plantP.x)*(1.-smoothstep(6.,18.,plantP.x))*.19;
+        *smoothstep(-21.,-14.,plantP.x)*(1.-smoothstep(6.,18.,plantP.x))*.19*stripHeat;
       `}
 
       // Subtle height-dependent airlight keeps the far trusses and
@@ -235,6 +240,9 @@ export function Bake({
   const gl = useThree((s) => s.gl)
   const model = useF4Model()
   const data = useLoader(FileLoader, contacts, (l) => l.setResponseType('arraybuffer'))
+  useFrame(() => {
+    if (!site) stripHeat.value = simStore.getState().current.lineRunning ? 1 : 0.24
+  })
   useLayoutEffect(() => {
     if (!site) coordinates.set(gl, landing ? new Vector2(LINE_LIFT, 1 / MILL_SCALE) : new Vector2(0, 1))
     root.current!.traverse((mesh) => {
