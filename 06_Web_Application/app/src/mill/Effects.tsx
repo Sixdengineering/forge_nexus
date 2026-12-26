@@ -70,7 +70,7 @@ export function Steam({ animate }: { animate: boolean }) {
     for (let i = 0; i < puffs.length; i++) colors.set([0.82, 0.8, 0.8, 0], i * 4)
     geometry.setAttribute('color', new BufferAttribute(colors, 4))
     const dot = softDot()
-    const material = new PointsMaterial({ map: dot, size: 3.6, vertexColors: true, transparent: true, depthWrite: false, fog: false })
+    const material = new PointsMaterial({ map: dot, size: 4.15, vertexColors: true, transparent: true, depthWrite: false, fog: false })
     return { geometry, material, puffs, dot }
   }, [])
   useEffect(
@@ -92,8 +92,8 @@ export function Steam({ animate }: { animate: boolean }) {
     const color = geometry.attributes.color as BufferAttribute
     puffs.forEach((p, i) => {
       const t = (p.phase + time.current) % 1
-      position.setXYZ(i, p.x + t * .69 + .14 * Math.sin(5*t+p.phase*16), PASS_LINE + 0.07 + t * p.rise * 1.46, p.z - t * 0.5)
-      color.setW(i, 0.46 * (p.x < 0 ? descaling : cooling) * Math.min(1, t * 5) * (1 - t))
+      position.setXYZ(i, p.x + t * .69 + .14 * Math.sin(5*t+p.phase*16), PASS_LINE + 0.07 + t * p.rise * 1.68, p.z - t * 0.5)
+      color.setW(i, 0.62 * (p.x < 0 ? descaling : cooling) * Math.min(1, t * 5) * (1 - t))
     })
     position.needsUpdate = color.needsUpdate = true
   })

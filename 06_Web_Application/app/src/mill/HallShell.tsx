@@ -1,3 +1,5 @@
+import { shopFloor } from './ShopFloor'
+import {clerestory} from '../campus/finishes'
 // The cut-away mill hall: walls, windows, steelwork, crane, walkways and railings.
 // Repeated parts are instanced and materials shared. Walls face inwards only, so they never
 // block the view from outside.
@@ -24,8 +26,8 @@ function useHallMaterials() {
     const std = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ fog: false, ...p })
     const sheet = atlas('cladding')
     sheet.repeat.set(16, 3)
-    const panes = atlas('glazing')
-    panes.repeat.set(16, .48)
+    const panes = clerestory(true)
+    panes.repeat.set(13, 1)
     const floor = wetConcrete()
     // one slab tile per 16.75 units, as in the bays around it, whatever the hall measures
     floor.map.repeat.set((2 * L) / 16.75, (HALL.front - HALL.back) / 16.75)
@@ -33,8 +35,8 @@ function useHallMaterials() {
     return {
       wall: std({ map: sheet, roughness: 0.72, metalness: 0.4 }),
       // Diffuse daylight through the clerestory windows.
-      window: std({ map: panes, emissiveMap: panes, color: '#20242c', emissive: '#d5f0ff', emissiveIntensity: 2.05, roughness: 0.25 }),
-      floor: floorBake(std({ map: floor.map, color: '#a1aaba', bumpMap: floor.map, bumpScale: .064, roughnessMap: floor.roughness, roughness: .88, metalness: 0.12 }), false),
+      window: std({ map: panes, emissiveMap: panes, color: '#20242c', emissive: '#d5f0ff', emissiveIntensity: 2.65, roughness: 0.25 }),
+      floor: shopFloor(floorBake(std({ map: floor.map, color: '#a1aaba', bumpMap: floor.map, bumpScale: .064, roughnessMap: floor.roughness, roughness: .81, metalness: 0.12 }), false)),
       column: std({ color: '#3b424c', roughness: 0.55, metalness: 0.65 }),
       grate: std({ map: grating(), roughness: 0.6, metalness: 0.7 }),
       crane: std({ color: '#bc881c', roughness: 0.45, metalness: 0.4 }),

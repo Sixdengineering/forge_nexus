@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef, type RefObject } from 'react'
-import { AdditiveBlending, BufferAttribute, CylinderGeometry, Group, ShaderMaterial } from 'three'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CylinderGeometry, Group, ShaderMaterial } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { random } from '../campus/textures'
 import { ramp } from '../campus/timeline'
@@ -39,7 +39,7 @@ function shafts() {
     uniform float level;
     void main(){
       float edge=max(0.,dot(normalize(V),normalize(N)));
-      float column=smoothstep(.02,.56,y)*(.044+.14*y*y*y);
+      float column=smoothstep(.02,.56,y)*(.104+.19*y*y*y);
       float a=column*edge*edge*smoothstep(0.,.15,1.-y)*level;
       gl_FragColor=vec4(.79,.89,1.,a);
     }`,
@@ -52,12 +52,12 @@ function shafts() {
 function spray() {
   const next = random(6401)
   return [-6.96, -2.72, -0.72].flatMap((x, bank) =>
-    Array.from({ length: bank ? 11 : 20 }, (_, i) => ({
+    Array.from({ length: bank ? 19 : 33 }, (_, i) => ({
       x: x + next() * 0.11,
       side: i % 2 ? 1 : -1,
       speed: 1.6 + next() * 2.7,
-      up: 0.48 + next() * 1.45,
-      out: 0.23 + next() * 0.64,
+      up: 0.87 + next() * 2.32,
+      out: 0.32 + next() * 1.03,
       phase: next(),
       period: 0.52 + next() * 0.76,
     })),
@@ -69,6 +69,11 @@ export function ShopAir({ animate, studio }: { animate: boolean; studio?: RefObj
   const flakes = useMemo(spray, [])
   const positions = useMemo(() => new BufferAttribute(new Float32Array(flakes.length * 6), 3), [flakes])
   const colors = useMemo(() => new BufferAttribute(new Float32Array(flakes.length * 6), 3), [flakes])
+  const streaks = useMemo(
+    () => new BufferGeometry().setAttribute('position', positions).setAttribute('color', colors),
+    [positions, colors],
+  )
+  useEffect(() => () => streaks.dispose(), [streaks])
   const effects = useRef<Group>(null)
   const clock = useRef(0.5)
   useFrame((_, delta) => {
@@ -80,9 +85,9 @@ export function ShopAir({ animate, studio }: { animate: boolean; studio?: RefObj
     if (!paused) clock.current += Math.min(delta, 0.06)
     flakes.forEach((f, i) => {
       const t = (clock.current + f.phase) % f.period
-      const strength = level * (1 - ramp(0.09, 0.34, t))
+      const strength = level * 1.7 * (1 - ramp(0.13, Math.min(0.49, f.up / 4.905), t))
       for (let j = 0; j < 2; j++) {
-        const age = Math.max(0, t - (1 - j) * 0.023)
+        const age = Math.max(0, t - (1 - j) * 0.034)
         const v = 2 * i + j
         positions.setXYZ(
           v,
@@ -99,11 +104,32 @@ export function ShopAir({ animate, studio }: { animate: boolean; studio?: RefObj
     <>
       <mesh geometry={lights.geometry} material={lights.material} raycast={ignore} renderOrder={2} />
       <group ref={effects}>
-        <lineSegments frustumCulled={false} raycast={ignore} renderOrder={4}>
-          <bufferGeometry>
-            <primitive object={positions} attach="attributes-position" />
-            <primitive object={colors} attach="attributes-color" />
-          </bufferGeometry>
+        {/* Shared streak endpoints give a small, distance-limited incandescent
+            core even on GPUs where WebGL lines are only one pixel wide. */}
+        <points geometry={streaks} frustumCulled={false} raycast={ignore} renderOrder={5}>
+          <shaderMaterial
+            transparent
+            depthWrite={false}
+            blending={AdditiveBlending}
+            toneMapped={false}
+            vertexShader={`
+              attribute vec3 color;
+              varying vec3 flux;
+              void main(){
+                flux=color;
+                vec4 p=modelViewMatrix*vec4(position,1.);
+                gl_Position=projectionMatrix*p;
+                gl_PointSize=clamp(105.*length(modelMatrix[0].xyz)/max(.1,-p.z),3.,9.);
+              }`}
+            fragmentShader={`
+              varying vec3 flux;
+              void main(){
+                vec2 d=gl_PointCoord-.5;
+                gl_FragColor=vec4(flux,exp(-22.*dot(d,d))*.76);
+              }`}
+          />
+        </points>
+        <lineSegments geometry={streaks} frustumCulled={false} raycast={ignore} renderOrder={4}>
           <lineBasicMaterial
             vertexColors
             transparent

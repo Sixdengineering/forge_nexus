@@ -1,3 +1,4 @@
+import {Works} from '../daylight/Works'
 import { ShopAir } from './ShopAir'
 import {Bake} from '../daylight/Bake'
 import {Parts} from '../daylight/Parts'
@@ -482,7 +483,7 @@ export function LineLights({ level }: { level?: RefObject<number> }) {
       <group ref={lights}>
         <hemisphereLight args={['#d4e8ff', '#716350']} {...at(.78)} />
         <directionalLight
-          {...at(1.92)}
+          {...at(1.73)}
           position={[-21, 19, 7]}
           color="#fff0da"
           castShadow
@@ -496,17 +497,17 @@ export function LineLights({ level }: { level?: RefObject<number> }) {
           shadow-bias={-0.0005}
           shadow-normalBias={0.05}
         />
-        <directionalLight {...at(2.58)} position={[8, 19, -15]} color="#c6e0ff" />
-        <pointLight {...at(110 * scale ** 2)} position={[-9, 8.2, -3.4]} color="#ffcf94" distance={22 * scale} />
-        <pointLight {...at(110 * scale ** 2)} position={[11, 8.2, -3.4]} color="#ffcf94" distance={22 * scale} />
+        <directionalLight {...at(3.54)} position={[8, 19, -15]} color="#c6e0ff" />
+        <pointLight {...at(170 * scale ** 2)} position={[-9, 8.2, -3.4]} color="#ffcf94" distance={22 * scale} />
+        <pointLight {...at(170 * scale ** 2)} position={[11, 8.2, -3.4]} color="#ffcf94" distance={22 * scale} />
         <pointLight {...at(41 * scale ** 2)} position={[-18.5, 2.2, 3.6]} color="#ff7216" distance={11 * scale} />
       </group>
       {/* Built from light panels, so no HDR file is downloaded. The narrow strips give steel its highlights. */}
       <Environment resolution={128} frames={1}>
         <color attach="background" args={['#1e2329']} />
-        <Lightformer intensity={3.4} color="#e9f3ff" position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={[40, 4, 1]} />
+        <Lightformer intensity={5.8} color="#e9f3ff" position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={[40, 4, 1]} />
         <Lightformer intensity={3} color="#ffd2a0" position={[-6, 6, 10]} scale={[24, 0.8, 1]} />
-        <Lightformer intensity={2.4} color="#d4e6ff" position={[1, 3.4, 12]} scale={[30, 2, 1]} />
+        <Lightformer intensity={3.6} color="#d4e6ff" position={[1, 3.4, 12]} scale={[30, 2, 1]} />
         <Lightformer intensity={2.8} color="#9bcaff" position={[0, 6, -14]} scale={[40, 3, 1]} />
         <Lightformer intensity={1.4} color="#ffa45c" position={[-20, 2, 3]} rotation-y={Math.PI / 2} scale={[10, 3, 1]} />
       </Environment>
@@ -526,6 +527,7 @@ export function LineModel({ animate, studio }: { animate: boolean; studio: RefOb
           <Sections selected={null} onSelect={ignore} />
         </Shadows>
         <FactoryBays studio={studio} />
+        <Works name="Flues" studio={studio} />
         <Parts parts="Hydraulic Seats Combustion DescalePack MillHydraulics StandLube HeaderControls MandrelDrive" studio={studio} />
       </Bake>
       <ShopAir animate={animate} studio={studio} />
@@ -551,6 +553,7 @@ export default function Scene(props: SceneProps) {
           <Sections selected={props.selected} onSelect={props.onSelect} />
         </Shadows>
         <FactoryBays />
+        <Works name="Flues" />
         <Parts parts="Hydraulic Seats Combustion DescalePack MillHydraulics StandLube HeaderControls MandrelDrive" />
       </Bake>
       <ShopAir animate={!props.reducedMotion} />

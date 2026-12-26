@@ -1,3 +1,6 @@
+import {Works} from '../daylight/Works'
+import {clerestory,foliage,sheetRoof} from './finishes'
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {Bake,atlas,floorBake} from '../daylight/Bake'
 import {Parts} from '../daylight/Parts'
 import { district } from './district.ts'
@@ -5,7 +8,7 @@ import { district } from './district.ts'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import {
-  AdditiveBlending, PointsMaterial, PlaneGeometry, IcosahedronGeometry, Float32BufferAttribute, BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry,
+  AdditiveBlending, PointsMaterial, PlaneGeometry, Float32BufferAttribute, BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry,
   InstancedMesh, LatheGeometry, MeshBasicMaterial, MeshStandardMaterial, Object3D, Shape, Sprite, SpriteMaterial,
   Color, Vector2, type DirectionalLight, type FogExp2, type Group, type HemisphereLight, type Material, type PointLight,
 } from 'three'
@@ -30,13 +33,15 @@ function useMaterials() {
   const materials = useMemo(() => {
     // Transparent from the start, so dissolving later needs no shader rebuild.
     const std = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ transparent: true, ...p })
-    const glass = atlas('glazing'), sheet = atlas('cladding'), plate = atlas('plate')
+    const glass = clerestory(), zinc=sheetRoof(), sheet = atlas('cladding'), plate = atlas('plate')
+    const roof = std({ map: zinc, bumpMap: zinc, bumpScale: .056, color: '#d7dbde', roughness: .67, metalness: .23, side: DoubleSide })
+    roof.name='sheeted-roof'
     return {
       markings: std({ color: "#c2bba2", roughness: .85 }),
       wall: std({ map: sheet, bumpMap: sheet, bumpScale: .022, roughness: .55, metalness: .32 }),
       wallWarm: std({ map: plate, roughness: .7, metalness: .35 }),
-      roof: std({ map: sheet, bumpMap: sheet, bumpScale: .056, color: "#c1c6cb", roughness: .67, metalness: .23, side: DoubleSide }),
-      glass: std({ map: glass, color: '#87aabd', emissiveMap: glass, emissive: '#a5c7df', emissiveIntensity: .32, roughness: .3 }),
+      roof,
+      glass: std({ map: glass, color: '#99b1c1', emissiveMap: glass, emissive: '#fff5dd', emissiveIntensity: .32, roughness: .3 }),
       ground: floorBake(std({ map: atlas('floor'), color: '#aba89e', roughness: .58, metalness: .2 }), true),
       road: floorBake(std({ map: asphalt(), roughness: .9 }), true),
       shell: std({ map: corrugated('#9b948c', 9), roughness: 0.85, side: DoubleSide }),
@@ -85,9 +90,16 @@ function Instances({ items, geometry = unit, material, cast = false }: {
       dummy.rotation.set(...r)
       dummy.updateMatrix()
       ref.current!.setMatrixAt(i, dummy.matrix)
-      if (geometry instanceof IcosahedronGeometry) {
+      if (material.name === 'sheeted-roof') {
+        // Group skylight monitors with their building. Keep the zinc on
+        // newer bays, oxidised blue-grey on the older rolling sheds.
+        const wear = Math.sin(p[0]*.83 + p[2]*.36)
+        const tint = wear > .54 ? '#b9c4c9' : wear < -.56 ? '#88949e' : wear > 0 ? '#edeae4' : '#c2b8ae'
+        ref.current!.setColorAt(i,new Color(tint))
+      }
+      if (geometry.name==='windbreak') {
         const shade = .55 + .44 * Math.sin(i * 37.7) ** 2
-        ref.current!.setColorAt(i,new Color(shade * (i%3 ? .85 : 1.32),shade,shade*.78))
+        ref.current!.setColorAt(i,new Color(shade * (i%3 ? .39 : .63),shade*.58,shade*.50))
       }
     })
     ref.current!.instanceMatrix.needsUpdate = true
@@ -140,7 +152,9 @@ function MillHall({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
     const slope = new BoxGeometry(w - 1, 0.2, Math.hypot(bayDepth, 2))
     const uv = slope.attributes.uv
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (w / 4), uv.getY(i))
-    const glazed = tiledBox(w - 2, 1.7, 0.2, 3.4)
+    const glazed = new BoxGeometry(w - 2, 1.7, 0.2)
+    const panes=glazed.attributes.uv
+    for(let i=0;i<panes.count;i++) panes.setX(i,panes.getX(i)*7)
     return { slope, glazed }
   }, [w, bayDepth])
   const ribs = useMemo(
@@ -183,6 +197,7 @@ function MillHall({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
         {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <mesh key={`${sx}${sz}`} geometry={unit} material={m.guide} position={[x + sx * (w / 2), h, z + sz * (d / 2)]} scale={[0.14, 0.001, 0.14]} />))}
       </group>
       <group ref={roof}>
+        <Works name="Eaves" shot={shot} />
         <Parts parts="Extract Monitor" shot={shot} />
       {Array.from({ length: bays }, (_, i) => {
         const bz = z - d / 2 + bayDepth * (i + 0.5)
@@ -207,17 +222,19 @@ function MillHall({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
         ))}
       </group>
       <Instances items={ribs.filter((r) => r.p[2] < z)} material={m.dark} />
-      <mesh geometry={roofs.glazed} material={m.glass} position={[x, 6.6, z - d / 2 - 0.06]} scale={[1, 0.7, 1]} />
+      <mesh geometry={roofs.glazed} material={m.glass} position={[x, 6.6, z - d / 2 - 0.06]} scale={[1, 0.86, 1]} />
       {/* the near side: front wall, west end wall and annex, which retract together */}
       <group ref={front}>
+        <Works name="Doors" shot={shot} />
         <Parts parts="Portal" shot={shot} />
         <mesh geometry={body.long} material={m.wall} position={[x, h / 2, z + d / 2 - 0.2]} castShadow receiveShadow />
         <mesh geometry={body.end} material={m.wall} position={[x - w / 2 + 0.2, h / 2, z]} castShadow receiveShadow />
         <Instances items={ribs.filter((r) => r.p[2] > z)} material={m.dark} />
         <Instances items={lamps} material={m.lamp} />
         <Instances items={openings} material={m.glass} />
+      <mesh geometry={roofs.glazed} material={m.glass} position={[x,9,z+d/2+.08]} scale={[1,1.75,1]} />
       {/* clerestory band and doors on the long walls */}
-        <mesh geometry={roofs.glazed} material={m.glass} position={[x, 6.6, z + d / 2 + 0.06]} scale={[1, 0.7, 1]} />
+        <mesh geometry={roofs.glazed} material={m.glass} position={[x, 6.6, z + d / 2 + 0.06]} scale={[1, 0.86, 1]} />
       {[-20, -2, 17].map((dx) => (
         <group key={dx}>
           <Box p={[x + dx, 1.6, z + d / 2 + 0.3]} s={[4.6, 3.2, 0.2]} m={m.dark} />
@@ -513,7 +530,7 @@ function YardLights({shot}:{shot?:RefObject<Shot>}) {
   },[])
   useEffect(()=>()=>{lights.map.dispose();lights.pool.dispose();lights.glow.dispose();lights.plane.dispose();lights.dots.dispose()},[lights])
   useFrame(()=>{
-    const level=.08*(1-(shot?.current.studio??0))
+    const level=.19*(1-(shot?.current.studio??0))
     lights.pool.opacity=.54*level
     lights.glow.opacity=.95*level
   })
@@ -526,8 +543,10 @@ function Valley({shot}:{shot?:RefObject<Shot>}) {
     const pos=hills.attributes.position, colors:number[]=[], next=random(835), color=new Color()
     for(let i=0;i<pos.count;i++){
       const x=pos.getX(i),z=pos.getZ(i),d=Math.max(Math.abs(x)-273,-z-243,z-94)
-      const rise=ramp(0,136,d)*(46+18*Math.sin(x*.043+z*.013)+11*Math.sin(z*.09)+8*Math.cos(x*.16+z*.08)+5*next())
-      pos.setY(i,d<0?-.6:rise+.14)
+      const rise=ramp(0,103,d)*(64+18*Math.sin(x*.043+z*.013)+11*Math.sin(z*.09)+8*Math.cos(x*.16+z*.08)+7*next())
+      // Grassy verge between the south pipe bridge and the tree line.
+      const bank=ramp(72,80,z)*(1-ramp(62,74,Math.abs(x)))
+      pos.setY(i,d<0?-.6+bank*(1.55+.44*Math.sin(x*.29)) :rise+.14)
       color.setHSL(.26+next()*.08,.17+next()*.17,.048+next()*.064)
       colors.push(color.r,color.g,color.b)
     }
@@ -537,15 +556,20 @@ function Valley({shot}:{shot?:RefObject<Shot>}) {
     for(const [start,end,z,width] of [[-240,236,97,11],[-90,90,72.5,3.4],[-232,239,-246,12],[-221,218,-112,1.15],[-84,-55,13,1.3],[51,89,13,1.6],[-234,235,92,6],[-235,236,101,9],[-232,231,-239,3],[-208,229,-173,3],[-225,-75,13,2.8],[83,210,13,2.6],[-235,233,67.8,1.6]]){
       for(let x=start;x<end;x+=.87){
         const r=.56+next()*1.43
-        trees.push({p:[x,r*.71,z+(next()-.5)*width],s:[r,r*(.76+next()*.76),r*.94]})
+        trees.push({p:[x,r*.86,z+(next()-.5)*width],s:[r,r*(1.1+next()*.45),r*.94]})
       }
     }
     const land=new MeshStandardMaterial({vertexColors:true,roughness:1,transparent:true})
-    const leaves=new MeshStandardMaterial({color:'#263e29',roughness:.93,transparent:true})
-    return {hills,trees,land,leaves,crowns:new IcosahedronGeometry(1,0)}
+    const leaves=new MeshStandardMaterial({map:foliage(),side:DoubleSide,alphaTest:.42,roughness:1,transparent:true})
+    const cards=[0,Math.PI/2].map(a=>new PlaneGeometry(2.65,2.72).translate(0,.55,0).rotateY(a))
+    cards.push(new PlaneGeometry(2.3,2.1).rotateX(-Math.PI/2).translate(0,.84,0))
+    const crowns=mergeGeometries(cards)
+    crowns.name='windbreak'
+    cards.forEach(p=>p.dispose())
+    return {hills,trees,land,leaves,crowns}
   },[])
   useFrame(()=>{land.opacity=leaves.opacity=1-ramp(.35,.85,shot?.current.studio??0)})
-  useEffect(()=>()=>{hills.dispose();land.dispose();leaves.dispose();crowns.dispose()},[land,leaves,hills,crowns])
+  useEffect(()=>()=>{hills.dispose();land.dispose();leaves.map?.dispose();leaves.dispose();crowns.dispose()},[land,leaves,hills,crowns])
   return <><mesh geometry={hills} material={land}/><Instances items={trees} geometry={crowns} material={leaves} cast/></>
 }
 
@@ -563,13 +587,13 @@ function Atmosphere({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
     const { studio = 0, roof = 0, wall = 0 } = shot?.current ?? {}
     const high = 1 - (shot?.current.campus ?? 1)
     scene.background = studio === 0 ? HAZE : null
-    m.glass.emissiveIntensity = .18 + high * .025
+    m.glass.emissiveIntensity = .69 + high * .025
     fog.current!.color.lerpColors(HAZE, DUSK, Math.min(1, studio * 1.8))
     // Portrait frames stand farther back: thin the haze to match, or the site turns black.
     const haze = Math.min(.0037, .365 / Math.max(1, camera.position.length()))
     fog.current!.density = haze + .0764 * studio * studio
-    sky.current!.intensity = (1.31 + .08 * high) * (1 - studio)
-    sun.current!.intensity = (4.95 + .32 * high) * (1 - studio)
+    sky.current!.intensity = (1.52 + .08 * high) * (1 - studio)
+    sun.current!.intensity = (5.65 + .32 * high) * (1 - studio)
     cool.current!.intensity = .64 * (1 - studio)
     lamps.current!.children.forEach((light) => ((light as PointLight).intensity = (8 + 2 * high) * (1 - wall)))
     const solid = 1 - ramp(0.55, 1, studio)
@@ -577,7 +601,7 @@ function Atmosphere({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
     m.cyan.opacity = .16 * (1 - high) * (1 - Math.max(roof, studio))
     m.guide.opacity = 1 - ramp(0.8, 1, roof)
     scene.environmentIntensity = .88 + .12 * studio
-    gl.toneMappingExposure = 1.13 - 0.13 * studio
+    gl.toneMappingExposure = 1.23 - 0.23 * studio
     // Shadows are cached; redraw them only while something that casts them moves.
     if (moved.current !== roof + wall) {
       moved.current = roof + wall
@@ -592,7 +616,7 @@ function Atmosphere({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
         ref={sun}
         position={[-73, 88, 32]}
         intensity={2.8}
-        color="#ffebcf"
+        color="#ffe1b6"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-146}

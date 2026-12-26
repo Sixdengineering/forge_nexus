@@ -69,8 +69,8 @@ function cloud(seed: number) {
       field[y * w + x] = Math.max(0, (sum + 0.155 - 0.85 * r) * (1 - ramp(0.57, 1, r)))
     }
   field.forEach((v, i) => {
-    const shade = Math.min(1, Math.max(0, 0.53 + 1.72 * (v - (field[i - 6 * w + 6] ?? v)) + v * 0.29))
-    img.data.set([153 + 102 * shade, 172 + 83 * shade, 192 + 63 * shade, 247 * ramp(0.016, 0.68, v)], 4 * i)
+    const shade = Math.min(1, Math.max(0, 0.54 + 2.43 * (v - (field[i - 6 * w + 6] ?? v)) + v * 0.29))
+    img.data.set([129 + 126 * shade, 151 + 104 * shade, 177 + 78 * shade, 255 * ramp(0.012, 0.57, v)], 4 * i)
   })
   ctx.putImageData(img, 0, 0)
   const map = new CanvasTexture(canvas)
