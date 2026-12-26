@@ -20,3 +20,5 @@ Another program on the machine (a Python job under D:\SIXDX_AI, started 17:11) h
 - The line suite sometimes stops because a page navigation in headless Edge never completes: 4 of 10 runs with M3M and 1 of 5 on df10a96, with the server answering and no requests open. Not introduced by M3M; cause not found. Each affected run passed when repeated.
 - The new flue elbows pass into the existing furnace duct where they join.
 - Ordinary laptop and physical phone not tested.
+
+Later note: frame times were measured with the GPU idle and are within run-to-run variation of M3L; see ../M3M.1_2026-12-26/CHECKPOINT.md.
