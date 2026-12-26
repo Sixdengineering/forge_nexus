@@ -25,3 +25,5 @@ The new warm glow baked into the machinery along the strip stayed at full streng
 ## Still open
 - The oxide sparks are very faint: one-pixel lines against a bright strip.
 - Ordinary laptop and physical phone not tested; the campus now draws about 38% more triangles.
+
+Pushed together with M3K on 2026-12-26 with the owner's approval.
