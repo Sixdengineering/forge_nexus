@@ -1,3 +1,4 @@
+import { siteShade } from './siteShade'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useThree, useLoader } from '@react-three/fiber'
 import {
@@ -187,7 +188,27 @@ function light(material: MeshStandardMaterial, site: boolean) {
       float wear=mix(1.,clamp(.83+grit*1.48,.78,1.23),.78);
       vec3 body=max(vec3(0.),outgoingLight-totalEmissiveRadiance);
       vec3 shaded=body*(vec3(ambient)+reflected*.88)*wear+diffuseColor.rgb*reflected*.26;
-      shaded*=1.-.54*cavity;
+      shaded*=1.-.64*cavity;
+      ${site ? `
+      // Broad patches of light passing through the high cloud layer.
+      float cover=texture2D(patina,plantP.xz*.0031).r;
+      float sunlit=smoothstep(.022,.076,cover);
+      float runoff=texture2D(patina,vec2((plantP.x+plantP.z)*.16,plantP.y*.022)).r;
+      float baseDirt=exp(-max(plantP.y,0.)*.92);
+      shaded*=mix(.74,1.11,sunlit)*mix(.86,1.06,smoothstep(.023,.081,runoff));
+      shaded*=mix(vec3(1.),vec3(.68,.61,.54),baseDirt*.69);
+      ` : `
+      // Overhead light through regularly spaced skylight panels.
+      float panel=abs(mod(plantP.x+.33*plantP.y-.16*plantP.z+6.,12.)-6.);
+      float lit=1.-smoothstep(.82,2.12,panel);
+      float aisle=1.-smoothstep(8.,15.,abs(plantP.z));
+      float streak=texture2D(patina,plantP.xz*vec2(.11,.27)+plantP.y*.018).r;
+      shaded*=mix(.92,1.12,smoothstep(.024,.087,streak));
+      shaded*=vec3(.89,.92,.97)+vec3(.66,.72,.76)*lit*aisle;
+      shaded+=vec3(1.,.19,.018)*exp(-abs(plantP.z)*1.27-abs(plantP.y-1.25)*1.7)
+        *smoothstep(-21.,-14.,plantP.x)*(1.-smoothstep(6.,18.,plantP.x))*.19;
+      `}
+
       // Subtle height-dependent airlight keeps the far trusses and
       // illuminated clerestories separated from close machinery.
       float distanceToCamera=length(vViewPosition);
@@ -235,13 +256,16 @@ export function Bake({
 }
 
 const mask = loader.load(sun)
+let footprint: Texture | undefined
 const ground = { yard: loader.load(yard), bay: loader.load(bay) }
 export function floorBake(material: MeshStandardMaterial, site: boolean) {
   const map = site ? ground.yard : ground.bay
+  if (site) footprint ??= siteShade()
   map.colorSpace = SRGBColorSpace
   material.onBeforeCompile = (shader) => {
     shader.uniforms.baked = { value: map }
     shader.uniforms.sunMask = { value: mask }
+    if (site) shader.uniforms.footprint = { value: footprint }
     shader.vertexShader =
       `varying vec2 floorUV;
 ` +
@@ -256,7 +280,7 @@ export function floorBake(material: MeshStandardMaterial, site: boolean) {
     floorUV=vec2(.5)+vec2(xz.x,${site ? `10.` : `5.`}-xz.y)/${site ? `vec2(144.,72.)` : `vec2(96.,48.)`};`,
       )
     shader.fragmentShader =
-      `varying vec2 floorUV; uniform sampler2D baked; uniform sampler2D sunMask;
+      `varying vec2 floorUV; uniform sampler2D baked; uniform sampler2D sunMask; uniform sampler2D footprint;
 ` +
       shader.fragmentShader.replace(
         `#include <opaque_fragment>`,
@@ -274,6 +298,14 @@ export function floorBake(material: MeshStandardMaterial, site: boolean) {
     vec2 edge=min(maskUV,1.-maskUV);
     float shade=mix(1.,texture2D(sunMask,maskUV).r,smoothstep(0.,.04,min(edge.x,edge.y)));
     outgoingLight*=mix(vec3(.53,.64,.73),vec3(1.04,.98,.89),shade)*.82;
+    vec2 estateUV=(groundXZ+vec2(256.,256.))/vec2(512.,384.);
+    float contact=texture2D(footprint,estateUV).r;
+    outgoingLight*=mix(vec3(.14,.20,.28),vec3(1.),contact);
+    float bed=min(abs(groundXZ.y-37.),min(abs(groundXZ.y-41.),min(abs(groundXZ.y-61.),abs(groundXZ.y-65.))));
+    outgoingLight*=.53+.47*smoothstep(1.04,1.56,bed);
+    float lane=abs(groundXZ.y-20.);
+    float tyres=exp(-24.*pow(abs(abs(lane-1.42)-.65),2.));
+    outgoingLight*=1.-.26*tyres;
     float ballast=1.-smoothstep(1.6,2.15,abs(mod(groundXZ.y-25.25,4.5)-2.25));
     if(groundXZ.y>25.25 && groundXZ.y<34.25)outgoingLight*=1.-ballast*.47;
     `
@@ -305,6 +337,7 @@ export function CanvasResources() {
   }, [gl])
   useLayoutEffect(() => {
     const owned = resources.current
+    if (footprint) owned.add(footprint)
     for (const texture of [...volumes, patina, mask, ground.yard, ground.bay]) owned.add(texture)
     scene.traverse((node) => {
       if (!(node instanceof Mesh || node instanceof Sprite || node instanceof Points || node instanceof Line)) return

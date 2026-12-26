@@ -66,11 +66,11 @@ function cloud(seed: number) {
         t *= 0.54
       }
       const r = ((x - w * 0.5) / 246) ** 2 + ((y - h * 0.5) / 120) ** 2
-      field[y * w + x] = Math.max(0, (sum + 0.22 - 0.86 * r) * (1 - ramp(0.57, 1, r)))
+      field[y * w + x] = Math.max(0, (sum + 0.155 - 0.85 * r) * (1 - ramp(0.57, 1, r)))
     }
   field.forEach((v, i) => {
-    const shade = Math.min(1, Math.max(0, 0.58 + 2.4 * (v - (field[i - 6 * w + 6] ?? v)) + v * 0.29))
-    img.data.set([164 + 90 * shade, 186 + 69 * shade, 202 + 53 * shade, 247 * ramp(0.016, 0.68, v)], 4 * i)
+    const shade = Math.min(1, Math.max(0, 0.53 + 1.72 * (v - (field[i - 6 * w + 6] ?? v)) + v * 0.29))
+    img.data.set([153 + 102 * shade, 172 + 83 * shade, 192 + 63 * shade, 247 * ramp(0.016, 0.68, v)], 4 * i)
   })
   ctx.putImageData(img, 0, 0)
   const map = new CanvasTexture(canvas)
@@ -144,7 +144,7 @@ export default function Airspace({
     sky.current!.visible = p < 0.96
     birds.current!.visible = p < 0.69
     if (p >= 0.96) return
-    mats.forEach((m) => (m.opacity = 0.91 * (1 - ramp(0.14, 0.96, p))))
+    mats.forEach((m) => (m.opacity = 0.76 * (1 - ramp(0.14, 0.96, p))))
     bird.opacity = 1 - ramp(0.31, 0.69, p)
     sky.current!.children.forEach((o, i) => (o.position.x = o.userData.x + Math.sin(a * 0.042 + i) * 2.6))
     birds.current!.children.forEach((o, i) => {

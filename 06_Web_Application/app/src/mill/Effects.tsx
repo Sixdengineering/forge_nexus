@@ -1,3 +1,4 @@
+import { sprayLevel } from './descaling'
 import { coolingLevel, coolingProgress, headers, table } from './cooling.ts'
 // Heat glow and steam. On hold, heat dims and steam clears. Both stop
 // moving when paused or under reduced motion.
@@ -54,7 +55,7 @@ export function HeatGlow() {
   )
 }
 
-const SOURCES = headers.map(x => ({ x: table.x + x, spread: 0.32, rise: 1.55, count: 8 }))
+const SOURCES = [{ x: -12.6, spread: .82, rise: 1.6, count: 14 }, ...headers.map(x => ({ x: table.x + x, spread: 0.32, rise: 1.55, count: 8 }))]
 
 /** All steam is one draw call: points with their own opacity. */
 export function Steam({ animate }: { animate: boolean }) {
@@ -69,7 +70,7 @@ export function Steam({ animate }: { animate: boolean }) {
     for (let i = 0; i < puffs.length; i++) colors.set([0.82, 0.8, 0.8, 0], i * 4)
     geometry.setAttribute('color', new BufferAttribute(colors, 4))
     const dot = softDot()
-    const material = new PointsMaterial({ map: dot, size: 10, vertexColors: true, transparent: true, depthWrite: false, fog: false })
+    const material = new PointsMaterial({ map: dot, size: 3.6, vertexColors: true, transparent: true, depthWrite: false, fog: false })
     return { geometry, material, puffs, dot }
   }, [])
   useEffect(
@@ -81,19 +82,18 @@ export function Steam({ animate }: { animate: boolean }) {
     [geometry, material, dot],
   )
   const time = useRef(0.4)
-  const strength = useRef(1)
   useFrame((_, delta) => {
     const { paused, current } = simStore.getState()
-    strength.current = coolingLevel(current)
-    material.visible = strength.current > 0
+    const cooling = coolingLevel(current), descaling = sprayLevel(current)
+    material.visible = cooling > 0 || descaling > 0
     if (!material.visible) return
     if (animate && !paused) time.current += Math.min(delta, 0.05) * 0.28
     const position = geometry.attributes.position as BufferAttribute
     const color = geometry.attributes.color as BufferAttribute
     puffs.forEach((p, i) => {
       const t = (p.phase + time.current) % 1
-      position.setXYZ(i, p.x + t * 0.8, PASS_LINE + 0.07 + t * p.rise, p.z - t * 0.6)
-      color.setW(i, 0.34 * strength.current * Math.min(1, t * 5) * (1 - t))
+      position.setXYZ(i, p.x + t * .69 + .14 * Math.sin(5*t+p.phase*16), PASS_LINE + 0.07 + t * p.rise * 1.46, p.z - t * 0.5)
+      color.setW(i, 0.46 * (p.x < 0 ? descaling : cooling) * Math.min(1, t * 5) * (1 - t))
     })
     position.needsUpdate = color.needsUpdate = true
   })

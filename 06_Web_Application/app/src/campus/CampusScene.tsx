@@ -32,11 +32,12 @@ function useMaterials() {
     const std = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ transparent: true, ...p })
     const glass = atlas('glazing'), sheet = atlas('cladding'), plate = atlas('plate')
     return {
+      markings: std({ color: "#c2bba2", roughness: .85 }),
       wall: std({ map: sheet, bumpMap: sheet, bumpScale: .022, roughness: .55, metalness: .32 }),
       wallWarm: std({ map: plate, roughness: .7, metalness: .35 }),
-      roof: std({ map: sheet, roughness: .55, metalness: .35, side: DoubleSide }),
+      roof: std({ map: sheet, bumpMap: sheet, bumpScale: .056, color: "#c1c6cb", roughness: .67, metalness: .23, side: DoubleSide }),
       glass: std({ map: glass, color: '#87aabd', emissiveMap: glass, emissive: '#a5c7df', emissiveIntensity: .32, roughness: .3 }),
-      ground: floorBake(std({ map: atlas('floor'), color: '#d9d8cd', roughness: .58, metalness: .2 }), true),
+      ground: floorBake(std({ map: atlas('floor'), color: '#aba89e', roughness: .58, metalness: .2 }), true),
       road: floorBake(std({ map: asphalt(), roughness: .9 }), true),
       shell: std({ map: corrugated('#9b948c', 9), roughness: 0.85, side: DoubleSide }),
       steel: std({ color: '#a8aeb8', roughness: 0.35, metalness: 0.85 }),
@@ -84,6 +85,10 @@ function Instances({ items, geometry = unit, material, cast = false }: {
       dummy.rotation.set(...r)
       dummy.updateMatrix()
       ref.current!.setMatrixAt(i, dummy.matrix)
+      if (geometry instanceof IcosahedronGeometry) {
+        const shade = .55 + .44 * Math.sin(i * 37.7) ** 2
+        ref.current!.setColorAt(i,new Color(shade * (i%3 ? .85 : 1.32),shade,shade*.78))
+      }
     })
     ref.current!.instanceMatrix.needsUpdate = true
     ref.current!.computeBoundingSphere()
@@ -362,7 +367,7 @@ function Yard({ m }: { m: Materials }) {
     const wagons = Array.from({ length: 9 }, (_, i) => -34 + i * 6.3).map((x) => ({ x, coil: next() > 0.35 }))
     const coils = [
       ...wagons.filter((w) => w.coil).map((w) => ({ p: [w.x, 2.1, RAIL_Z[0]] as V3, s: [1, 2, 1] as V3, r: [Math.PI / 2, 0, 0] as V3 })),
-      ...Array.from({ length: 18 }, (_, i) => ({ p: [38 + (i % 6) * 2.6, 0.9, 24 - 4.4 - Math.floor(i / 6) * 0] as V3, s: [0.9, 1.8, 0.9] as V3, r: [Math.PI / 2, 0, 0] as V3 })).slice(0, 6),
+      ...Array.from({ length: 6 }, (_, i) => ({ p: [38 + i * 2.6, 0.9, 15.4] as V3, s: [0.9, 1.8, 0.9] as V3, r: [Math.PI / 2, 0, 0] as V3 })),
     ]
     const lamps = Array.from({ length: 24 }, (_, i) => -66 + i * 5.8).map((x) => ({ p: [x, 3.6, 16.6] as V3, s: [0.45, 0.2, 0.45] as V3 }))
     return { posts, pipes, sleepers, wagons, coils, lamps }
@@ -422,6 +427,7 @@ function Plate({ m }: { m: Materials }) {
   const annexes = useMemo(annexBlocks, [])
   return (
     <group>
+      <Instances items={estate.markings} material={m.markings} />
       <Instances items={estate.steel} material={m.dark} cast />
       <Instances items={estate.siding} material={m.wall} cast />
       <Instances items={estate.roofs} material={m.roof} cast />
@@ -522,20 +528,20 @@ function Valley({shot}:{shot?:RefObject<Shot>}) {
       const x=pos.getX(i),z=pos.getZ(i),d=Math.max(Math.abs(x)-273,-z-243,z-94)
       const rise=ramp(0,136,d)*(46+18*Math.sin(x*.043+z*.013)+11*Math.sin(z*.09)+8*Math.cos(x*.16+z*.08)+5*next())
       pos.setY(i,d<0?-.6:rise+.14)
-      color.setHSL(.21+next()*.042,.21+next()*.17,.19+next()*.09)
+      color.setHSL(.26+next()*.08,.17+next()*.17,.048+next()*.064)
       colors.push(color.r,color.g,color.b)
     }
     hills.setAttribute('color',new Float32BufferAttribute(colors,3))
     hills.computeVertexNormals()
     const trees:{p:V3;s:V3}[]=[]
-    for(const [start,end,z,width] of [[-240,236,97,11],[-90,90,72.5,3.4],[-232,239,-246,12],[-221,218,-112,1.15],[-84,-55,13,1.3],[51,89,13,1.6]]){
+    for(const [start,end,z,width] of [[-240,236,97,11],[-90,90,72.5,3.4],[-232,239,-246,12],[-221,218,-112,1.15],[-84,-55,13,1.3],[51,89,13,1.6],[-234,235,92,6],[-235,236,101,9],[-232,231,-239,3],[-208,229,-173,3],[-225,-75,13,2.8],[83,210,13,2.6],[-235,233,67.8,1.6]]){
       for(let x=start;x<end;x+=.87){
-        const r=.68+next()*1.34
+        const r=.56+next()*1.43
         trees.push({p:[x,r*.71,z+(next()-.5)*width],s:[r,r*(.76+next()*.76),r*.94]})
       }
     }
     const land=new MeshStandardMaterial({vertexColors:true,roughness:1,transparent:true})
-    const leaves=new MeshStandardMaterial({color:'#495e32',roughness:.93,transparent:true})
+    const leaves=new MeshStandardMaterial({color:'#263e29',roughness:.93,transparent:true})
     return {hills,trees,land,leaves,crowns:new IcosahedronGeometry(1,0)}
   },[])
   useFrame(()=>{land.opacity=leaves.opacity=1-ramp(.35,.85,shot?.current.studio??0)})
@@ -543,7 +549,7 @@ function Valley({shot}:{shot?:RefObject<Shot>}) {
   return <><mesh geometry={hills} material={land}/><Instances items={trees} geometry={crowns} material={leaves} cast/></>
 }
 
-const HAZE = new Color('#c1d8e5')
+const HAZE = new Color('#adc5d9')
 const DUSK = new Color('#121c2c')
 /** Haze, light and surroundings: daylight over the campus, dissolving into the line view's studio. */
 function Atmosphere({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
@@ -552,26 +558,26 @@ function Atmosphere({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
   const sun = useRef<DirectionalLight>(null)
   const cool = useRef<DirectionalLight>(null)
   const lamps = useRef<Group>(null)
-  const moved = useRef(0)
+  const moved = useRef(-1)
   useFrame(({ gl, scene, camera }) => {
     const { studio = 0, roof = 0, wall = 0 } = shot?.current ?? {}
     const high = 1 - (shot?.current.campus ?? 1)
     scene.background = studio === 0 ? HAZE : null
-    m.glass.emissiveIntensity = .31 + high * .06
+    m.glass.emissiveIntensity = .18 + high * .025
     fog.current!.color.lerpColors(HAZE, DUSK, Math.min(1, studio * 1.8))
     // Portrait frames stand farther back: thin the haze to match, or the site turns black.
-    const haze = Math.min(.0039, .48 / Math.max(1, camera.position.length()))
+    const haze = Math.min(.0037, .365 / Math.max(1, camera.position.length()))
     fog.current!.density = haze + .0764 * studio * studio
-    sky.current!.intensity = (2.15 + .2 * high) * (1 - studio)
-    sun.current!.intensity = (3.9 + .35 * high) * (1 - studio)
-    cool.current!.intensity = 1.16 * (1 - studio)
+    sky.current!.intensity = (1.31 + .08 * high) * (1 - studio)
+    sun.current!.intensity = (4.95 + .32 * high) * (1 - studio)
+    cool.current!.intensity = .64 * (1 - studio)
     lamps.current!.children.forEach((light) => ((light as PointLight).intensity = (8 + 2 * high) * (1 - wall)))
     const solid = 1 - ramp(0.55, 1, studio)
     for (const material of Object.values(m)) material.opacity = solid
     m.cyan.opacity = .16 * (1 - high) * (1 - Math.max(roof, studio))
     m.guide.opacity = 1 - ramp(0.8, 1, roof)
     scene.environmentIntensity = .88 + .12 * studio
-    gl.toneMappingExposure = 1.3 - 0.3 * studio
+    gl.toneMappingExposure = 1.13 - 0.13 * studio
     // Shadows are cached; redraw them only while something that casts them moves.
     if (moved.current !== roof + wall) {
       moved.current = roof + wall
@@ -586,7 +592,7 @@ function Atmosphere({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
         ref={sun}
         position={[-73, 88, 32]}
         intensity={2.8}
-        color="#ffefd3"
+        color="#ffebcf"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-146}

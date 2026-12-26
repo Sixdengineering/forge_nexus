@@ -13,7 +13,7 @@
     "perf": "node scripts/perf.mjs",
     "qa:journey": "node scripts/journey.mjs",
     "qa:twin": "node scripts/twin.mjs",
-    "test": "node --test tests/sim.test.mjs tests/timeline.test.mjs"
+    "test": "node --test tests/sim.test.mjs tests/timeline.test.mjs tests/district.test.mjs"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",

@@ -1,3 +1,4 @@
+import {works} from './works.ts'
 import { random } from './textures.ts'
 
 type Vec = [number, number, number]
@@ -96,5 +97,8 @@ export function district() {
       box(steel,x,h*.32,z,4.6,.35,2.4)
     }
   }
-  return {steel,siding,roofs,pipes,rail,warm,drums,paving,oxide}
+  const markings: Parts = []
+  const parts = {steel,siding,roofs,pipes,rail,warm,drums,paving,oxide,markings}
+  works(parts)
+  return parts
 }

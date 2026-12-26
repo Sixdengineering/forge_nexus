@@ -33,8 +33,8 @@ function useHallMaterials() {
     return {
       wall: std({ map: sheet, roughness: 0.72, metalness: 0.4 }),
       // Diffuse daylight through the clerestory windows.
-      window: std({ map: panes, emissiveMap: panes, color: '#20242c', emissive: '#d5f0ff', emissiveIntensity: 1.58, roughness: 0.25 }),
-      floor: floorBake(std({ map: floor.map, color: '#a1aaba', bumpMap: floor.map, bumpScale: .045, roughnessMap: floor.roughness, roughness: 1, metalness: 0.09 }), false),
+      window: std({ map: panes, emissiveMap: panes, color: '#20242c', emissive: '#d5f0ff', emissiveIntensity: 2.05, roughness: 0.25 }),
+      floor: floorBake(std({ map: floor.map, color: '#a1aaba', bumpMap: floor.map, bumpScale: .064, roughnessMap: floor.roughness, roughness: .88, metalness: 0.12 }), false),
       column: std({ color: '#3b424c', roughness: 0.55, metalness: 0.65 }),
       grate: std({ map: grating(), roughness: 0.6, metalness: 0.7 }),
       crane: std({ color: '#bc881c', roughness: 0.45, metalness: 0.4 }),
@@ -97,7 +97,7 @@ export function HallShell() {
     }),
     [],
   )
-  const lampGlass = useMemo(() => new MeshBasicMaterial({ color: '#ffd9a0', toneMapped: false, fog: false }), [])
+  const lampGlass = useMemo(() => new MeshBasicMaterial({ color: '#eaf6ff', toneMapped: false, fog: false }), [])
   const steel = useMemo(() => {
     const columns = COLUMN_X.flatMap((x) => [-0.2, 0.2].map((dz) => [x, HALL.height / 2, HALL.back + 0.35 + dz] as V3))
     const webs = COLUMN_X.map((x) => [x, HALL.height / 2, HALL.back + 0.35] as V3)

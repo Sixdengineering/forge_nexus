@@ -1,3 +1,4 @@
+import { ShopAir } from './ShopAir'
 import {Bake} from '../daylight/Bake'
 import {Parts} from '../daylight/Parts'
 import { MILL_SCALE } from './hall.ts'
@@ -479,9 +480,9 @@ export function LineLights({ level }: { level?: RefObject<number> }) {
   return (
     <>
       <group ref={lights}>
-        <hemisphereLight args={['#d4e8ff', '#716350']} {...at(.95)} />
+        <hemisphereLight args={['#d4e8ff', '#716350']} {...at(.78)} />
         <directionalLight
-          {...at(1.58)}
+          {...at(1.92)}
           position={[-21, 19, 7]}
           color="#fff0da"
           castShadow
@@ -495,10 +496,10 @@ export function LineLights({ level }: { level?: RefObject<number> }) {
           shadow-bias={-0.0005}
           shadow-normalBias={0.05}
         />
-        <directionalLight {...at(2.35)} position={[8, 19, -15]} color="#c6e0ff" />
+        <directionalLight {...at(2.58)} position={[8, 19, -15]} color="#c6e0ff" />
         <pointLight {...at(110 * scale ** 2)} position={[-9, 8.2, -3.4]} color="#ffcf94" distance={22 * scale} />
         <pointLight {...at(110 * scale ** 2)} position={[11, 8.2, -3.4]} color="#ffcf94" distance={22 * scale} />
-        <pointLight {...at(26 * scale ** 2)} position={[-18.5, 2.2, 3.6]} color="#ff7a1e" distance={11 * scale} />
+        <pointLight {...at(41 * scale ** 2)} position={[-18.5, 2.2, 3.6]} color="#ff7216" distance={11 * scale} />
       </group>
       {/* Built from light panels, so no HDR file is downloaded. The narrow strips give steel its highlights. */}
       <Environment resolution={128} frames={1}>
@@ -527,6 +528,7 @@ export function LineModel({ animate, studio }: { animate: boolean; studio: RefOb
         <FactoryBays studio={studio} />
         <Parts parts="Hydraulic Seats Combustion DescalePack MillHydraulics StandLube HeaderControls MandrelDrive" studio={studio} />
       </Bake>
+      <ShopAir animate={animate} studio={studio} />
       <Strip moving={animate} scale={MILL_SCALE} />
       <Spinners animate={animate} />
       <HealthMarkers />
@@ -551,6 +553,7 @@ export default function Scene(props: SceneProps) {
         <FactoryBays />
         <Parts parts="Hydraulic Seats Combustion DescalePack MillHydraulics StandLube HeaderControls MandrelDrive" />
       </Bake>
+      <ShopAir animate={!props.reducedMotion} />
       <Strip moving={!props.reducedMotion} />
       <Spinners animate={!props.reducedMotion} />
       <HealthMarkers inspected={props.selected} />
