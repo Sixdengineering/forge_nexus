@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import CampusView from './CampusView'
 import Landing from './Landing'
 import MillView from './MillView'
+import type { Mode } from './ui/TopBar'
 import { isStand, type EquipmentId } from './mill/assets.ts'
 
 type View = 'home' | 'campus' | 'line'
@@ -21,22 +22,21 @@ export default function App() {
   const cameFromApp = useRef(false)
 
   const [selected, setSelected] = useState<EquipmentId | null>(null)
-  const [inspecting, setInspecting] = useState(false)
-  // Choosing any equipment leaves the bearing close-up.
+  const [mode, setMode] = useState<Mode>('monitor')
+  // Choosing any equipment leaves an inspection.
   const select = useCallback((id: EquipmentId | null) => {
-    setInspecting(false)
+    setMode((current) => (current === 'inspect' ? 'monitor' : current))
     setSelected(id)
   }, [])
-  const bearing = inspecting && selected === 'HSM-FM-F4'
 
   // One level at a time: stand, finishing mill, whole line, then the landing page.
   const goBack = useCallback(() => {
-    if (bearing) setInspecting(false)
+    if (mode === 'inspect') setMode('monitor')
     else if (isStand(selected)) select('HSM-FM-01')
     else if (selected) select(null)
     else if (cameFromApp.current) window.history.back()
     else window.location.hash = '#/'
-  }, [selected, bearing, select])
+  }, [selected, mode, select])
 
   useEffect(() => {
     document.title = view === 'line' ? 'HSM line — FORGE NEXUS' : view === 'campus' ? 'Factory campus — FORGE NEXUS' : 'FORGE NEXUS'
@@ -44,6 +44,7 @@ export default function App() {
     cameFromApp.current = view !== 'home'
     previousView.current = view
     select(null)
+    setMode('monitor')
     window.scrollTo(0, 0)
     headingRef.current?.focus({ preventScroll: true })
   }, [view, select])
@@ -59,6 +60,7 @@ export default function App() {
 
   return (
     <div className={view === 'campus' ? 'shell shell--home shell--campus' : `shell shell--${view}`}>
+      {view !== 'line' && (
       <header className="topbar">
         <a className="brand" href="#/">
           <span className="brand__mark" aria-hidden="true" />
@@ -71,19 +73,20 @@ export default function App() {
         ) : (
           <nav aria-label="Primary">
             <a href="#/">Overview</a>
-            <a href="#/line" aria-current={view === 'line' ? 'page' : undefined}>
+            <a href="#/line">
               HSM line
             </a>
           </nav>
         )}
         <span className="badge">Simulated Data</span>
       </header>
+      )}
       {view === 'campus' ? (
         <CampusView headingRef={headingRef} onBack={goBack} />
       ) : view === 'home' ? (
         <Landing headingRef={headingRef} />
       ) : (
-        <MillView headingRef={headingRef} selected={selected} onSelect={select} onBack={goBack} bearing={bearing} onInspect={() => setInspecting(true)} />
+        <MillView headingRef={headingRef} selected={selected} onSelect={select} onBack={goBack} mode={mode} onMode={setMode} />
       )}
     </div>
   )

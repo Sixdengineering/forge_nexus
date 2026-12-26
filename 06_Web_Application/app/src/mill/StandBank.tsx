@@ -130,6 +130,8 @@ function createBank(model: Group) {
       })
     })
   }
+  // off-scene copies, for the selection outline of a single batched stand
+  root.userData.copies = Object.fromEntries(trains.map(({ copy }, i) => [stands[i].id, i === 3 ? undefined : copy]))
   return { root, advance, angles, dispose() {
     batches.forEach((batch) => batch.dispose())
     plates.forEach((material) => { material.map?.dispose(); material.dispose() })

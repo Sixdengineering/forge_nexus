@@ -63,6 +63,13 @@ export function bearingPose(width: number, height: number, model = false): Pose 
   return { target, position: target.clone().addScaledVector(back, distance) }
 }
 
+/** A closer look at one machine: the selection view, moved a quarter of the way in. */
+export function inspectPose(selected: EquipmentId | null, width: number, height: number): Pose {
+  const pose = poseFor(selected, width, height)
+  pose.position.lerp(pose.target, 0.24)
+  return pose
+}
+
 /** Look down the aisles before moving in to the equipment controls. */
 export function journeyPose(width: number, height: number): Pose {
   const aspect = width / height
@@ -103,7 +110,7 @@ export function poseFor(selected: EquipmentId | null, width: number, height: num
   }
   // F4 is the inspected stand: a low, close view that shows its roll ends and bearing face.
   if (selected === 'HSM-FM-F4') {
-    return fit(new Vector3(asset.x - 0.95, -0.12, -1.2), new Vector3(asset.x + 0.95, 4.57, 1.75), -20, 8, aspect, narrow ? 0.02 : 0.03)
+    return fit(new Vector3(asset.x - 0.95, -0.12, -1.2), new Vector3(asset.x + 0.95, 4.57, 1.75), -20, 8, aspect, narrow ? 0.02 : 0.07)
   }
   const half = asset.length / 2
   const long = asset.length > 6

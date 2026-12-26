@@ -245,8 +245,9 @@ try {
   await viewport(390, 844, true)
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
   await load()
-  const s = await rect('.stage')
-  const ty = s.y + s.h * 0.75
+  // the canvas now runs behind the floating panels: touch the open part of it, under the tools
+  // and above the section buttons
+  const ty = ((await rect('.toolbar')).y + (await rect('.toolbar')).h + (await rect('.selector')).y) / 2
   const touch = (type, points) => send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], i) => ({ x, y, id: i })) })
   const t0 = await camera()
   await touch('touchStart', [[120, ty]])

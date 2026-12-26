@@ -13,6 +13,8 @@ import { bearingFace } from './camera'
 import { useF4Model } from './f4.ts'
 import { unitCylinder } from './materials'
 import { createFocusPass } from './focusPass'
+import { blocked, useOccluders } from './occlusion.ts'
+import type { Rect } from '../ui/useFrameInsets'
 import { softDot } from './surfaces.ts'
 
 const F4 = 'HSM-FM-F4'
@@ -23,9 +25,11 @@ type Props = {
   bearing: boolean
   animate: boolean
   callout: RefObject<HTMLDivElement | null>
+  frame: Rect
 }
 
-export function Inspection({ selected, bearing, animate, callout }: Props) {
+export function Inspection({ selected, bearing, animate, callout, frame }: Props) {
+  const occluders = useOccluders()
   const alert = useSim((s) => s.current.alerts.find((a) => a.equipmentId === F4)?.kind ?? '')
   const focus = selected === F4
   const model = useF4Model()
@@ -89,13 +93,17 @@ export function Inspection({ selected, bearing, animate, callout }: Props) {
     const element = callout.current
     if (!element) return
     camera.updateMatrixWorld()
-    point.set(face.x + 0.12, face.y + 0.08, face.z).project(camera)
+    point.set(face.x + 0.12, face.y + 0.08, face.z)
+    // hidden when another machine stands between the camera and the bearing
+    const hidden = focus && blocked(occluders(), camera, point, F4)
+    point.project(camera)
     const x = ((point.x + 1) / 2) * size.width
     const y = ((1 - point.y) / 2) * size.height
-    const visible = focus && !bearing && point.z < 1 && x > 0 && x < size.width && y > 70 && y < size.height
+    const visible = focus && !hidden && !bearing && point.z < 1 && x > 0 && x < size.width && y > 70 && y < size.height
     element.style.visibility = visible ? 'visible' : 'hidden'
     element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
-    element.dataset.flip = String(x > size.width / 2 && x + 245 > size.width)
+    const edge = frame.left + frame.width
+    element.dataset.flip = String(x > frame.left + frame.width / 2 && x + 245 > edge)
   })
 
   // Keep the original depth test so foreground structures still occlude F4.

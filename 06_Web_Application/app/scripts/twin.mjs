@@ -201,7 +201,9 @@ try {
     const labels = await labelState()
     if (standId === 'HSM-FM-F4') check(await js(`getComputedStyle(document.querySelector('.callout')).visibility === 'visible'`) && !labels.overlaps && !labels.clipped, `${short}: bearing callout shown ${JSON.stringify(labels)}`)
     else check(labels.visible >= 2 && !labels.overlaps && !labels.clipped, `${short}: labels ${JSON.stringify(labels)}`)
-    check(!!(await js(`!!document.querySelector('.chart')`)) === (standId === 'HSM-FM-F4'), `${short}: temperature chart only for F4`)
+    // M4A: every stand has a trend, and it must be that stand's own reading
+    check(await js(`(() => { const r = window.__sim.getState().current.equipment['${standId}'].readings.find((x) => x.key === 'bearingTemp')
+      return document.querySelector('.panel .chart svg').getAttribute('aria-label') === 'Bearing temperature history, now ' + r.value.toFixed(r.digits) + ' °C; demo limit 90 °C' })()`), `${short}: its own temperature trend`)
   }
   await toStand('HSM-FM-F4')
   await screenshot('normal-f4-selected.png')
@@ -272,6 +274,8 @@ try {
   const same = await js(`(() => { const s = window.__sim; const run = () => { s.advance(45); return JSON.stringify(s.getState().history) }
     s.selectScenario('f4Bearing'); const first = run(); s.replay(); return first === run() })()`)
   check(same, 'replay reproduces 45 s of readings exactly')
+  // M4A: replay and reset live in the simulation panel, which opens from the dock
+  await click('.simdock__toggle')
   await click('.sim__replay')
   state = await sim()
   check(state.scenario === 'f4Bearing' && state.tick <= 1 && state.alerts.length === 0, 'Replay button restarts the scenario')
@@ -279,6 +283,7 @@ try {
   await click('.sim__reset')
   state = await sim()
   check(state.scenario === 'normal' && state.tick <= 1 && !state.paused && state.alerts.length === 0, 'Reset sim restores the initial state')
+  await click('.simdock__toggle')
   await advance(400)
   check((await sim()).history === 60, 'history stays at 60 samples after 400 s')
 

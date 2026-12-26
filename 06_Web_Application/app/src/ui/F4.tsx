@@ -4,8 +4,10 @@ import { useEffect, useRef, type Ref } from 'react'
 import { BEARING_LIMITS } from '../sim/config.ts'
 import { simStore, type SimState } from '../sim/store.ts'
 import { useSim } from '../sim/useSim.ts'
+import { Icon } from './icons'
 import { icon, WORD } from './Status'
-import TemperatureChart from './TemperatureChart'
+import { primaryFor } from './metrics.ts'
+import Trend from './Trend'
 
 const F4 = 'HSM-FM-F4'
 const temperature = (s: SimState) => {
@@ -19,7 +21,7 @@ export function WarningCard({ onInspect }: { onInspect: () => void }) {
   const value = useSim(temperature)
   if (kind !== 'warning' && kind !== 'critical') return null
   return (
-    <div className={`f4card f4card--${kind}`} role="group" aria-label={`F4 bearing ${kind}`}>
+    <div data-keepout className={`f4card f4card--${kind}`} role="group" aria-label={`F4 bearing ${kind}`}>
       <span className="f4card__icon" aria-hidden="true">
         {icon(kind)}
       </span>
@@ -41,20 +43,23 @@ export function Callout({ anchor, onInspect }: { anchor: Ref<HTMLDivElement>; on
       <span className="callout__line" />
       <span className="callout__dot" />
       <button type="button" className="callout__box" onClick={onInspect} aria-label={`Bearing ${value} °C, inspect F4 bearing`}>
-        Bearing <b>• {value} °C</b> <span aria-hidden="true">→</span>
+        Bearing <b>{value} °C</b>
       </button>
     </div>
   )
 }
 
-export function BearingPanel() {
+export function BearingPanel({ onClose }: { onClose: () => void }) {
   const value = useSim(temperature)
   const health = useSim((s) => s.current.equipment[F4].health)
   const paused = useSim((s) => s.paused)
   const note =
     health === 'normal' ? 'Within the demo limit' : health === 'unavailable' ? 'No reading' : 'Above the demo limit'
   return (
-    <aside className="panel panel--bearing" aria-label="F4 bearing readings">
+    <aside className="panel panel--bearing" aria-label="F4 bearing readings" data-inset="right">
+      <button type="button" className="tool panel__close" aria-label="Close panel" onClick={onClose}>
+        <Icon name="close" size={18} />
+      </button>
       <p className="panel__id">
         {F4} <span className="panel__sim">Simulated data</span>
       </p>
@@ -70,7 +75,7 @@ export function BearingPanel() {
         <span aria-hidden="true">{icon(health)} </span>
         {WORD[health]} · {note}
       </p>
-      <TemperatureChart id={F4} hero />
+      <Trend id={F4} range={primaryFor(F4)} label="Bearing temperature" unit="°C" hero />
       <button type="button" className="control" onClick={() => (paused ? simStore.resume() : simStore.pause())}>
         {paused ? 'Resume' : 'Pause'}
       </button>

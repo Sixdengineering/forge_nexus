@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M3M and M3M.1 verified (2026-12-26), committed locally, NOT pushed. M4A authorised and in progress.
-Next action: build and verify M4A (line interface).
-Pending: M3M and M3M.1 review and push approval; line suite freeze (cause unknown); ordinary laptop and physical phone performance (about 700,000 triangles in the line view); project licensing.
+Current gate: M4A built and verified (2026-12-26), committed locally, NOT pushed. M3M and M3M.1 also local only. M4B not started.
+Next action: owner reviews M4A; push only on approval.
+Pending: M3M, M3M.1 and M4A review and push approval; line suite freeze (cause unknown); ordinary laptop and physical phone performance (up to about 1.2 million triangles in the line view); project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -158,3 +158,6 @@ Detailed mill envelope and furnace extraction from Blender, new window, roof and
 
 ## M3M.1 — 2026-12-26
 Receiving and dispatch end bays. All suites pass; frame times and memory are level with M3M. The line suite still freezes intermittently (7 of 18 runs, also seen before M3M); cause not found. See 08_Checkpoints/M3M.1_2026-12-26/CHECKPOINT.md.
+
+## M4A — 2026-12-26
+New full-screen interface for the line view (#/line): Explore, Monitor and Inspect modes, floating toolbar, inspector, process bar and simulation dock. All suites pass, including the new npm run qa:ui (107). Frames cost up to about 0.3 ms more; memory level with M3M.1. See 08_Checkpoints/M4A_2026-12-26/CHECKPOINT.md.

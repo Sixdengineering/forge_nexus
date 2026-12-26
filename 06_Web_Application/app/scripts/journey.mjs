@@ -189,7 +189,7 @@ try {
   await scroll(1, 2500)
   await click('.button--control')
   await sleep(2500)
-  check((await js('location.hash')) === '#/line' && (await js(`!!document.querySelector('.selector') && !!document.querySelector('.topbar nav')`)), 'Take control arrives in the line view')
+  check((await js('location.hash')) === '#/line' && (await js(`!!document.querySelector('.selector') && !!document.querySelector('.mill__bar .modes')`)), 'Take control arrives in the line view')
 
   await send('Page.navigate', { url: BASE + '#/campus' })
   await until(`!!document.querySelector('.campus canvas')`)

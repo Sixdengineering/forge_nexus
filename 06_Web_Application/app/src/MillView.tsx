@@ -1,14 +1,19 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { clearHandover, peekHandover } from './handover.ts'
-import { assets, isStand, type EquipmentId } from './mill/assets.ts'
+import { isStand, type EquipmentId } from './mill/assets.ts'
 import type { Arrival } from './mill/Scene'
 import { useF4Model } from './mill/f4.ts'
 import InfoPanel from './ui/InfoPanel'
 import { BackToLine, BearingPanel, Callout, WarningCard } from './ui/F4'
 import Pins from './ui/Pins'
+import ProcessNav from './ui/ProcessNav'
+import SimDock from './ui/SimDock'
+import Toolbar, { PRESETS, type Layers } from './ui/Toolbar'
+import TopBar, { type Mode } from './ui/TopBar'
+import { useFrameInsets } from './ui/useFrameInsets'
 import { useSimClock } from './sim/useSim.ts'
-import SimControls from './ui/SimControls'
 import { CanvasBoundary, hasWebGL, useReducedMotion } from './ui/webgl'
+import './line.css'
 
 const MillCanvas = lazy(() => import('./mill/MillCanvas'))
 
@@ -17,19 +22,26 @@ type Props = {
   selected: EquipmentId | null
   onSelect: (id: EquipmentId | null) => void
   onBack: () => void
-  bearing: boolean
-  onInspect: () => void
+  mode: Mode
+  onMode: (mode: Mode) => void
 }
 
 const ignore = () => {}
 
-export default function MillView({ headingRef, selected, onSelect, onBack, bearing, onInspect }: Props) {
+export default function MillView({ headingRef, selected, onSelect, onBack, mode, onMode }: Props) {
   const reducedMotion = useReducedMotion()
   const f4 = useF4Model()
   const [failed, setFailed] = useState(() => !hasWebGL())
   const [ready, setReady] = useState(false)
   const [resetCount, setResetCount] = useState(0)
   const [shot, setShot] = useState(0)
+  const [layers, setLayers] = useState<Layers>({ labels: true, warnings: true, outline: true })
+  const [hidden, setHidden] = useState(false)
+  // a closed panel stays closed until the selection or the mode changes
+  const panelKey = `${selected}:${mode}`
+  const [closedFor, setClosedFor] = useState('')
+  const bearing = mode === 'inspect' && selected === 'HSM-FM-F4'
+  const inspecting = mode === 'inspect' && !!selected
   const presenting = !!shot && !failed && !selected
   useEffect(() => {
     if (!presenting) return
@@ -45,6 +57,7 @@ export default function MillView({ headingRef, selected, onSelect, onBack, beari
   const callout = useRef<HTMLDivElement>(null)
   // Arriving from the journey: its last picture stays up until this canvas has drawn the same view.
   const [handover] = useState(() => (reducedMotion || !hasWebGL() ? null : peekHandover()))
+  const root = useRef<HTMLElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const [arrive, setArrive] = useState<Arrival>()
   useEffect(clearHandover, [])
@@ -54,6 +67,7 @@ export default function MillView({ headingRef, selected, onSelect, onBack, beari
     setArrive({ width: handover.width, height: handover.height, left, top })
   }, [handover])
   const section = isStand(selected) ? 'HSM-FM-01' : selected
+  const { frame, keepOut } = useFrameInsets(root, stage)
 
   useSimClock()
 
@@ -63,29 +77,20 @@ export default function MillView({ headingRef, selected, onSelect, onBack, beari
     onSelect(null)
     setResetCount((n) => n + 1)
   }
+  const overview = () => {
+    onMode('explore')
+    reset()
+  }
+  const preset = (n: number) => {
+    onSelect(null)
+    setShot(n)
+  }
+
+  const panelShown = !hidden && mode !== 'explore' && closedFor !== panelKey && (mode === 'monitor' || inspecting)
+  const classes = ['mill', `mill--${mode}`, hidden && 'mill--clean', presenting && 'mill--show', handover && 'mill--arriving', bearing && 'mill--bearing']
 
   return (
-    <main className={['mill', presenting && 'mill--show', handover && 'mill--arriving', bearing && 'mill--bearing'].filter(Boolean).join(' ')}>
-      <div className="mill__bar">
-        <button type="button" className="control back" onClick={onBack}>
-          <span aria-hidden="true">← </span>Back
-        </button>
-        <a className="control" href="#/">
-          Home
-        </a>
-        <h1 ref={headingRef} tabIndex={-1}>
-          HSM production line
-        </h1>
-        {ready && !failed && !selected && (
-          <button type="button" className="control present" onClick={() => setShot(1)}>Present</button>
-        )}
-        <button type="button" className="control reset" onClick={reset} disabled={failed}>
-          Reset camera
-        </button>
-      </div>
-
-      <SimControls />
-
+    <main ref={root} className={classes.filter(Boolean).join(' ')}>
       <div ref={stage} className="stage" data-ready={ready && !failed} data-f4={f4 ? 'model' : 'procedural'}>
         {failed ? (
           <div className="stage__fallback" role="alert">
@@ -96,39 +101,36 @@ export default function MillView({ headingRef, selected, onSelect, onBack, beari
           <>
             <CanvasBoundary onError={fail}>
               <Suspense fallback={null}>
-                {(!handover || arrive) && (
-                <MillCanvas
-                  arrive={arrive}
-                  selected={selected}
-                  shot={presenting ? shot : 0}
-                  onSelect={bearing || presenting ? ignore : onSelect}
-                  bearing={bearing}
-                  callout={callout}
-                  resetCount={resetCount}
-                  reducedMotion={reducedMotion}
-                  labels={labels}
-                  onReady={markReady}
-                  onContextLost={fail}
-                />
+                {(!handover || arrive) && frame && (
+                  <MillCanvas
+                    arrive={arrive}
+                    frame={frame}
+                    keepOut={keepOut}
+                    layers={layers}
+                    inspecting={inspecting}
+                    selected={selected}
+                    shot={presenting ? shot : 0}
+                    onSelect={bearing || presenting ? ignore : onSelect}
+                    bearing={bearing}
+                    callout={callout}
+                    resetCount={resetCount}
+                    reducedMotion={reducedMotion}
+                    labels={labels}
+                    onReady={markReady}
+                    onContextLost={fail}
+                  />
                 )}
               </Suspense>
             </CanvasBoundary>
-            {!presenting && <Pins selected={selected} onSelect={onSelect} labels={labels} bearing={bearing} />}
-            <Callout anchor={callout} onInspect={onInspect} />
+            {!presenting && layers.labels && !hidden && <Pins selected={selected} onSelect={onSelect} labels={labels} bearing={bearing} />}
+            <div className={layers.warnings && !hidden ? 'callouts' : 'callouts callouts--off'}>
+              <Callout anchor={callout} onInspect={() => onMode('inspect')} />
+            </div>
             {handover && arrive && !ready && (
               <img className="handover" alt="" src={handover.image} style={{ left: -arrive.left, top: -arrive.top, width: arrive.width, height: arrive.height }} />
             )}
             {!ready && !handover && <p className="stage__loading">Loading 3D view…</p>}
-            {!section || section !== 'HSM-FM-01' ? (
-              !bearing && <p className="stage__hint">Drag to orbit · scroll or pinch to zoom</p>
-            ) : (
-              !bearing && (
-                <p className="stage__caption">
-                  <b>Finishing mill</b>
-                  <span>{isStand(selected) ? `Stand ${selected.replace('HSM-FM-', '')} selected` : 'Five stands, F1 to F5'}</span>
-                </p>
-              )
-            )}
+            {ready && mode === 'explore' && !hidden && !presenting && <p className="stage__hint">Drag to orbit · scroll or pinch to zoom</p>}
           </>
         )}
         {presenting ? (
@@ -139,7 +141,7 @@ export default function MillView({ headingRef, selected, onSelect, onBack, beari
             <footer>
               <span>Hot strip mill</span>
               <nav aria-label="Camera views">
-                {['Mill floor', 'Full line', 'Coiling'].map((name, i) => (
+                {PRESETS.map((name, i) => (
                   <button type="button" key={name} aria-pressed={shot === i + 1} onClick={() => setShot(i + 1)}>{name}</button>
                 ))}
               </nav>
@@ -148,26 +150,34 @@ export default function MillView({ headingRef, selected, onSelect, onBack, beari
         ) : bearing ? (
           <BackToLine onBack={() => onSelect(null)} />
         ) : (
-          selected !== 'HSM-FM-F4' && <WarningCard onInspect={() => onSelect('HSM-FM-F4')} />
+          selected !== 'HSM-FM-F4' && !hidden && <WarningCard onInspect={() => onSelect('HSM-FM-F4')} />
         )}
         {/* phones: the call to inspect floats over the view, leaving the panel its height */}
         {!bearing && selected === 'HSM-FM-F4' && (
-          <button type="button" className="inspect inspect--stage" onClick={onInspect}>
+          <button type="button" className="inspect inspect--stage" onClick={() => onMode('inspect')}>
             Inspect bearing <span aria-hidden="true">→</span>
           </button>
         )}
       </div>
 
-      {bearing ? <BearingPanel /> : <InfoPanel selected={selected} onSelect={onSelect} onInspect={onInspect} />}
-
-      <nav className="selector" aria-label="Process sections">
-        {assets.map((a, i) => (
-          <button key={a.id} type="button" aria-pressed={a.id === section} data-asset={a.id} onClick={() => onSelect(a.id)}>
-            <span aria-hidden="true">{i + 1}</span>
-            {a.label}
-          </button>
-        ))}
-      </nav>
+      <TopBar headingRef={headingRef} mode={mode} canInspect={!!selected} onMode={onMode} onBack={onBack} />
+      <Toolbar layers={layers} onLayers={setLayers} hidden={hidden} onHidden={setHidden} onOverview={overview} onPreset={preset} onReset={reset} disabled={failed} />
+      <SimDock />
+      <div className="inspector" hidden={!panelShown}>
+        {bearing ? (
+          <BearingPanel onClose={() => setClosedFor(panelKey)} />
+        ) : (
+          <InfoPanel
+            selected={selected}
+            onSelect={onSelect}
+            onInspect={() => onMode('inspect')}
+            inspecting={inspecting}
+            onReturn={() => onMode('monitor')}
+            onClose={() => setClosedFor(panelKey)}
+          />
+        )}
+      </div>
+      <ProcessNav section={section} onSelect={onSelect} />
     </main>
   )
 }
