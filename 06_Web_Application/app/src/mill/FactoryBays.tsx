@@ -1,3 +1,4 @@
+import {EndBays} from './EndBays'
 import {atlas} from '../daylight/Bake'
 import { HALL } from './hall.ts'
 // The shop continues past the process line. Batch static details by finish and
@@ -306,5 +307,5 @@ export function FactoryBays({ studio }: { studio?: RefObject<number> }) {
       }
     }
   })
-  return <primitive object={object} dispose={null} />
+  return <><primitive object={object} dispose={null} /><EndBays studio={studio} /></>
 }
