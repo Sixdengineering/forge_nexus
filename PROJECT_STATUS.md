@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M3K and M3L verified on RTX 5080 (2026-12-26) and pushed with owner approval, awaiting review. M3M NOT started.
-Next action: owner reviews M3L.
-Pending: M3L review; ordinary laptop and physical phone performance (about 700,000 triangles in the line view); project licensing.
+Current gate: M3M applied and functionally verified (2026-12-26), committed locally, NOT pushed (owner instruction). Frame times still to be measured.
+Next action: measure M3M frame times with the GPU free, then owner review.
+Pending: M3M review; M3M frame times; ordinary laptop and physical phone performance (about 700,000 triangles in the line view); project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -152,3 +152,6 @@ Verified on RTX 5080: build, unit 39/39, smoke 51/51, line 74/74, simulation UI 
 ## M3L — 2026-12-26
 Richer daylight and site detail on the campus, and light shafts, steam and sparks in the mill. Fixed the new strip glow staying lit on a line hold. See 08_Checkpoints/M3L_2026-12-26/CHECKPOINT.md.
 Verified on RTX 5080: build, unit 41/41, smoke 51/51, line 74/74, simulation UI 123/123, inspection 27/27, homepage 24/24. Line view 1.01 ms per frame (1.09 before), 279 draw calls, 701,422 triangles.
+
+## M3M — 2026-12-26
+Detailed mill envelope and furnace extraction from Blender, new window, roof and tree textures, warmer daylight and a lit operating floor. All suites pass; frame times not established (GPU busy with another program). See 08_Checkpoints/M3M_2026-12-26/CHECKPOINT.md.
