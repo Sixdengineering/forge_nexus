@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M3J industrial district and full mill reveal applied and verified on RTX 5080 (2026-12-25), awaiting review. M3K NOT started.
-Next action: run the site, scroll the homepage through the mill reveal, then open #/line and try Present.
-Pending: M3J review; ordinary laptop and physical phone performance (about 640,000 triangles in the line view); image provenance and project licensing.
+Current gate: M3K with its M3K.1 and M3K.2 corrections verified on RTX 5080 (2026-12-26), one local commit awaiting owner approval to push. M3L NOT started.
+Next action: owner reviews the results and approves the push.
+Pending: M3K review and push approval; ordinary laptop and physical phone performance (about 700,000 triangles in the line view); project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -135,3 +135,16 @@ Verified on RTX 5080: build, unit 38/38, smoke 51/51, line 74/74, simulation UI 
 ## M3J — 2026-12-25
 The campus sits in a continuous industrial district, the hall is filled with service bays around the line, and the reveal ends looking down the aisles. New desktop Present mode with Mill floor, Full line and Coiling cameras. Fixed three patch defects: near-black campus on portrait screens, a clamped Mill floor camera and a stretched hall floor texture. See 08_Checkpoints/M3J_2026-12-25/CHECKPOINT.md.
 Verified on RTX 5080: build, unit 39/39, smoke 51/51, line 74/74, simulation UI 123/123, inspection 27/27, homepage 25/25. Line view 0.83 ms per frame (0.79 before), 237 draw calls (224), 636,426 triangles (552,272); homepage campus 1.03 ms (0.91).
+
+## M3K — 2026-12-26
+The homepage opens on a live daylight flight over the campus instead of a photograph, and the mill gains baked lighting, surface textures and detail models. Restored the fictional-plant label the patch removed. Open: five service-bay meshes miss their baked shading, memory grows about 4 MB per campus and line visit, and frame cost is up. See 08_Checkpoints/M3K_2026-12-26/CHECKPOINT.md.
+Verified on RTX 5080: build, unit 39/39, smoke 51/51, line 74/74, simulation UI 123/123, inspection 27/27, homepage 24/24. Line view 1.06 ms per frame (0.75 before), 276 draw calls (237), 700,690 triangles (636,426).
+
+## M3K.1 — 2026-12-26
+Replaced the four undocumented textures with script-generated ones (see app/src/daylight/PROVENANCE.md), re-baked the service bays (64 of 64 spans), released renderer resources on exit and moved the DC-01 nameplate forward. Memory growth is back to the pre-M3K level; an older leak remains. See 08_Checkpoints/M3K.1_2026-12-26/CHECKPOINT.md.
+Verified on RTX 5080: build, unit 39/39, smoke 51/51, line 74/74, simulation UI 123/123, inspection 27/27, homepage 24/24.
+Not pushed: the old textures remain in local history and need removing from the unpushed commits first.
+
+## M3K.2 — 2026-12-26
+Stopped the development-only memory growth by leaving Fast Refresh off by default, moved the stand lube units to the drive side and removed the unused homepage stills. The superseded M3K textures and flight images are not in the published history. See 08_Checkpoints/M3K.2_2026-12-26/CHECKPOINT.md.
+Verified on RTX 5080: build, unit 39/39, smoke 51/51, line 74/74, simulation UI 123/123, inspection 27/27, homepage 24/24.

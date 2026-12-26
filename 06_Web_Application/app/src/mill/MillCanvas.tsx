@@ -1,3 +1,4 @@
+import { CanvasResources } from '../daylight/Bake'
 import { Canvas } from '@react-three/fiber'
 import { FOV } from './camera'
 import Scene, { type SceneProps } from './Scene'
@@ -25,6 +26,7 @@ export default function MillCanvas({ onContextLost, ...props }: Props) {
       }}
     >
       <Scene {...props} />
+      <CanvasResources />
     </Canvas>
   )
 }

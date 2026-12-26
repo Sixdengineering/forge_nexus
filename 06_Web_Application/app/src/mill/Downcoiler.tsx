@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { PlaneGeometry, RingGeometry, type Group } from 'three'
+import { BoxGeometry, Mesh, PlaneGeometry, RingGeometry, type Group } from 'three'
 import { badge, batch } from './machineParts'
 import { mat } from './materials'
 import { coilY, pinchX, rotors } from './coiling.ts'
@@ -45,14 +45,19 @@ function assembly() {
     }
   }
   box(mat.dark, [pinchX, 2.01, 0], [0.38, 0.16, 1.57])
-  add(badge('DC-01'), new PlaneGeometry(0.70, 0.25), [pinchX, 0.55, 1.22])
-  box(mat.dark, [pinchX, 0.55, 1.208], [0.78, 0.31, 0.018])
+  add(badge('DC-01'), new PlaneGeometry(0.70, 0.25), [pinchX, 0.55, 1.558])
+  box(mat.dark, [pinchX, 0.55, 1.546], [0.78, 0.31, 0.018])
   for (const x of [-1.8, 1.8]) {
     box(mat.yellow, [x, 0.19, 1.62], [0.065, 0.20, 0.065])
     box(mat.dark, [x, 0.12, 1.62], [0.2, 0.06, 0.21])
   }
   box(mat.yellow, [0, 0.29, 1.62], [3.68, 0.065, 0.065])
   const group = finish('DC-01')
+  // Support the plate ahead of the hydraulic rods without changing the baked batches.
+  const bracket = new Mesh(new BoxGeometry(.28, .12, .337), mat.dark)
+  bracket.position.set(pinchX, .55, 1.3685)
+  bracket.raycast = () => {}
+  group.add(bracket)
   for (const [i, { x, y, r }] of rotors.entries()) {
     const b = batch()
     if (i === 0) {

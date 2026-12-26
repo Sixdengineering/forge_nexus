@@ -1,3 +1,4 @@
+import { CanvasResources } from '../daylight/Bake'
 import { MILL_SCALE } from '../mill/hall.ts'
 // One canvas and one camera for the whole journey: campus, approach, roof and wall opening, and
 // the production line inside the hall. Without `progress` it is the free campus view.
@@ -11,10 +12,10 @@ import { requestF4 } from '../mill/f4.ts'
 import { LineLights, LineModel } from '../mill/Scene'
 import CampusScene from './CampusScene'
 import { HSM } from './layout.ts'
-import { pictureFrame, SITE_PICTURE } from './sitePicture.ts'
+import Airspace from './Airspace'
 import { LINE_LIFT, ramp, timeline, type Shot } from './timeline.ts'
 
-// Aimed above the mill so the horizon and sunset stay in frame.
+// Orbit reference for the free campus view.
 const FOCUS = new Vector3(HSM.x, 9, HSM.z)
 // The campus is framed on the middle of its plate.
 const SITE = new Vector3(-6, 3, -5)
@@ -36,15 +37,19 @@ function views(width: number, height: number) {
   const line = journeyPose(width, height)
   const lift = new Vector3(0, LINE_LIFT, 0)
   const end = { position: line.position.clone().multiplyScalar(MILL_SCALE).add(lift), target: line.target.clone().multiplyScalar(MILL_SCALE).add(lift) }
-  const near = pose(narrow ? -64 : -36, 24, 129 * stretch, SITE)
+  const near = pose(narrow ? -64 : -35, 19, 108 * stretch, SITE)
   // Closer and higher, so the roof clears the view and the floor of the hall opens up.
   const approach = pose(narrow ? -64 : -31, 28, 92 * stretch, new Vector3(0, 3, HSM.z))
-  return { near, approach, end }
+  const district = new Vector3(-33,3,-35), yard = new Vector3(-21,4,-14)
+  const start = pose(-42,48,narrow ? 380 : 300,district)
+  const siding = pose(narrow ? -55 : -39,32,narrow ? 251 : 191,yard)
+  return { near, approach, end, start, siding, district, yard }
 }
 
 export type CampusProps = {
   /** Scroll progress of the journey; without it the visitor orbits the campus freely. */
   progress?: RefObject<number>
+  redraw?: RefObject<(() => void) | null>
   active?: boolean
   reducedMotion: boolean
   resetCount?: number
@@ -58,7 +63,7 @@ export type CampusProps = {
   onContextLost: () => void
 }
 
-function Rig({ progress, reducedMotion, resetCount, entering }: CampusProps) {
+function Rig({ progress, reducedMotion, resetCount, entering, shot }: CampusProps & {shot: RefObject<Shot>}) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const size = useThree((state) => state.size)
   const camera = useThree((state) => state.camera)
@@ -68,8 +73,7 @@ function Rig({ progress, reducedMotion, resetCount, entering }: CampusProps) {
     return {
       ...v,
       positions: new CatmullRomCurve3([v.near, v.approach, v.end.position], false, 'centripetal'),
-      match: new Vector3(...SITE_PICTURE.camera.position),
-      matchTarget: new Vector3(...SITE_PICTURE.camera.target),
+      arrival: new CatmullRomCurve3([v.start,v.siding,v.near],false,'centripetal'),
       point: new Vector3(),
       look: new Vector3(),
     }
@@ -86,13 +90,12 @@ function Rig({ progress, reducedMotion, resetCount, entering }: CampusProps) {
   useFrame((_, delta) => {
     if (progress) {
       const p = progress.current
-      // First pull back from the site picture's viewpoint, then travel in to the line.
-      const back = ramp(0.2, 0.45, p)
       const lens = camera as PerspectiveCamera
-      if (p < 0.45) {
-        camera.position.lerpVectors(path.match, path.near, back)
-        path.look.lerpVectors(path.matchTarget, SITE, back)
-        lens.fov = MathUtils.lerp(SITE_PICTURE.camera.fov, CAMPUS_FOV, back)
+      if (p < .45) {
+        const { arrival, campus } = timeline(p)
+        camera.position.copy(path.arrival.getPoint((arrival + campus) / 2, path.point))
+        path.look.lerpVectors(path.district, path.yard, arrival).lerp(SITE, campus)
+        lens.fov = MathUtils.lerp(MathUtils.lerp(46, 41, arrival), CAMPUS_FOV, campus)
       } else {
         // rest near each story beat, never stop dead
         const s = p < 0.62 ? ramp(0.45, 0.62, p) / 2 : (1 + ramp(0.66, 0.96, p)) / 2
@@ -101,17 +104,7 @@ function Rig({ progress, reducedMotion, resetCount, entering }: CampusProps) {
         lens.fov = MathUtils.lerp(CAMPUS_FOV, LINE_FOV, ramp(0.5, 0.95, p))
       }
       camera.lookAt(path.look)
-      // While matched, take on the picture's own crop and zoom; both ease away with the pull back.
-      if (back < 1) {
-        const frame = pictureFrame(size.width, size.height, p)
-        const width = MathUtils.lerp(frame.width, size.width, back)
-        const height = MathUtils.lerp(frame.height, size.height, back)
-        lens.aspect = width / height / MathUtils.lerp(SITE_PICTURE.camera.stretch, 1, back)
-        lens.setViewOffset(width, height, MathUtils.lerp(frame.x, 0, back), MathUtils.lerp(frame.y, 0, back), size.width, size.height)
-      } else {
-        lens.aspect = size.width / size.height
-        lens.clearViewOffset()
-      }
+      lens.aspect = size.width / size.height
       lens.updateProjectionMatrix()
     } else if (entering && !reducedMotion) {
       const k = 1 - Math.exp(-Math.min(delta, 0.05) * 3.2)
@@ -120,7 +113,7 @@ function Rig({ progress, reducedMotion, resetCount, entering }: CampusProps) {
     }
   })
 
-  if (progress) return null
+  if (progress) return <Airspace start={path.start} target={path.district} aspect={size.width / size.height} shot={shot} animate={!reducedMotion} />
   return (
     <OrbitControls
       ref={controls}
@@ -149,7 +142,7 @@ function Reveal({ progress, shot, reducedMotion }: { progress: RefObject<number>
     if (progress.current > 0.2) requestF4()
     // Drawn for the first frames so shaders and contact shadows are built before they are needed.
     frames.current += 1
-    line.current!.visible = frames.current < 8 || progress.current > 0.52
+    line.current!.visible = frames.current < 3 || progress.current > 0.52
   }, -1)
   return (
     <>
@@ -164,7 +157,12 @@ function Reveal({ progress, shot, reducedMotion }: { progress: RefObject<number>
 }
 
 /** Keeps the HTML label over the mill roof, turns the minimap marker and offers snapshots. */
-function Anchors({ label, heading, snapshot, onReady }: CampusProps) {
+function Anchors({ label, heading, snapshot, onReady, redraw }: CampusProps) {
+  const invalidate = useThree(s => s.invalidate)
+  useEffect(() => {
+    if (redraw) redraw.current = invalidate
+    return () => { if (redraw) redraw.current = null }
+  }, [redraw,invalidate])
   const point = useMemo(() => new Vector3(), [])
   const frames = useRef(0)
   const gl = useThree((state) => state.gl)
@@ -197,7 +195,10 @@ function Anchors({ label, heading, snapshot, onReady }: CampusProps) {
     return () => void delete target.__campus
   }, [gl, get, snapshot])
   useFrame(({ camera, size }) => {
-    if (frames.current < 10 && ++frames.current === 10) onReady()
+    if (frames.current < 5) {
+      if (++frames.current === 5) onReady()
+      else invalidate()
+    }
     camera.updateMatrixWorld()
     point.set(HSM.x + 6, HSM.h + 3, HSM.z).project(camera)
     const element = label.current
@@ -221,7 +222,7 @@ export default function CampusCanvas(props: CampusProps) {
       shadows="soft"
       camera={{ fov: CAMPUS_FOV, near: 1, far: 1000 }}
       dpr={[1, 1.75]}
-      frameloop={active ? 'always' : 'never'}
+      frameloop={!active ? 'never' : progress && props.reducedMotion ? 'demand' : 'always'}
       // In the journey the canvas must not wait for scrolling to pause before measuring.
       resize={progress ? { scroll: false, debounce: 0 } : undefined}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
@@ -234,8 +235,9 @@ export default function CampusCanvas(props: CampusProps) {
     >
       {progress && <Reveal progress={progress} shot={shot} reducedMotion={props.reducedMotion} />}
       <CampusScene animate={!props.reducedMotion} shot={progress ? shot : undefined} />
-      <Rig {...props} />
+      <Rig {...props} shot={shot} />
       <Anchors {...props} />
+      <CanvasResources />
     </Canvas>
   )
 }

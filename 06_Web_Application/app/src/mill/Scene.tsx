@@ -1,3 +1,5 @@
+import {Bake} from '../daylight/Bake'
+import {Parts} from '../daylight/Parts'
 import { MILL_SCALE } from './hall.ts'
 import { Film } from './Film'
 import { FactoryBays } from './FactoryBays'
@@ -477,9 +479,9 @@ export function LineLights({ level }: { level?: RefObject<number> }) {
   return (
     <>
       <group ref={lights}>
-        <hemisphereLight args={['#bad7f6', '#54463c']} {...at(.72)} />
+        <hemisphereLight args={['#d4e8ff', '#716350']} {...at(.95)} />
         <directionalLight
-          {...at(1.76)}
+          {...at(1.58)}
           position={[-21, 19, 7]}
           color="#fff0da"
           castShadow
@@ -493,7 +495,7 @@ export function LineLights({ level }: { level?: RefObject<number> }) {
           shadow-bias={-0.0005}
           shadow-normalBias={0.05}
         />
-        <directionalLight {...at(2.25)} position={[8, 19, -15]} color="#c6e0ff" />
+        <directionalLight {...at(2.35)} position={[8, 19, -15]} color="#c6e0ff" />
         <pointLight {...at(110 * scale ** 2)} position={[-9, 8.2, -3.4]} color="#ffcf94" distance={22 * scale} />
         <pointLight {...at(110 * scale ** 2)} position={[11, 8.2, -3.4]} color="#ffcf94" distance={22 * scale} />
         <pointLight {...at(26 * scale ** 2)} position={[-18.5, 2.2, 3.6]} color="#ff7a1e" distance={11 * scale} />
@@ -517,11 +519,14 @@ const ignore = () => {}
 export function LineModel({ animate, studio }: { animate: boolean; studio: RefObject<number> }) {
   return (
     <>
-      <Shadows>
-        <Surroundings animate={animate} />
-        <Sections selected={null} onSelect={ignore} />
-      </Shadows>
-      <FactoryBays studio={studio} />
+      <Bake landing>
+        <Shadows>
+          <Surroundings animate={animate} />
+          <Sections selected={null} onSelect={ignore} />
+        </Shadows>
+        <FactoryBays studio={studio} />
+        <Parts parts="Hydraulic Seats Combustion DescalePack MillHydraulics StandLube HeaderControls MandrelDrive" studio={studio} />
+      </Bake>
       <Strip moving={animate} scale={MILL_SCALE} />
       <Spinners animate={animate} />
       <HealthMarkers />
@@ -538,11 +543,14 @@ export default function Scene(props: SceneProps) {
   return (
     <>
       <LineLights />
-      <Shadows>
-        <Surroundings animate={!props.reducedMotion} />
-        <Sections selected={props.selected} onSelect={props.onSelect} />
-      </Shadows>
-      <FactoryBays />
+      <Bake>
+        <Shadows>
+          <Surroundings animate={!props.reducedMotion} />
+          <Sections selected={props.selected} onSelect={props.onSelect} />
+        </Shadows>
+        <FactoryBays />
+        <Parts parts="Hydraulic Seats Combustion DescalePack MillHydraulics StandLube HeaderControls MandrelDrive" />
+      </Bake>
       <Strip moving={!props.reducedMotion} />
       <Spinners animate={!props.reducedMotion} />
       <HealthMarkers inspected={props.selected} />

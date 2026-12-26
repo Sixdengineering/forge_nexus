@@ -138,7 +138,7 @@ try {
       `${size} Explore freely visible without scrolling`,
     )
     const hero = await js(`(() => { const i = document.querySelector('.hero__image'); const h = document.querySelector('.hero')
-      return { loaded: i.complete && i.naturalWidth === 1672 && !i.hidden, fit: getComputedStyle(i).objectFit,
+      return { loaded: i.complete && i.naturalWidth === 1600 && i.naturalHeight === 900 && !i.hidden, fit: getComputedStyle(i).objectFit,
         covers: h.offsetWidth >= document.documentElement.clientWidth && h.offsetHeight >= innerHeight,
         clear: document.querySelector('h1').getBoundingClientRect().top >= document.querySelector('.topbar').getBoundingClientRect().bottom } })()`)
     check(hero.loaded, `${size} hero image loaded`)

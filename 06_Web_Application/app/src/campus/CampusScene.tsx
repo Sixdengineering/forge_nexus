@@ -1,14 +1,16 @@
+import {Bake,atlas,floorBake} from '../daylight/Bake'
+import {Parts} from '../daylight/Parts'
 import { district } from './district.ts'
 // Original procedural campus. One component per module; positions come from layout.ts.
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import {
-  BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry,
+  AdditiveBlending, PointsMaterial, PlaneGeometry, IcosahedronGeometry, Float32BufferAttribute, BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry,
   InstancedMesh, LatheGeometry, MeshBasicMaterial, MeshStandardMaterial, Object3D, Shape, Sprite, SpriteMaterial,
-  Color, Vector2, Vector3, type DirectionalLight, type FogExp2, type Group, type HemisphereLight, type Material, type PointLight,
+  Color, Vector2, type DirectionalLight, type FogExp2, type Group, type HemisphereLight, type Material, type PointLight,
 } from 'three'
 import { chimneys, coolingTowers, HSM, pipeRuns, RAIL_Z, roads, tanks, warehouses, type Block } from './layout.ts'
-import { asphalt, concrete, corrugated, glazing, puff, random } from './textures.ts'
+import { asphalt, corrugated, puff, random } from './textures.ts'
 import { ramp, type Shot } from './timeline.ts'
 
 type V3 = [number, number, number]
@@ -28,21 +30,21 @@ function useMaterials() {
   const materials = useMemo(() => {
     // Transparent from the start, so dissolving later needs no shader rebuild.
     const std = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ transparent: true, ...p })
-    const glass = glazing()
+    const glass = atlas('glazing'), sheet = atlas('cladding'), plate = atlas('plate')
     return {
-      wall: std({ map: corrugated('#79818a', 2), roughness: 0.62, metalness: 0.45 }),
-      wallWarm: std({ map: corrugated('#727570', 4), roughness: 0.7, metalness: 0.35 }),
-      roof: std({ map: corrugated('#586879', 5), roughness: 0.5, metalness: 0.55, side: DoubleSide }),
-      glass: std({ map: glass, emissiveMap: glass, emissive: '#ffffff', emissiveIntensity: .54, roughness: 0.3 }),
-      ground: std({ map: concrete(), color: '#6f7482', roughness: 0.95 }),
-      road: std({ map: asphalt(), roughness: 0.9 }),
+      wall: std({ map: sheet, bumpMap: sheet, bumpScale: .022, roughness: .55, metalness: .32 }),
+      wallWarm: std({ map: plate, roughness: .7, metalness: .35 }),
+      roof: std({ map: sheet, roughness: .55, metalness: .35, side: DoubleSide }),
+      glass: std({ map: glass, color: '#87aabd', emissiveMap: glass, emissive: '#a5c7df', emissiveIntensity: .32, roughness: .3 }),
+      ground: floorBake(std({ map: atlas('floor'), color: '#d9d8cd', roughness: .58, metalness: .2 }), true),
+      road: floorBake(std({ map: asphalt(), roughness: .9 }), true),
       shell: std({ map: corrugated('#9b948c', 9), roughness: 0.85, side: DoubleSide }),
       steel: std({ color: '#a8aeb8', roughness: 0.35, metalness: 0.85 }),
-      dark: std({ color: '#343944', roughness: 0.6, metalness: 0.6 }),
-      rust: std({ color: '#7a4a35', roughness: 0.75, metalness: 0.4 }),
+      dark: std({ map: plate, color: '#b3bac4', roughness: .49, metalness: 0.6 }),
+      rust: std({ map: plate, color: '#ee865a', roughness: .65, metalness: 0.4 }),
       red: std({ color: '#a0362c', roughness: 0.6 }),
       pale: std({ color: '#cfc8bc', roughness: 0.7 }),
-      lamp: new MeshBasicMaterial({ color: '#ffc477', toneMapped: false, transparent: true }),
+      lamp: new MeshBasicMaterial({ color: '#dcd4b9', toneMapped: false, transparent: true }),
       beacon: new MeshBasicMaterial({ color: '#ff4b3a', toneMapped: false, transparent: true }),
       cyan: new MeshBasicMaterial({ color: '#47d7ff', toneMapped: false, fog: false, transparent: true }),
       guide: new MeshBasicMaterial({ color: '#47d7ff', toneMapped: false, fog: false, transparent: true }),
@@ -176,6 +178,7 @@ function MillHall({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
         {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <mesh key={`${sx}${sz}`} geometry={unit} material={m.guide} position={[x + sx * (w / 2), h, z + sz * (d / 2)]} scale={[0.14, 0.001, 0.14]} />))}
       </group>
       <group ref={roof}>
+        <Parts parts="Extract Monitor" shot={shot} />
       {Array.from({ length: bays }, (_, i) => {
         const bz = z - d / 2 + bayDepth * (i + 0.5)
         const tilt = Math.atan2(1.9, bayDepth)
@@ -202,6 +205,7 @@ function MillHall({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
       <mesh geometry={roofs.glazed} material={m.glass} position={[x, 6.6, z - d / 2 - 0.06]} scale={[1, 0.7, 1]} />
       {/* the near side: front wall, west end wall and annex, which retract together */}
       <group ref={front}>
+        <Parts parts="Portal" shot={shot} />
         <mesh geometry={body.long} material={m.wall} position={[x, h / 2, z + d / 2 - 0.2]} castShadow receiveShadow />
         <mesh geometry={body.end} material={m.wall} position={[x - w / 2 + 0.2, h / 2, z]} castShadow receiveShadow />
         <Instances items={ribs.filter((r) => r.p[2] > z)} material={m.dark} />
@@ -478,13 +482,70 @@ function Outline({ m }: { m: Materials }) {
   return <Instances items={lines} material={m.cyan} />
 }
 
-const HAZE = new Color('#253444')
-const DUSK = new Color('#121c2c')
-// The middle of the site and the desktop viewing distance the haze is tuned for.
-const CENTRE = new Vector3(-6, 3, -5)
-const VIEW = 129
+function YardLights({shot}:{shot?:RefObject<Shot>}) {
+  const lights=useMemo(()=>{
+    const points:number[]=[], pools:{p:V3;s:V3;r:V3}[]=[]
+    function add(x:number,y:number,z:number,size:number){
+      points.push(x,y,z)
+      pools.push({p:[x,.15,z],s:[size,size,1],r:[-Math.PI/2,0,0]})
+    }
+    for(let i=0;i<22;i++)add(-64+i*6.3,2.75,24,7)
+    for(let i=0;i<17;i++)add(-33+i*6,2.75,-37.5,7)
+    for(let x=-88;x<=88;x+=8)for(const z of [44,57])add(x,6.3,z,11)
+    for(let x=-175;x<=175;x+=6)for(const z of [-46,-76,-106,70])add(x,6.07,z,8)
+    for(const x of [-20,-2,17])add(x,3.19,9.02,7)
+    for(let x=-66;x<=68;x+=5.8)add(x,3.6,16.6,6)
+    for(let x=-26;x<=30;x+=7)add(x,4.3,8.69,8)
+    for(let x=-22;x<26;x+=4)add(x,1.5,9.4,6)
+    for(const x of [27,33,46,62])add(x,2,-12,10)
+    const map=puff()
+    const config={map,transparent:true,blending:AdditiveBlending,depthWrite:false,toneMapped:false} as const
+    const glow=new PointsMaterial({...config,color:'#ffc77c',fog:false,size:3.6})
+    const pool=new MeshBasicMaterial({...config,color:'#ff9039'})
+    const dots=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(points,3))
+    return {map,glow,pool,dots,pools,plane:new PlaneGeometry()}
+  },[])
+  useEffect(()=>()=>{lights.map.dispose();lights.pool.dispose();lights.glow.dispose();lights.plane.dispose();lights.dots.dispose()},[lights])
+  useFrame(()=>{
+    const level=.08*(1-(shot?.current.studio??0))
+    lights.pool.opacity=.54*level
+    lights.glow.opacity=.95*level
+  })
+  return <><points geometry={lights.dots} material={lights.glow} renderOrder={3}/><Instances items={lights.pools} geometry={lights.plane} material={lights.pool}/></>
+}
 
-/** Haze, light and surroundings: sunset over the campus, dissolving into the line view's studio. */
+function Valley({shot}:{shot?:RefObject<Shot>}) {
+  const {hills,trees,land,leaves,crowns}=useMemo(()=>{
+    const hills=new PlaneGeometry(1410,1410,195,195).rotateX(-Math.PI/2)
+    const pos=hills.attributes.position, colors:number[]=[], next=random(835), color=new Color()
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),z=pos.getZ(i),d=Math.max(Math.abs(x)-273,-z-243,z-94)
+      const rise=ramp(0,136,d)*(46+18*Math.sin(x*.043+z*.013)+11*Math.sin(z*.09)+8*Math.cos(x*.16+z*.08)+5*next())
+      pos.setY(i,d<0?-.6:rise+.14)
+      color.setHSL(.21+next()*.042,.21+next()*.17,.19+next()*.09)
+      colors.push(color.r,color.g,color.b)
+    }
+    hills.setAttribute('color',new Float32BufferAttribute(colors,3))
+    hills.computeVertexNormals()
+    const trees:{p:V3;s:V3}[]=[]
+    for(const [start,end,z,width] of [[-240,236,97,11],[-90,90,72.5,3.4],[-232,239,-246,12],[-221,218,-112,1.15],[-84,-55,13,1.3],[51,89,13,1.6]]){
+      for(let x=start;x<end;x+=.87){
+        const r=.68+next()*1.34
+        trees.push({p:[x,r*.71,z+(next()-.5)*width],s:[r,r*(.76+next()*.76),r*.94]})
+      }
+    }
+    const land=new MeshStandardMaterial({vertexColors:true,roughness:1,transparent:true})
+    const leaves=new MeshStandardMaterial({color:'#495e32',roughness:.93,transparent:true})
+    return {hills,trees,land,leaves,crowns:new IcosahedronGeometry(1,0)}
+  },[])
+  useFrame(()=>{land.opacity=leaves.opacity=1-ramp(.35,.85,shot?.current.studio??0)})
+  useEffect(()=>()=>{hills.dispose();land.dispose();leaves.dispose();crowns.dispose()},[land,leaves,hills,crowns])
+  return <><mesh geometry={hills} material={land}/><Instances items={trees} geometry={crowns} material={leaves} cast/></>
+}
+
+const HAZE = new Color('#c1d8e5')
+const DUSK = new Color('#121c2c')
+/** Haze, light and surroundings: daylight over the campus, dissolving into the line view's studio. */
 function Atmosphere({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
   const fog = useRef<FogExp2>(null)
   const sky = useRef<HemisphereLight>(null)
@@ -494,19 +555,22 @@ function Atmosphere({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
   const moved = useRef(0)
   useFrame(({ gl, scene, camera }) => {
     const { studio = 0, roof = 0, wall = 0 } = shot?.current ?? {}
+    const high = 1 - (shot?.current.campus ?? 1)
+    scene.background = studio === 0 ? HAZE : null
+    m.glass.emissiveIntensity = .31 + high * .06
     fog.current!.color.lerpColors(HAZE, DUSK, Math.min(1, studio * 1.8))
     // Portrait frames stand farther back: thin the haze to match, or the site turns black.
-    const haze = .0054 * Math.min(1, VIEW / camera.position.distanceTo(CENTRE))
+    const haze = Math.min(.0039, .48 / Math.max(1, camera.position.length()))
     fog.current!.density = haze + .0764 * studio * studio
-    sky.current!.intensity = 1.9 * (1 - studio)
-    sun.current!.intensity = 2.8 * (1 - studio)
-    cool.current!.intensity = 1.3 * (1 - studio)
-    lamps.current!.children.forEach((light) => ((light as PointLight).intensity = 45 * (1 - wall)))
+    sky.current!.intensity = (2.15 + .2 * high) * (1 - studio)
+    sun.current!.intensity = (3.9 + .35 * high) * (1 - studio)
+    cool.current!.intensity = 1.16 * (1 - studio)
+    lamps.current!.children.forEach((light) => ((light as PointLight).intensity = (8 + 2 * high) * (1 - wall)))
     const solid = 1 - ramp(0.55, 1, studio)
     for (const material of Object.values(m)) material.opacity = solid
-    m.cyan.opacity = .48 * (1 - Math.max(roof, studio))
+    m.cyan.opacity = .16 * (1 - high) * (1 - Math.max(roof, studio))
     m.guide.opacity = 1 - ramp(0.8, 1, roof)
-    scene.environmentIntensity = studio
+    scene.environmentIntensity = .88 + .12 * studio
     gl.toneMappingExposure = 1.3 - 0.3 * studio
     // Shadows are cached; redraw them only while something that casts them moves.
     if (moved.current !== roof + wall) {
@@ -517,24 +581,24 @@ function Atmosphere({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
   return (
     <>
       <fogExp2 ref={fog} attach="fog" args={['#0b1322', 0.0018]} />
-      <hemisphereLight ref={sky} args={['#a5baca', '#5b4634', 1.9]} />
+      <hemisphereLight ref={sky} args={['#e1f1ff', '#aca590', 1.9]} />
       <directionalLight
         ref={sun}
-        position={[-70, 46, 58]}
+        position={[-73, 88, 32]}
         intensity={2.8}
-        color="#ffe0b2"
+        color="#ffefd3"
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-85}
-        shadow-camera-right={85}
-        shadow-camera-top={70}
-        shadow-camera-bottom={-70}
+        shadow-camera-left={-146}
+        shadow-camera-right={146}
+        shadow-camera-top={125}
+        shadow-camera-bottom={-125}
         shadow-camera-near={20}
-        shadow-camera-far={220}
+        shadow-camera-far={345}
         shadow-bias={-0.0006}
         shadow-normalBias={0.04}
       />
-      <directionalLight ref={cool} position={[60, 40, -30]} intensity={1.3} color="#a2bad0" />
+      <directionalLight ref={cool} position={[60, 40, -30]} intensity={1.3} color="#9fcaff" />
       <group ref={lamps}>
         {[-16, 4, 22].map((x) => (
           <pointLight key={x} position={[x, 3, HSM.d / 2 + 3]} color="#ffab55" intensity={45} distance={17} />
@@ -562,21 +626,26 @@ export default function CampusScene({ animate, shot }: { animate: boolean; shot?
     <>
       <Atmosphere m={m} shot={shot} />
       <group ref={world}>
-        <Plate m={m} />
-        <mesh geometry={pad} material={m.ground} position={[3, -0.021, -5]} receiveShadow />
-        <MillHall m={m} shot={shot} />
-        {warehouses.map((block, i) => (
-          <Warehouse key={block.id} block={block} m={m} seed={i + 30} />
-        ))}
-        {coolingTowers.map((t) => (
-          <CoolingTower key={t.id} {...t} m={m} />
-        ))}
-        {chimneys.map((c) => (
-          <Chimney key={c.id} {...c} m={m} />
-        ))}
-        <Yard m={m} />
-        <Outline m={m} />
-        <Vapour animate={animate} shot={shot} />
+        <Bake site>
+          <Valley shot={shot} />
+          <Plate m={m} />
+          <YardLights shot={shot} />
+          <mesh geometry={pad} material={m.ground} position={[3, -0.021, -5]} receiveShadow />
+          <MillHall m={m} shot={shot} />
+          <Parts parts="Receiver Freight StackAccess Viaduct Annex" shot={shot} />
+          {warehouses.map((block, i) => (
+            <Warehouse key={block.id} block={block} m={m} seed={i + 30} />
+          ))}
+          {coolingTowers.map((t) => (
+            <CoolingTower key={t.id} {...t} m={m} />
+          ))}
+          {chimneys.map((c) => (
+            <Chimney key={c.id} {...c} m={m} />
+          ))}
+          <Yard m={m} />
+          <Outline m={m} />
+          <Vapour animate={animate} shot={shot} />
+        </Bake>
       </group>
     </>
   )

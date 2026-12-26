@@ -3,7 +3,8 @@
 // block the view from outside.
 import { useEffect, useMemo } from 'react'
 import { MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three'
-import { corrugated, glazing, random } from '../campus/textures.ts'
+import {atlas,floorBake} from '../daylight/Bake'
+import { random } from '../campus/textures.ts'
 import { stands } from './assets.ts'
 import { Box, Cyl, Repeated } from './Equipment'
 import { useF4Model } from './f4.ts'
@@ -21,19 +22,19 @@ const COLUMN_X = range(-L + 0.2, L - 0.2, (2 * L - 0.4) / 14)
 function useHallMaterials() {
   const materials = useMemo(() => {
     const std = (p: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ fog: false, ...p })
-    const sheet = corrugated('#3e4b58', 31)
-    sheet.repeat.set(29, 5)
-    const panes = glazing()
-    panes.repeat.set(6, 1)
+    const sheet = atlas('cladding')
+    sheet.repeat.set(16, 3)
+    const panes = atlas('glazing')
+    panes.repeat.set(16, .48)
     const floor = wetConcrete()
     // one slab tile per 16.75 units, as in the bays around it, whatever the hall measures
     floor.map.repeat.set((2 * L) / 16.75, (HALL.front - HALL.back) / 16.75)
     floor.roughness.repeat.copy(floor.map.repeat)
     return {
       wall: std({ map: sheet, roughness: 0.72, metalness: 0.4 }),
-      // the dusk sky seen through industrial glazing; the panes are warm, so the tint must be strongly blue
-      window: std({ map: panes, emissiveMap: panes, color: '#20242c', emissive: '#518aff', emissiveIntensity: .88, roughness: 0.25 }),
-      floor: std({ map: floor.map, roughnessMap: floor.roughness, roughness: 1, metalness: 0.09 }),
+      // Diffuse daylight through the clerestory windows.
+      window: std({ map: panes, emissiveMap: panes, color: '#20242c', emissive: '#d5f0ff', emissiveIntensity: 1.58, roughness: 0.25 }),
+      floor: floorBake(std({ map: floor.map, color: '#a1aaba', bumpMap: floor.map, bumpScale: .045, roughnessMap: floor.roughness, roughness: 1, metalness: 0.09 }), false),
       column: std({ color: '#3b424c', roughness: 0.55, metalness: 0.65 }),
       grate: std({ map: grating(), roughness: 0.6, metalness: 0.7 }),
       crane: std({ color: '#bc881c', roughness: 0.45, metalness: 0.4 }),

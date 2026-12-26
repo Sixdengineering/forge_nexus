@@ -1,3 +1,4 @@
+import {atlas} from '../daylight/Bake'
 import { HALL } from './hall.ts'
 // The shop continues past the process line. Batch static details by finish and
 // keep them out of picking, shadow casting and the campus exterior.
@@ -36,10 +37,11 @@ function bayBoards() {
 
 function shop() {
   const { box, add, cyl, finish } = batch()
-  const dark = new MeshStandardMaterial({ color: '#253441', roughness: .68, metalness: .46, fog: false })
-  const blue = new MeshStandardMaterial({ color: '#3c4a4e', roughness: .49, metalness: .38, fog: false })
-  const ivory = new MeshStandardMaterial({ color: '#797e7c', roughness: .62, metalness: .25, fog: false })
-  const glass = new MeshStandardMaterial({ color: '#273940', metalness: .68, roughness: .22, fog: false })
+  const plate = atlas('plate')
+  const dark = new MeshStandardMaterial({ map: plate, color: '#758492', roughness: .68, metalness: .46, fog: false })
+  const blue = new MeshStandardMaterial({ map: plate, color: '#a9b4b4', roughness: .49, metalness: .38, fog: false })
+  const ivory = new MeshStandardMaterial({ map: plate, color: '#dad8ca', roughness: .62, metalness: .25, fog: false })
+  const glass = new MeshStandardMaterial({ map: atlas('glazing'), emissiveMap: atlas('glazing'), emissive: '#cbe3f4', emissiveIntensity: .27, color: '#273940', metalness: .68, roughness: .22, fog: false })
   const white = new MeshBasicMaterial({ color: '#e2f5ff', fog: false, toneMapped: false })
   const shade = new MeshBasicMaterial({ color: '#171f27', fog: false })
   const signs = bayBoards()

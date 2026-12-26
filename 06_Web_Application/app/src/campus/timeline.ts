@@ -7,18 +7,17 @@ export const ramp = (from: number, to: number, value: number) => {
   return t * t * (3 - 2 * t)
 }
 
-/** Share of the scroll taken by the opening picture before the site's shot list begins. */
-export const HEAT = 0.2
+/** Share of the scroll taken by the aerial descent before the site's shot list begins. */
+export const LEAD = 0.2
 /** Scroll fraction to shot-list progress, and back. */
-export const toShot = (scroll: number) => Math.max(0, (scroll - HEAT) / (1 - HEAT))
-export const atShot = (shot: number) => HEAT + shot * (1 - HEAT)
-/** Scroll fractions where the four chapters rest: heat, site, campus, mill reveal. */
+export const toShot = (scroll: number) => (scroll - LEAD) / (1 - LEAD)
+export const atShot = (shot: number) => LEAD + shot * (1 - LEAD)
+/** Scroll fractions where the four chapters rest: steelworks, approach, campus, mill reveal. */
 export const CHAPTER_AT = [0, atShot(0.045), atShot(0.42), 1]
 
 export const timeline = (p: number) => ({
-  /** a short dissolve from the site picture to the campus seen from the same viewpoint */
-  photo: 1 - ramp(0.14, 0.2, p),
-  campus: ramp(0.11, 0.18, p),
+  arrival: ramp(-.25, .045, p),
+  campus: ramp(toShot(CHAPTER_AT[1]), toShot(CHAPTER_AT[2]), p),
   /** camera position along its path: campus, approach, reveal, line */
   travel: p,
   roof: ramp(0.55, 0.72, p),
