@@ -146,10 +146,9 @@ try {
   say(`      draw calls, normal overview: ${calls}`)
 
   const spin = async () => {
-    const a = await js('window.__marks()')
-    await sleep(120)
-    const b = await js('window.__marks()')
-    return a.map((m, i) => ({ ...m, turn: Math.sign(Math.atan2(Math.sin(b[i].angle - m.angle), Math.cos(b[i].angle - m.angle))) }))
+    // two frames apart: the last rollers turn more than half way round in a tenth of a second
+    const [a, b] = await js('new Promise((done) => requestAnimationFrame(() => { const a = window.__marks(); requestAnimationFrame(() => requestAnimationFrame(() => done([a, window.__marks()]))) }))')
+    return a.map((m, i) => ({ ...m, speed: b[i].speed, turn: Math.sign(Math.atan2(Math.sin(b[i].angle - m.angle), Math.cos(b[i].angle - m.angle))) }))
   }
   const descaler = () => js('window.__descaler()')
   const furnace = () => js('window.__furnace()')
@@ -162,24 +161,26 @@ try {
   const r1 = await js('window.__rough()')
   const drawn = await spin()
   const sprayEnd = await descaler()
-  check((await shafts()).map((v, i) => Math.sign(v - startShafts[i])).join() === '-1,-1,1,1,1,1', 'DC-01 mandrel, pinch and wrapper rolls turn together')
+  check((await shafts()).map((v, i) => Math.sign(v - startShafts[i])).join() === '-1,1,-1,1,1,1', 'the winding coiler: mandrel under the strip, pinch rolls either side of it, wrappers against the coil')
   check((await furnace())[0] > hot[0], 'furnace heat varies during production')
   check(wet[1] > 0 && wet[2] > 0 && (await cooling())[0] > wet[0], 'cooling water flows onto the strip')
   check(sprayEnd[0] > 0 && sprayEnd[1] !== sprayStart[1] &&
     sprayEnd[2] > sprayStart[2] && sprayEnd[3] > sprayStart[3], 'descaler sprays and both pinch rolls turn')
   const r2 = await js('window.__rough()')
-  check(r2.map((v, i) => Math.sign(v - r1[i])).join() === '1,-1,1,-1,1,-1',
-    'R1: driven rolls, backup rolls and both edger rolls turn in the strip direction')
+  // the second pass runs back, and every roll with it
+  const way = Math.sign((await js('window.__line().rough')).speed)
+  check(r2.map((v, i) => Math.sign(v - r1[i]) * way).join() === '1,-1,1,-1,1,-1',
+    `R1: driven rolls, backup rolls and both edger rolls turn with the bar (${way > 0 ? 'forward' : 'reverse'} pass)`)
   const want = { table: -1, backupLower: 1, workLower: -1, workUpper: 1, backupUpper: -1, coil: -1 }
   // 39 table rollers, four rougher marks and one coiler mark remain when the bank loads
   const onModel = await js("document.querySelector('.stage').dataset.f4 === 'model'")
-  // M4A.5 plant: 275 table rollers, four rougher marks and one coiler mark (stand rolls are checked below)
-  check(drawn.length === 280 && drawn.every((m) => m.turn === want[m.kind]), 'drawn marks turn correctly: work rolls counter-rotate, backups oppose them')
+  // table rollers from the charging table to the coilers, four rougher marks and one coiler mark
+  // (stand rolls are checked below); each roller runs with the piece on it, or idles
+  const wrong = drawn.filter((m) => Math.abs(m.speed) > 0.1 && m.turn !== want[m.kind] * Math.sign(m.speed))
+  check(drawn.length === 310 && drawn.filter((m) => Math.abs(m.speed) > 0.1).length > 150 && wrong.length === 0, `drawn marks turn correctly: rollers carry the steel along, work rolls counter-rotate, backups oppose them ${wrong.slice(0, 3).map((m) => m.kind + '@' + m.x.toFixed(0)).join()}`)
 
   if (onModel) {
-    const before = await js('window.__bank()')
-    await sleep(180)
-    const after = await js('window.__bank()')
+    const [before, after] = await js('new Promise((done) => requestAnimationFrame(() => { const a = window.__bank(); requestAnimationFrame(() => requestAnimationFrame(() => done([a, window.__bank()]))) }))')
     const turns = after.map((row, i) => row.map((angle, j) => {
       const delta = angle - before[i][j]
       return Math.atan2(Math.sin(delta), Math.cos(delta))
@@ -292,6 +293,8 @@ try {
   await scenario('offline')
   await advance(10)
   state = await sim()
+  // heavy machinery is braked, not switched off
+  await sleep(1500)
   check(state.alerts.join() === 'HSM-FM-F3:offline' && !state.running, `offline: only F3 flagged and line stopped (${state.alerts})`)
   const stopped = await js('window.__motion()')
   const residual = await furnace()

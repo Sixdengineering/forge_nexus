@@ -247,11 +247,11 @@ try {
     }
   }
   check(new Set(counts).size === 1, `12 entries and exits, geometry count steady after the first (${[...new Set(counts)]})`)
-  // M4A.6: the plant is kept for the way back through chapter 04, but must draw nothing meanwhile
-  await sleep(600)
-  const drawnAt = await js('window.__mill.info().frame')
-  await sleep(800)
-  check(!(await js('!!document.querySelector(".stage canvas")')) && (await js('window.__mill.info().frame')) === drawnAt, 'off the line view the plant stops drawing')
+  // the one world shows its outside on the home page; the mill behind its closed doors costs nothing
+  await until(`window.__mill.world().doors === 0`)
+  await sleep(300)
+  const away = await js('window.__mill.world()')
+  check(!(await js('!!document.querySelector(".stage canvas")')) && away.inner === 0 && away.outer > 0, `off the line view nothing of the plant is drawn (${away.inner} inside, ${away.outer} outside)`)
 
   // Touch: one finger orbits, two fingers pinch.
   await viewport(390, 844, true)

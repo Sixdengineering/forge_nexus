@@ -87,9 +87,10 @@ function Plant({ animate, quality, cutaway, crew, onReady }: { animate: boolean;
   // the plant can do without the stand's model or its people if they do not arrive
   const [late, setLate] = useState(false)
   useEffect(() => {
+    if (model) return
     const timer = window.setTimeout(() => setLate(true), 9000)
     return () => window.clearTimeout(timer)
-  }, [])
+  }, [model])
   const invalidate = useThree((state) => state.invalidate)
   const [bank, setBank] = useState<Bank>()
   const effects = useMemo(() => buildEffects(QUALITY[quality].particles), [quality])
@@ -175,11 +176,11 @@ function Plant({ animate, quality, cutaway, crew, onReady }: { animate: boolean;
 }
 
 // ---- picking ----
+const [geometry, material] = [new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ visible: false })]
 function HitBoxes({ selected, onSelect }: Pick<SceneProps, 'selected' | 'onSelect'>) {
   // Inside the finishing mill, a click picks the individual stand.
   const inFinishing = selected === 'HSM-FM-01' || isStand(selected)
   const gl = useThree((state) => state.gl)
-  const [geometry, material] = useMemo(() => [new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ visible: false })], [])
   const box = (id: EquipmentId, data: object) => {
     const p = PLACES[id]
     // a stand is clickable up to the cylinders on its crown, below the label

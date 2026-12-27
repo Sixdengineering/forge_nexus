@@ -18,7 +18,10 @@ export function Render({ quality, animate, warm, onWarm }: { quality: Quality; a
   useEffect(() => () => (post.dispose(), pass.dispose()), [post, pass])
   const gl = useThree((state) => state.gl)
   useEffect(() => {
-    if (QUALITY[quality].post) post.compile(gl)
+    if (!QUALITY[quality].post) return
+    // a tick later: an effect undone at once would throw away programs just begun
+    const timer = setTimeout(() => post.compile(gl))
+    return () => clearTimeout(timer)
   }, [post, gl, quality])
   const time = useRef(0)
   const since = useRef(0)

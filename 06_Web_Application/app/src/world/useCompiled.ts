@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { HalfFloatType, WebGLRenderTarget, type Camera, type Material, type Scene, type WebGLRenderer } from 'three'
 
 /** Compiles what is in the scene for the kind of buffer it will be drawn into. */
-export async function compile(gl: WebGLRenderer, scene: Scene, camera: Camera, offscreen: boolean) {
+export async function compile(gl: WebGLRenderer, scene: Scene, camera: Camera, offscreen: boolean, stopped = () => false) {
   const target = offscreen ? new WebGLRenderTarget(4, 4, { type: HalfFloatType }) : null
   const before = gl.getRenderTarget()
   gl.setRenderTarget(target)
@@ -13,7 +13,7 @@ export async function compile(gl: WebGLRenderer, scene: Scene, camera: Camera, o
   gl.setRenderTarget(before)
   const properties = gl.properties as { get: (m: Material) => { currentProgram?: { isReady: () => boolean } } }
   // a material thrown away meanwhile has no program and needs no waiting for
-  for (const end = performance.now() + 12000; waiting.size && performance.now() < end; ) {
+  for (const end = performance.now() + 12000; waiting.size && performance.now() < end && !stopped() && !gl.getContext().isContextLost(); ) {
     for (const material of waiting) if (properties.get(material).currentProgram?.isReady() ?? true) waiting.delete(material)
     await new Promise((resolve) => setTimeout(resolve, 12))
   }
@@ -33,8 +33,12 @@ export function useCompiled(wanted: boolean, offscreen: boolean) {
       setReady(true)
       invalidate()
     }
-    compile(gl, scene, camera, offscreen).then(finish, finish)
-    return () => void (gone = true)
+    // a tick later: an effect undone at once would throw away programs just begun
+    const timer = setTimeout(() => compile(gl, scene, camera, offscreen, () => gone).then(finish, finish))
+    return () => {
+      gone = true
+      clearTimeout(timer)
+    }
   }, [wanted]) // eslint-disable-line react-hooks/exhaustive-deps
   return ready
 }
