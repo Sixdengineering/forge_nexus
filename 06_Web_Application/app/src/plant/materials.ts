@@ -92,11 +92,80 @@ type Surface = {
   wear?: [string, number]
   /** how much dirt gathers near the floor */
   grime?: number
-  env?: number
+  bars?: boolean
 }
 
-function surface(noise: DataTexture, s: Surface) {
-  const material = new MeshStandardMaterial({ color: s.color, roughness: s.roughness, metalness: s.metalness, envMapIntensity: s.env ?? 1 })
+/** Every painted, cast and rolled surface of the plant. */
+const SURFACES = {
+  // machine paint: matt olive with chips down to dark primer and rust
+  green: { color: '#586548', roughness: 0.62, metalness: 0.18, tile: 5, tone: 0.28, wear: ['#3b2c1d', 0.85], grime: 0.75 },
+  greenDark: { color: '#3f4c34', roughness: 0.66, metalness: 0.2, tile: 4, tone: 0.24, wear: ['#2c2018', 0.7], grime: 0.7 },
+  // building steel
+  structure: { color: '#4b4e50', roughness: 0.56, metalness: 0.42, tile: 7, tone: 0.22, wear: ['#4a3426', 0.45], grime: 0.5 },
+  steel: { color: '#565a5f', roughness: 0.46, metalness: 0.82, tile: 3, tone: 0.24, rough: 0.3, wear: ['#4d3222', 0.55], grime: 0.5 },
+  brushed: { color: '#9aa0a6', roughness: 0.32, metalness: 0.95, tile: 2.2, tone: 0.14, rough: 0.3, bump: 0.35, grime: 0.2 },
+  chrome: { color: '#d5dade', roughness: 0.12, metalness: 1, tile: 2, tone: 0.05, rough: 0.08, bump: 0.05, grime: 0 },
+  oxidized: { color: '#6b4632', roughness: 0.74, metalness: 0.45, tile: 2.5, tone: 0.45, wear: ['#2b2320', 0.8], grime: 0.45 },
+  castIron: { color: '#33302c', roughness: 0.68, metalness: 0.55, tile: 2, tone: 0.3, bump: 1.1, wear: ['#4a3022', 0.6], grime: 0.5 },
+  galvanized: { color: '#9da3a6', roughness: 0.5, metalness: 0.75, tile: 3, tone: 0.2, wear: ['#6d6a63', 0.5], grime: 0.4 },
+  yellow: { color: '#c99a16', roughness: 0.55, metalness: 0.15, tile: 3, tone: 0.22, wear: ['#4b3414', 0.75], grime: 0.4 },
+  craneYellow: { color: '#c28f12', roughness: 0.52, metalness: 0.25, tile: 9, tone: 0.26, wear: ['#5a3b16', 0.6], grime: 0.15 },
+  cladding: { color: '#7f8785', roughness: 0.66, metalness: 0.3, tile: 11, tone: 0.26, wear: ['#57473a', 0.4], grime: 0.55 },
+  duct: { color: '#a8aeb1', roughness: 0.55, metalness: 0.6, tile: 3, tone: 0.2, wear: ['#77685a', 0.55], grime: 0.3 },
+  refractory: { color: '#8b8d8c', roughness: 0.66, metalness: 0.45, tile: 4, tone: 0.3, wear: ['#4e3b2d', 0.75], grime: 0.6 },
+  concrete: { color: '#8a8882', roughness: 0.9, metalness: 0.02, tile: 4, tone: 0.3, bump: 1.4, wear: ['#6a675f', 0.6], grime: 0.6 },
+  rubber: { color: '#141416', roughness: 0.78, metalness: 0.05, tile: 1.5, tone: 0.2, grime: 0.2 },
+  bluePaint: { color: '#2b5a78', roughness: 0.55, metalness: 0.2, tile: 3, tone: 0.2, wear: ['#2a1f18', 0.6], grime: 0.5 },
+  redPaint: { color: '#8e2f24', roughness: 0.55, metalness: 0.2, tile: 3, tone: 0.2, wear: ['#2a1f18', 0.6], grime: 0.4 },
+  panel: { color: '#a7aca9', roughness: 0.5, metalness: 0.12, tile: 1.4, tone: 0.1, wear: ['#4c4f50', 0.4], grime: 0.22 },
+  white: { color: '#dedcd2', roughness: 0.5, metalness: 0.05, tile: 1.5, tone: 0.08, grime: 0.05 },
+  drain: { color: '#17181a', roughness: 0.6, metalness: 0.7, tile: 1, grime: 0 },
+  // black and yellow warning bars
+  hazard: { color: '#c6940f', roughness: 0.62, metalness: 0.05, tile: 2, tone: 0.2, wear: ['#3a352c', 0.8], grime: 0.4, bars: true },
+} satisfies Record<string, Surface>
+export type SurfaceKey = keyof typeof SURFACES
+
+/** Where a surface stands in the shared material's table. Parts of many surfaces are drawn as
+ * one mesh: each vertex carries this number and the shader looks the rest up. Sheeting stays
+ * apart, since it casts no shadow. */
+export const toneOf = (key: string) => (key === 'cladding' ? -1 : Object.keys(SURFACES).indexOf(key))
+
+function tableOf() {
+  const c = new Color()
+  return Object.values(SURFACES as Record<string, Surface>).flatMap((s) => {
+    const base = c.set(s.color).toArray()
+    const wear = c.set(s.wear?.[0] ?? '#3a2a20').toArray()
+    return [
+      new Vector4(...(base as [number, number, number]), s.roughness),
+      new Vector4(...(wear as [number, number, number]), s.metalness),
+      new Vector4(1 / (s.tile ?? 4), s.tone ?? 0.18, s.rough ?? 0.22, s.bump ?? 0.5),
+      new Vector4(s.wear?.[1] ?? 0, s.grime ?? 0.35, s.bars ? 1 : 0, 0),
+    ]
+  })
+}
+
+const LOOKUP = `
+        int row = int(vTone + .5) * 4;
+        diffuseColor.rgb = table[row].rgb;
+        madeRough = table[row].a;
+        wearColor = table[row + 1].rgb;
+        madeMetal = table[row + 1].a;
+        detailScale = table[row + 2].x;
+        detailAmount = table[row + 2].yzw;
+        wearAmount = table[row + 3].x;
+        grime = table[row + 3].y;
+        if (table[row + 3].z > 0.) {
+          float lie = (vOwnAt.x + vOwnAt.y + vOwnAt.z) * 1.9;
+          float soft = max(fwidth(lie), 1e-4);
+          float bar = abs(fract(lie) - .5) * 2.;
+          diffuseColor.rgb = mix(vec3(.012), diffuseColor.rgb, mix(smoothstep(.5 - soft, .5 + soft, bar), .5, smoothstep(.4, 1., soft)));
+        }`
+
+/** One surface, or with none given the material that holds them all. */
+function surface(noise: DataTexture, only?: Surface) {
+  const s: Surface = only ?? { color: '#ffffff', roughness: 1, metalness: 1 }
+  const table = only ? null : tableOf()
+  const material = new MeshStandardMaterial({ color: s.color, roughness: s.roughness, metalness: s.metalness })
   const uniforms = {
     detail: { value: noise },
     relief: { value: surfaceDetail().relief },
@@ -106,11 +175,13 @@ function surface(noise: DataTexture, s: Surface) {
     wearAmount: { value: s.wear?.[1] ?? 0 },
     grime: { value: s.grime ?? 0.35 },
   }
+  const varied = table ? 'varying float vTone;\n' : ''
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms)
-    shader.vertexShader = 'attribute vec4 rim; varying vec4 vRim; varying vec3 vWorldAt; varying vec3 vWorldNormal; varying vec3 vOwnAt; varying vec3 vOwnNormal;\n' + shader.vertexShader.replace(
+    Object.assign(shader.uniforms, table ? { detail: uniforms.detail, relief: uniforms.relief, table: { value: table } } : uniforms)
+    shader.vertexShader = varied + (table ? 'attribute float tone;\n' : '') + 'attribute vec4 rim; varying vec4 vRim; varying vec3 vWorldAt; varying vec3 vWorldNormal; varying vec3 vOwnAt; varying vec3 vOwnNormal;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
       `#include <project_vertex>
+      ${table ? 'vTone = tone;' : ''}
       vRim = rim * .005;
       vec4 at = vec4(transformed, 1.);
       vec3 n = objectNormal;
@@ -125,9 +196,9 @@ function surface(noise: DataTexture, s: Surface) {
       vWorldAt = (modelMatrix * at).xyz;
       vWorldNormal = normalize(mat3(modelMatrix) * n);`,
     )
-    shader.fragmentShader = `varying vec4 vRim; varying vec3 vWorldAt; varying vec3 vWorldNormal; varying vec3 vOwnAt; varying vec3 vOwnNormal;
-      uniform sampler2D detail; uniform sampler2D relief; uniform float detailScale; uniform vec3 detailAmount;
-      uniform vec3 wearColor; uniform float wearAmount; uniform float grime;
+    shader.fragmentShader = varied + `varying vec4 vRim; varying vec3 vWorldAt; varying vec3 vWorldNormal; varying vec3 vOwnAt; varying vec3 vOwnNormal;
+      uniform sampler2D detail; uniform sampler2D relief;
+      ${table ? `uniform vec4 table[${table.length}]; float detailScale; vec3 detailAmount; vec3 wearColor; float wearAmount; float grime; float madeRough; float madeMetal;` : 'uniform float detailScale; uniform vec3 detailAmount; uniform vec3 wearColor; uniform float wearAmount; uniform float grime;'}
       vec3 facing;
       // mapped from the sides a face looks towards: most faces need a single look-up
       vec4 mapped(sampler2D t, vec3 p) {
@@ -140,6 +211,7 @@ function surface(noise: DataTexture, s: Surface) {
       }
     ` + shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
+        ${table ? LOOKUP : ''}
         vec3 own = normalize(vOwnNormal);
         facing = max(pow(abs(own), vec3(6.)) - .03, 0.);
         facing /= facing.x + facing.y + facing.z;
@@ -164,8 +236,10 @@ function surface(noise: DataTexture, s: Surface) {
         float low = exp(-max(vWorldAt.y, 0.) * .85) * grime;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.028, .022, .017), low * (.35 + grain.r * .6) * step(.001, grime));`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        ${table ? 'roughnessFactor = madeRough;' : ''}
         roughnessFactor = clamp(roughnessFactor + (grain.g - .5) * detailAmount.y * 2. + worn * .25 + low * .3, .08, 1.);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        ${table ? 'metalnessFactor = madeMetal;' : ''}
         metalnessFactor *= 1. - worn * .5 - low * .5;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
@@ -186,7 +260,7 @@ function surface(noise: DataTexture, s: Surface) {
           }
         }`)
   }
-  material.customProgramCacheKey = () => 'plantSurface'
+  material.customProgramCacheKey = () => (table ? 'plantPaint' : 'plantSurface')
   hallLight(material)
   return material
 }
@@ -261,17 +335,6 @@ function patchTexture() {
   })
 }
 
-function stripes() {
-  return canvas(64, 64, (g) => {
-    g.fillStyle = '#c6940f'
-    g.fillRect(0, 0, 64, 64)
-    g.fillStyle = '#1b1a17'
-    for (const x of [-64, 0, 64]) {
-      g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 32, 64); g.lineTo(x + 96, 0); g.lineTo(x + 64, 0); g.fill()
-    }
-  })
-}
-
 export function plate(text: string, background = '#1d2622', ink = '#e8e4d4', ratio = 2) {
   const h = 128
   const map = canvas(h * ratio, h, (g) => {
@@ -291,7 +354,7 @@ export function plate(text: string, background = '#1d2622', ink = '#e8e4d4', rat
 
 function build() {
   const noise = surfaceDetail().detail
-  const s = (options: Surface) => surface(noise, options)
+  const separate = Object.fromEntries(Object.entries(SURFACES as Record<string, Surface>).map(([key, s]) => [key, surface(noise, s)])) as Record<SurfaceKey, MeshStandardMaterial>
   const glow = (color: string, intensity = 1) => {
     const m = new MeshBasicMaterial({ color, toneMapped: false })
     m.color.multiplyScalar(intensity)
@@ -350,34 +413,12 @@ function build() {
   hallLight(floor)
   return {
     noise,
-    // machine paint: matt olive with chips down to dark primer and rust
-    green: s({ color: '#586548', roughness: 0.62, metalness: 0.18, tile: 5, tone: 0.28, wear: ['#3b2c1d', 0.85], grime: 0.75 }),
-    greenDark: s({ color: '#3f4c34', roughness: 0.66, metalness: 0.2, tile: 4, tone: 0.24, wear: ['#2c2018', 0.7], grime: 0.7 }),
-    // building steel
-    structure: s({ color: '#4b4e50', roughness: 0.56, metalness: 0.42, tile: 7, tone: 0.22, wear: ['#4a3426', 0.45], grime: 0.5 }),
-    steel: s({ color: '#565a5f', roughness: 0.46, metalness: 0.82, tile: 3, tone: 0.24, rough: 0.3, wear: ['#4d3222', 0.55], grime: 0.5 }),
-    brushed: s({ color: '#9aa0a6', roughness: 0.32, metalness: 0.95, tile: 2.2, tone: 0.14, rough: 0.3, bump: 0.35, grime: 0.2 }),
-    chrome: s({ color: '#d5dade', roughness: 0.12, metalness: 1, tile: 2, tone: 0.05, rough: 0.08, bump: 0.05, grime: 0, env: 1.3 }),
-    oxidized: s({ color: '#6b4632', roughness: 0.74, metalness: 0.45, tile: 2.5, tone: 0.45, wear: ['#2b2320', 0.8], grime: 0.45 }),
-    castIron: s({ color: '#33302c', roughness: 0.68, metalness: 0.55, tile: 2, tone: 0.3, bump: 1.1, wear: ['#4a3022', 0.6], grime: 0.5 }),
-    galvanized: s({ color: '#9da3a6', roughness: 0.5, metalness: 0.75, tile: 3, tone: 0.2, wear: ['#6d6a63', 0.5], grime: 0.4 }),
-    yellow: s({ color: '#c99a16', roughness: 0.55, metalness: 0.15, tile: 3, tone: 0.22, wear: ['#4b3414', 0.75], grime: 0.4 }),
-    craneYellow: s({ color: '#c28f12', roughness: 0.52, metalness: 0.25, tile: 9, tone: 0.26, wear: ['#5a3b16', 0.6], grime: 0.15 }),
-    cladding: s({ color: '#7f8785', roughness: 0.66, metalness: 0.3, tile: 11, tone: 0.26, wear: ['#57473a', 0.4], grime: 0.55 }),
-    duct: s({ color: '#a8aeb1', roughness: 0.55, metalness: 0.6, tile: 3, tone: 0.2, wear: ['#77685a', 0.55], grime: 0.3 }),
-    refractory: s({ color: '#8b8d8c', roughness: 0.66, metalness: 0.45, tile: 4, tone: 0.3, wear: ['#4e3b2d', 0.75], grime: 0.6 }),
-    concrete: s({ color: '#8a8882', roughness: 0.9, metalness: 0.02, tile: 4, tone: 0.3, bump: 1.4, wear: ['#6a675f', 0.6], grime: 0.6 }),
-    rubber: s({ color: '#141416', roughness: 0.78, metalness: 0.05, tile: 1.5, tone: 0.2, grime: 0.2 }),
-    bluePaint: s({ color: '#2b5a78', roughness: 0.55, metalness: 0.2, tile: 3, tone: 0.2, wear: ['#2a1f18', 0.6], grime: 0.5 }),
-    redPaint: s({ color: '#8e2f24', roughness: 0.55, metalness: 0.2, tile: 3, tone: 0.2, wear: ['#2a1f18', 0.6], grime: 0.4 }),
-    panel: s({ color: '#a7aca9', roughness: 0.5, metalness: 0.12, tile: 1.4, tone: 0.1, wear: ['#4c4f50', 0.4], grime: 0.22 }),
-    white: s({ color: '#dedcd2', roughness: 0.5, metalness: 0.05, tile: 1.5, tone: 0.08, grime: 0.05 }),
+    ...separate,
+    paint: surface(noise),
     glass: new MeshStandardMaterial({ color: '#8fb4c6', roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.45 }),
     floor,
     lane: decal({ color: '#bd9223', opacity: 0.82, roughness: 0.7 }),
-    hazard: decal({ map: stripes(), opacity: 0.9 }),
     damp: decal({ map: patchTexture(), opacity: 0.6, roughness: 0.14, metalness: 0.3 }),
-    drain: s({ color: '#17181a', roughness: 0.6, metalness: 0.7, tile: 1, grime: 0 }),
     // lit things
     window: glazing('#9dbcda', 0.92),
     windowDim: glazing('#6e8aa6', 0.7),
@@ -391,7 +432,7 @@ function build() {
 }
 
 export type Materials = ReturnType<typeof build>
-export type MaterialKey = Exclude<keyof Materials, 'noise' | 'double'>
+export type MaterialKey = Exclude<keyof Materials, 'noise' | 'double' | 'paint'>
 
 let library: Materials | undefined
 /** Built once and kept: the canvas frees its GPU copies on leaving. */

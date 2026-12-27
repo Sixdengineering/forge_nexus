@@ -49,8 +49,8 @@ function bridge({ label }: Job) {
     kit.box('lamp', [0, y - 1.23, z], [0.42, 0.05, 0.42])
   }
   for (const s of [-1, 1]) {
-    const sign = new Mesh(new PlaneGeometry(5, 1.25), plate(label, 'none', '#1d1a12', 4))
-    sign.position.set(s * 2.09, y - 0.05, 4)
+    const sign = new Mesh(new PlaneGeometry(5, 1.25), plate(label, '#15181b', '#f2cf4a', 4))
+    sign.position.set(s * 2.14, y - 0.05, 4)
     sign.rotation.y = (s * Math.PI) / 2
     kit.mesh(sign)
   }

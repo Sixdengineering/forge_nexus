@@ -56,6 +56,7 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
     const { sight } = world
     // the air and the fans never stop
     const drop = [s.land.land, s.land.roads, s.land.marks, s.buildings, s.works].map((root) => sight.add(root, false))
+    s.trees.root.userData.still = true
     drop.push(sight.group(s.trees.root, false), sight.group(s.motion.root, false), sight.group(s.sky.mesh, false))
     s.trees.leaves.envMap = world.skyLight
     world.stale.near = world.stale.far = true

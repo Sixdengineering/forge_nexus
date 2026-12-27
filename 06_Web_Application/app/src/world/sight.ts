@@ -12,6 +12,13 @@ export function createSight() {
   const parts = new Map<Object3D, Part>()
   const fine = new Map<Object3D, Fine>()
   const whole = new Map<Object3D, boolean>()
+  // meshes of those groups left out for now because the doorway does not show them
+  const unseen: Mesh[] = []
+  const reveal = () => {
+    for (const mesh of unseen) mesh.layers.enable(0)
+    unseen.length = 0
+  }
+  const ball = new Sphere()
   const [x0, x1] = [ENTRANCE.x - ENTRANCE.width / 2 - 1, ENTRANCE.x + ENTRANCE.width / 2 + 1]
   const corners = [new Vector3(x0, -0.5, ENTRANCE.z), new Vector3(x1, -0.5, ENTRANCE.z), new Vector3(x1, ENTRANCE.height + 1, ENTRANCE.z), new Vector3(x0, ENTRANCE.height + 1, ENTRANCE.z)]
   const doorway = new Box3().setFromPoints(corners)
@@ -63,10 +70,12 @@ export function createSight() {
       whole.set(node, inner)
       return () => void whole.delete(node)
     },
-    /** Everything on, for drawing shadow maps: `inner` and `outer` say which side matters. */
-    all(inner: boolean, outer: boolean) {
+    /** Everything on, for drawing shadow maps: `inner` and `outer` say which side matters.
+     * Things that move are left out when their shadows would not be kept up to date. */
+    all(inner: boolean, outer: boolean, moving = true) {
+      reveal()
       for (const p of parts.values()) p.node.visible = p.inner ? inner : outer || p.node.name.startsWith('skin')
-      for (const [node, isInner] of whole) node.visible = isInner ? inner : outer
+      for (const [node, isInner] of whole) node.visible = (isInner ? inner : outer) && (moving || !!node.userData.still)
       for (const f of fine.values()) f.node.visible = true
     },
     /** Shows the interior's groups only, to have their materials made ready. */
@@ -100,7 +109,22 @@ export function createSight() {
         p.node.visible = show
         if (show) count[p.inner ? 'inner' : 'outer']++
       }
-      for (const [node, inner] of whole) node.visible = inner === inside || cut || through
+      reveal()
+      for (const [node, inner] of whole) {
+        const here = inner === inside || cut
+        node.visible = here || through
+        if (here || !through || close) continue
+        // these move, so where they are is worked out now
+        node.traverseVisible((child) => {
+          if (!(child instanceof Mesh)) return
+          const own = (child as unknown as { boundingSphere?: Sphere | null }).boundingSphere
+          if (!own && !child.geometry.boundingSphere) child.geometry.computeBoundingSphere()
+          ball.copy(own ?? child.geometry.boundingSphere!).applyMatrix4(child.matrixWorld)
+          if (!planes.some((plane) => plane.distanceToPoint(ball.center) < -ball.radius)) return
+          child.layers.disable(0)
+          unseen.push(child)
+        })
+      }
       for (const f of fine.values()) f.node.visible = eye.distanceTo(f.sphere.center) - f.sphere.radius < f.far * reach
     },
   }

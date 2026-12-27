@@ -37,10 +37,9 @@ function coil() {
   kit.add('steel', new CylinderGeometry(1, 1, 1.7, 24, 1, true).toNonIndexed(), turn)
   kit.add('castIron', new CylinderGeometry(0.4, 0.4, 1.7, 14, 1, true).toNonIndexed(), turn)
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 6; i++) {
-      const inner = 0.4 + i * 0.1
-      const face = new RingGeometry(inner, inner + 0.1, 24).toNonIndexed()
-      kit.add(i === 5 ? 'brushed' : i % 2 ? 'oxidized' : 'steel', face, compose([s * 0.85, 0, 0], undefined).makeRotationY((s * Math.PI) / 2).setPosition(s * 0.85, 0, 0))
+    for (const [i, [inner, outer]] of [[0.4, 0.62], [0.62, 0.9], [0.9, 1]].entries()) {
+      const face = new RingGeometry(inner, outer, 24).toNonIndexed()
+      kit.add(i === 2 ? 'brushed' : i % 2 ? 'oxidized' : 'steel', face, compose([s * 0.85, 0, 0], undefined).makeRotationY((s * Math.PI) / 2).setPosition(s * 0.85, 0, 0))
     }
   }
   for (const x of [-0.45, 0.45]) kit.add('galvanized', new CylinderGeometry(1.012, 1.012, 0.05, 24, 1, true).toNonIndexed(), compose([x, 0, 0], undefined).makeRotationZ(Math.PI / 2).setPosition(x, 0, 0))
@@ -283,7 +282,9 @@ export function buildYard() {
       cradles.box('greenDark', [x, 0.12, z], [1.9, 0.24, 1.9])
     }
   }
-  root.add(scatter(coil(), coils), cradles.build('cradles'))
+  // the two sides of the aisle are left out of the picture separately
+  const one = coil()
+  root.add(...[coils.filter((m) => m.elements[14] < 12), coils.filter((m) => m.elements[14] >= 12)].map((side) => scatter(one, side)), cradles.build('cradles'))
 
   return root
 }

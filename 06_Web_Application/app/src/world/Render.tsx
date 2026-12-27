@@ -3,7 +3,7 @@
 // that nothing stalls when they open.
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
-import { Mesh, PerspectiveCamera, Vector3, WebGLRenderTarget, type WebGLRenderer } from 'three'
+import { Frustum, Matrix4, Mesh, PerspectiveCamera, Sphere, Vector3, WebGLRenderTarget, type WebGLRenderer } from 'three'
 import { createFocusPass } from '../mill/focusPass.ts'
 import { createPost } from '../plant/post.ts'
 import { QUALITY, type Quality } from '../plant/quality.ts'
@@ -88,7 +88,7 @@ export function Render({ quality, animate, warm, onWarm }: { quality: Quality; a
         if (!world.stale[which] || !light) continue
         world.stale[which] = false
         light.shadow.needsUpdate = true
-        world.sight.all(which === 'near' && inside, which === 'far' || !inside || world.cut)
+        world.sight.all(which === 'near' && inside, which === 'far' || !inside || world.cut, look.moving > 0 && which === 'near')
         gl.setRenderTarget(blind.target)
         gl.render(scene, blind.camera)
       }
@@ -151,6 +151,8 @@ export function Probe({ renders }: { renders: RefObject<number> }) {
       // local tooling only
       ...(import.meta.env.DEV && {
         scene,
+        /** whether a sphere is within the view */
+        sees: (at: [number, number, number], radius: number) => new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(new Sphere(new Vector3(...at), radius)),
         scale: async () => {
           const [{ scaleReference }, { PLACES }] = await Promise.all([import('../plant/scaleReference.ts'), import('../plant/layout.ts')])
           const shown = scene.getObjectByName('scale-reference')

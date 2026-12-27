@@ -1,13 +1,13 @@
-// A small construction kit: parts are placed in metres and merged into one mesh per material,
-// so a whole machine costs a handful of draw calls. Also the recurring industrial pieces
+// A small construction kit: parts are placed in metres and merged. All painted and steel parts
+// share one mesh, so a whole machine costs a handful of draw calls. Also the recurring industrial pieces
 // (railings, stairs, platforms, pipe runs, motors, cylinders).
 import {
   BoxGeometry, BufferGeometry, CatmullRomCurve3, CylinderGeometry, Euler, Group, InstancedMesh, Matrix4, Mesh,
-  Int16BufferAttribute, Quaternion, TorusGeometry, TubeGeometry, Vector3,
+  Int16BufferAttribute, Uint8BufferAttribute, Quaternion, TorusGeometry, TubeGeometry, Vector3,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { materials, type MaterialKey } from './materials.ts'
+import { materials, toneOf, type MaterialKey } from './materials.ts'
 
 export type V3 = [number, number, number]
 
@@ -111,7 +111,7 @@ export class Kit {
 
   ring(key: MaterialKey, at: V3, r: number, thickness: number, axis: 'x' | 'y' | 'z' = 'y') {
     const turn = axis === 'y' ? new Euler(Math.PI / 2, 0, 0) : axis === 'x' ? new Euler(0, Math.PI / 2, 0) : new Euler()
-    this.add(key, cached(`t${r},${thickness}`, () => new TorusGeometry(r, thickness, 8, 36)), compose(at, turn))
+    this.add(key, cached(`t${r},${thickness}`, () => new TorusGeometry(r, thickness, r > 1.2 ? 8 : 6, r > 1.2 ? 40 : 26)), compose(at, turn))
   }
 
   /** Many identical parts, drawn as instances. */
@@ -133,13 +133,31 @@ export class Kit {
     const library = materials()
     const group = new Group()
     group.name = name
+    // small runs of a repeated part are merged like the rest; long ones stay instanced
+    const batches = new Map<BufferGeometry, Map<MaterialKey, Matrix4[]>>()
+    for (const { shape, key, at } of this.repeats) {
+      const triangles = (shape.getAttribute('position').count / 3) * at.length
+      if (toneOf(key) >= 0 && triangles < 5000) for (const m of at) this.add(key, shape, m)
+      else {
+        const same = batches.get(shape) ?? new Map<MaterialKey, Matrix4[]>()
+        same.set(key, [...(same.get(key) ?? []), ...at])
+        batches.set(shape, same)
+      }
+    }
+    const painted: BufferGeometry[] = []
     for (const [key, list] of this.parts) {
+      const tone = toneOf(key)
+      if (tone < 0) continue
+      for (const g of list) painted.push(g.setAttribute('tone', new Uint8BufferAttribute(new Uint8Array(g.getAttribute('position').count).fill(tone), 1)))
+      this.parts.delete(key)
+    }
+    for (const [key, list] of [...this.parts, ...(painted.length ? [['paint', painted] as const] : [])]) {
       const merged = mergeGeometries(list)!
       for (const g of list) g.dispose()
       merged.computeBoundingSphere()
       group.add(Object.assign(new Mesh(merged, library[key]), { name: key }))
     }
-    for (const { shape, key, at } of this.repeats) {
+    for (const [shape, same] of batches) for (const [key, at] of same) {
       const batch = new InstancedMesh(shape, library[key], at.length)
       at.forEach((m, i) => batch.setMatrixAt(i, m))
       batch.computeBoundingSphere()
