@@ -141,7 +141,8 @@ try {
   }
   const calls = async () => {
     await sleep(250)
-    return js('window.__mill.info().calls')
+    // the leanest of thirty frames: some frames also redraw the moving shadows
+    return js('new Promise((done) => { let n = 0, least = Infinity; const next = () => { least = Math.min(least, window.__mill.info().calls); ++n < 30 ? requestAnimationFrame(next) : done(least) }; requestAnimationFrame(next) })')
   }
   const escape = async () => {
     for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })

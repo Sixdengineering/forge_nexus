@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M4A.6 built and verified (2026-12-27), committed locally, NOT pushed. M3M to M4A.5 also local only. No further milestone started.
-Next action: owner reviews M4A.6; push only on approval.
-Pending: review and push approval for M3M to M4A.6; line suite freeze (cause unknown); ordinary laptop and phone performance (about 780 draw calls and 1.3 million triangles in the overview); project licensing.
+Current gate: M4A.7 built (2026-12-27), committed locally, NOT pushed. M3M to M4A.6 also local only. No further milestone started.
+Next action: owner reviews M4A.7; push only on approval.
+Pending: push approval for M3M to M4A.7; rerun of three corrected or failed suites; Performance and Ultra timings; integrated-graphics laptop and real phone; project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -167,3 +167,7 @@ The line view is now a 600 x 72 m metre-scale plant (app/src/plant) with cranes,
 
 ## M4A.6 — 2026-12-27
 Chapter 04 and the line view now share one plant and one canvas: the journey enters through a door on the campus building and control is taken with no change of picture (0.00 px drift). New lighting, contact shading, bloom and grade; denser plant and zone signs; rigged steelworkers that walk and work. The compact interior was removed. All suites pass. Balanced frame cost about +10 % in the overview. See 08_Checkpoints/M4A6_2026-12-27/CHECKPOINT.md.
+
+## M4A.7 — 2026-12-27
+The homepage and the line view are one true-scale world: the steelworks stands round the 600 x 72 m hall and the camera enters through a real door. No vehicles; tracked slabs, strip and coils; working cranes; Blender-made workers. Exterior was complete in all 57 fresh loads. Balanced overview 2.81 to 1.63 ms per frame, 780 to 309 draw calls (RTX 5080).
+Unit 67/67, simulation UI 123/123, line 75/75, inspection 27/27. Failed: smoke 47/51, interface 128/129, journey 55/56; causes and what was not rerun are in 08_Checkpoints/M4A7_2026-12-27/CHECKPOINT.md.
