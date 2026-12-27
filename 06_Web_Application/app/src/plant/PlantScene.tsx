@@ -20,13 +20,18 @@ import { simStore } from '../sim/store.ts'
 import { alertKey, useSim } from '../sim/useSim.ts'
 import type { Layers } from '../ui/Toolbar'
 import type { Rect } from '../ui/useFrameInsets'
-import { bearingFace, bearingPose, elevatedPose, focusPose, inspectPose, viewPose, type Pose } from './camera.ts'
+import { bearingFace, bearingPose, elevatedPose, focusPose, inspectPose, journeyShot, viewPose, type Pose } from './camera.ts'
+import { drive } from './stage.ts'
 import type { View } from './views.ts'
 import { buildEffects } from './effects.ts'
 import { buildFinishing, type Bank } from './finishing.ts'
 import { buildHall } from './hall.ts'
 import { clampInside, PLACES, step, WALK, walkable } from './layout.ts'
-import { materials } from './materials.ts'
+import { lighting, materials } from './materials.ts'
+import { occlusionMap } from './occlusionMap.ts'
+import { createPost } from './post.ts'
+import { plantClock } from './clock.ts'
+import { buildCrew } from './workers.ts'
 import { buildProcess } from './process.ts'
 import { QUALITY, type Quality } from './quality.ts'
 import { buildYard } from './yard.ts'
@@ -34,6 +39,8 @@ import { buildYard } from './yard.ts'
 const F4 = 'HSM-FM-F4'
 
 export type SceneProps = {
+  /** shown in the journey: scroll drives the camera, nothing is interactive */
+  journey: boolean
   /** presentation view, 0 when off */
   shot: number
   view: View
@@ -112,16 +119,21 @@ function Plant({ animate, quality, cutaway }: { animate: boolean; quality: Quali
   const gl = useThree((state) => state.gl)
   const invalidate = useThree((state) => state.invalidate)
   const [bank, setBank] = useState<Bank>()
+  const crew = useMemo(buildCrew, [])
+  useEffect(() => () => crew.dispose(), [crew])
   const effects = useMemo(() => buildEffects(QUALITY[quality].particles, QUALITY[quality].shafts), [quality])
   useEffect(() => () => effects.dispose(), [effects])
   useEffect(() => {
     const next = buildFinishing(model ?? simpleStand())
     setBank(next)
+    const shade = occlusionMap([process.root, yard, next.root])
+    lighting.occlusion.value = shade
     return () => {
+      shade.dispose()
       release(next.root)
       next.dispose()
     }
-  }, [model])
+  }, [model, process, yard])
   useEffect(
     () => () => {
       for (const root of [hall.shell, hall.front, hall.roof, hall.cranes, yard, process.root]) release(root)
@@ -147,16 +159,18 @@ function Plant({ animate, quality, cutaway }: { animate: boolean; quality: Quali
   useEffect(() => {
     if (!import.meta.env.DEV) return
     const qa = window as unknown as Record<string, unknown>
-    const hooks: Record<string, unknown> = { ...process.hooks }
+    const hooks: Record<string, unknown> = { ...process.hooks, __workers: crew.report, __clock: () => plantClock.time }
     if (bank) Object.assign(hooks, { __bank: bank.angles, __f4: () => bank.angles()[3].slice(0, 4) })
     Object.assign(qa, hooks)
     return () => {
       for (const key of Object.keys(hooks)) delete qa[key]
     }
-  }, [process, bank])
+  }, [process, bank, crew])
 
-  useFrame((_, delta) => {
-    const { paused, current } = simStore.getState()
+  useFrame(({ camera }, delta) => {
+    const { paused, current, tick } = simStore.getState()
+    crew.update(plantClock.advance(delta, tick, paused, animate), camera)
+    lighting.heat.value = current.lineRunning ? 1 : 0.24
     process.update(delta, current, paused, animate)
     effects.update(delta, current, paused, animate)
     if (bank && animate && !paused && current.lineRunning) bank.advance(delta)
@@ -172,6 +186,7 @@ function Plant({ animate, quality, cutaway }: { animate: boolean; quality: Quali
       <primitive object={process.root} dispose={null} />
       {bank && <primitive object={bank.root} dispose={null} />}
       <primitive object={effects.root} dispose={null} />
+      <primitive object={crew.root} dispose={null} />
     </>
   )
 }
@@ -213,24 +228,25 @@ function Lighting({ quality, cutaway }: { quality: Quality; cutaway: boolean }) 
 
   return (
     <>
-      <hemisphereLight args={['#bccde0', '#544a40', 1.0]} />
-      <directionalLight ref={sun} intensity={2.35} color="#fff1dc" castShadow shadow-bias={-0.0004} shadow-normalBias={0.09} />
-      {/* cool daylight from the back windows, without shadows */}
-      <directionalLight intensity={0.95} color="#b9d4f2" position={[30, 40, -60]} />
+      <hemisphereLight args={['#9ab8de', '#3a332c', 0.72]} />
+      <directionalLight ref={sun} intensity={3.3} color="#ffeccd" castShadow shadow-bias={-0.0004} shadow-normalBias={0.09} />
+      {/* cool daylight from the back windows, without shadows: it draws the steel's highlights */}
+      <directionalLight intensity={1.35} color="#9cc2f5" position={[20, 34, -60]} />
       {/* warm spill of the hot material and local work lights */}
       {[[-190, 5, 2, '#ff7a1c', 420], [-115, 4.5, 4, '#ff8424', 260], [-2, 4, 3, '#ff8424', 240], [48, 4, 3.5, '#ff7a1c', 300], [30, 13, 14, '#ffe2bc', 340], [196, 8, 10, '#ffe2bc', 200]].map(([x, y, z, color, intensity]) => (
         <pointLight key={`${x}`} position={[x as number, y as number, z as number]} color={color as string} intensity={intensity as number} distance={52} decay={2} />
       ))}
       <Environment resolution={128} frames={1}>
-        <color attach="background" args={['#2a3038']} />
-        <Lightformer intensity={3.2} color="#e6f1ff" position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={[40, 5, 1]} />
+        <color attach="background" args={['#151c27']} />
+        <Lightformer intensity={2.6} color="#d3e6ff" position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={[40, 5, 1]} />
         <Lightformer intensity={2.6} color="#d8e8fb" position={[0, 4, -12]} scale={[40, 5, 1]} />
         <Lightformer intensity={1.8} color="#dbe9ff" position={[1, 4, 12]} scale={[30, 3, 1]} />
         <Lightformer intensity={1.5} color="#ffb06a" position={[0, -3, 4]} rotation-x={-Math.PI / 2} scale={[30, 3, 1]} />
         <Lightformer intensity={1.2} color="#ffd2a0" position={[-12, 3, 3]} rotation-y={Math.PI / 2} scale={[10, 4, 1]} />
       </Environment>
-      <color attach="background" args={['#8796a4']} />
-      {!cutaway && <fogExp2 attach="fog" args={['#8c99a6', 0.0036]} />}
+      <color attach="background" args={['#44566b']} />
+      {/* thinned to nothing for the cut-away: taking the fog out would recompile every material */}
+      <fogExp2 attach="fog" args={['#465a72', 0]} density={cutaway ? 0 : 0.0031} />
     </>
   )
 }
@@ -287,7 +303,13 @@ const WALK_KEYS: Record<string, [number, number]> = {
 type Flight = { path: Pose[]; t: number; duration: number }
 
 function CameraRig(props: SceneProps) {
-  const { view, shot, selected, bearing, inspecting, frame, resetCount, reducedMotion, pad } = props
+  const { view, shot, selected, bearing, inspecting, frame, resetCount, reducedMotion, pad, journey } = props
+  // the free area eases to its new place just after the journey hands over
+  const shown = useRef(frame)
+  const easing = useRef<{ from: Rect; t: number } | null>(null)
+  const handedAt = useRef(0)
+  const back = useRef<{ from: Pose; t: number } | null>(null)
+  const wasJourney = useRef(journey)
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const camera = useThree((state) => state.camera) as PerspectiveCamera
   const gl = useThree((state) => state.gl)
@@ -317,15 +339,33 @@ function CameraRig(props: SceneProps) {
   }
 
   useEffect(() => {
-    frameCamera(camera, frame, size.width, size.height)
+    if (wasJourney.current !== journey) {
+      wasJourney.current = journey
+      if (journey && started.current && !reducedMotion) back.current = { from: { position: camera.position.clone(), target: controls.current!.target.clone(), fov: camera.fov }, t: 0 }
+      else if (!journey) handedAt.current = performance.now()
+      flight.current = null
+    }
+    const fresh = !journey && !reducedMotion && performance.now() - handedAt.current < 2500
+    if (fresh) {
+      // hold the journey's framing for a moment, then make room for the panels
+      easing.current = { from: { ...shown.current }, t: -0.8 }
+    } else {
+      easing.current = null
+      shown.current = frame
+    }
+    frameCamera(camera, shown.current, size.width, size.height)
     invalidate()
-  }, [frame, size.width, size.height, camera, invalidate])
+  }, [frame, journey, reducedMotion, size.width, size.height, camera, invalidate])
 
   useEffect(() => {
     const orbit = controls.current
     if (!orbit) return
     const free = space.current
-    frameCamera(camera, free, size.width, size.height)
+    if (journey) {
+      lastKey.current = ''
+      return
+    }
+    if (!easing.current) frameCamera(camera, free, size.width, size.height)
     const key = [view, shot, selected, bearing, inspecting, resetCount, size.width, size.height].join()
     if (key === lastKey.current && touched.current) return
     lastKey.current = key
@@ -333,7 +373,9 @@ function CameraRig(props: SceneProps) {
       : bearing ? bearingPose(free.width, free.height)
       : selected && inspecting ? inspectPose(selected, free.width, free.height)
       : selected ? (view === 'crane' ? elevatedPose : focusPose)(selected, free.width, free.height)
-      : viewPose(view, free.width, free.height)
+      // the lens goes by the shape of the whole canvas, so it matches the journey's at the
+      // hand-over; only the cut-away has to fit the part the panels leave free
+      : view === 'line' ? viewPose(view, free.width, free.height) : viewPose(view, size.width, size.height)
     const before = last.current
     last.current = { selected, bearing, inspecting, resetCount, view, shot }
     const moved = before.selected !== selected || before.bearing !== bearing || before.inspecting !== inspecting || before.resetCount !== resetCount || before.view !== view || before.shot !== shot
@@ -346,7 +388,17 @@ function CameraRig(props: SceneProps) {
       saved.current = null
     }
     if (moved) touched.current = false
-    if (reducedMotion || !started.current) {
+    if (!started.current && drive.fromDoor && !reducedMotion) {
+      // coming in from the campus: start at the door and fly to the view
+      drive.fromDoor = false
+      started.current = true
+      const door = journeyShot(0, free.width, free.height)
+      lens(door.fov)
+      camera.position.copy(door.position)
+      orbit.target.copy(door.target)
+      camera.lookAt(door.target)
+      flight.current = { path: [door, to], t: 0, duration: 2.2 }
+    } else if (reducedMotion || !started.current) {
       started.current = true
       flight.current = null
       lens(to.fov)
@@ -377,7 +429,7 @@ function CameraRig(props: SceneProps) {
       flight.current = { path, t: 0, duration: Math.min(1.35, 1 + distance / 600) }
     }
     invalidate()
-  }, [view, shot, selected, bearing, inspecting, resetCount, size.width, size.height, frame.width, frame.height, reducedMotion, camera, invalidate])
+  }, [journey, view, shot, selected, bearing, inspecting, resetCount, size.width, size.height, frame.width, frame.height, reducedMotion, camera, invalidate])
 
   // walking: keys move, dragging looks round
   useEffect(() => {
@@ -428,6 +480,39 @@ function CameraRig(props: SceneProps) {
   useFrame((_, delta) => {
     const orbit = controls.current
     if (!orbit) return
+    if (journey) {
+      const pose = journeyShot(reducedMotion ? 1 : drive.journey, size.width, size.height)
+      const blend = back.current
+      let k = 1
+      if (blend) {
+        blend.t = Math.min(1, blend.t + Math.min(delta, 0.05) / 0.8)
+        k = blend.t * blend.t * (3 - 2 * blend.t)
+        if (blend.t === 1) back.current = null
+      }
+      camera.position.copy(blend ? blend.from.position : pose.position).lerp(pose.position, k)
+      orbit.target.copy(blend ? blend.from.target : pose.target).lerp(pose.target, k)
+      camera.fov = blend ? MathUtils.lerp(blend.from.fov, pose.fov, k) : pose.fov
+      camera.lookAt(orbit.target)
+      frameCamera(camera, { left: 0, top: 0, width: size.width, height: size.height }, size.width, size.height)
+      shown.current = { left: 0, top: 0, width: size.width, height: size.height }
+      started.current = true
+      return
+    }
+    const ease = easing.current
+    if (ease) {
+      ease.t = Math.min(1, ease.t + Math.min(delta, 0.05) / 0.9)
+      if (ease.t > 0) {
+        const s = ease.t * ease.t * (3 - 2 * ease.t)
+        const to = space.current
+        shown.current = {
+          left: MathUtils.lerp(ease.from.left, to.left, s), top: MathUtils.lerp(ease.from.top, to.top, s),
+          width: MathUtils.lerp(ease.from.width, to.width, s), height: MathUtils.lerp(ease.from.height, to.height, s),
+        }
+        frameCamera(camera, shown.current, size.width, size.height)
+        if (ease.t === 1) easing.current = null
+      }
+      invalidate()
+    }
     const move = flight.current
     if (move) {
       move.t = Math.min(1, move.t + Math.min(delta, 0.05) / move.duration)
@@ -482,7 +567,7 @@ function CameraRig(props: SceneProps) {
   // the close views go nearer than free orbiting; the cut-away stands far outside the hall
   useFrame(() => {
     const orbit = controls.current
-    if (orbit && !walking && !flight.current && view !== 'line' && !bearing) {
+    if (orbit && !journey && !walking && !flight.current && view !== 'line' && !bearing) {
       // never through a wall, the floor or the roof
       clampInside(camera.position)
       camera.lookAt(orbit.target)
@@ -493,7 +578,7 @@ function CameraRig(props: SceneProps) {
     <OrbitControls
       ref={controls}
       makeDefault
-      enabled={!bearing && !walking}
+      enabled={!journey && !bearing && !walking}
       enablePan={false}
       enableDamping={!reducedMotion}
       dampingFactor={0.09}
@@ -613,7 +698,9 @@ function EventMarkers() {
 const TINT: Record<string, string> = { warning: '#ffa61f', critical: '#e34d57', '': '#42d4ff' }
 
 /** F4 bearing hotspot, key light, callout anchor and background dimming. Presentation only. */
-function Inspection({ selected, bearing, animate, callout, frame }: Pick<SceneProps, 'selected' | 'bearing' | 'callout' | 'frame'> & { animate: boolean }) {
+function Inspection({ selected, bearing, animate, callout, frame, quality }: Pick<SceneProps, 'selected' | 'bearing' | 'callout' | 'frame' | 'quality'> & { animate: boolean }) {
+  const post = useMemo(createPost, [])
+  useEffect(() => () => post.dispose(), [post])
   const occluders = useOccluders()
   const alert = useSim((s) => s.current.alerts.find((a) => a.equipmentId === F4)?.kind ?? '')
   const focus = selected === F4
@@ -643,7 +730,7 @@ function Inspection({ selected, bearing, animate, callout, frame }: Pick<ScenePr
     invalidate()
   }, [alert, look, invalidate])
 
-  // Layer 1 holds what stays bright: the F4 stand, its hotspot and every light.
+  // Without the post pass, layer 1 holds what stays bright: the F4 stand, its hotspot and lights.
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       scene.getObjectByName(`stand-${F4}`)?.traverse((object) => object.layers.enable(1))
@@ -682,6 +769,20 @@ function Inspection({ selected, bearing, animate, callout, frame }: Pick<ScenePr
 
   // Keep the original depth test so foreground structures still occlude F4.
   useFrame(({ gl, scene, camera }) => {
+    // one frame's figures cover every pass drawn for it
+    gl.info.autoReset = false
+    gl.info.reset()
+    const look = QUALITY[quality]
+    if (look.post) {
+      // soften around the bearing in the close-up, and lightly around F4 when it is selected
+      point.set(face.x, face.y, face.z).project(camera)
+      const strength = level.current === 0 ? 0 : bearing ? level.current * 0.9 : level.current * 0.6
+      post.render(gl, scene, camera, time.current, look.shimmer && animate, [(point.x + 1) / 2, (point.y + 1) / 2, strength, bearing ? 0.36 : 0.3])
+      pass.release()
+      return
+    }
+    post.release()
+    gl.setRenderTarget(null)
     gl.render(scene, camera)
     if (level.current === 0) return pass.release()
     const mask = camera.layers.mask
@@ -727,9 +828,15 @@ function Probe({ onReady, renders }: Pick<SceneProps, 'onReady'> & { renders: Re
   useEffect(() => {
     const target = window as unknown as { __mill?: unknown }
     target.__mill = {
-      info: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures }),
+      info: () => ({ frame: gl.info.render.frame, calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures }),
       camera: () => camera.position.toArray(),
       fov: () => camera.fov,
+      // where a world point lands on the page, for the continuity checks
+      project: (p: [number, number, number]) => {
+        const at = new Vector3(...p).project(camera)
+        const box = gl.domElement.getBoundingClientRect()
+        return [box.left + ((at.x + 1) / 2) * box.width, box.top + ((1 - at.y) / 2) * box.height]
+      },
       sceneRenders: () => renders.current,
       // local tooling only: proportion check and a free camera for making stills
       ...(import.meta.env.DEV && {
@@ -781,7 +888,7 @@ export default function PlantScene(props: SceneProps) {
       <Plant animate={!props.reducedMotion} quality={props.quality} cutaway={cutaway} />
       <HitBoxes selected={props.selected} onSelect={props.onSelect} />
       {props.layers.warnings && <EventMarkers />}
-      <Inspection selected={props.selected} bearing={props.bearing} animate={!props.reducedMotion} callout={props.callout} frame={props.frame} />
+      <Inspection selected={props.selected} bearing={props.bearing} animate={!props.reducedMotion} callout={props.callout} frame={props.frame} quality={props.quality} />
       {props.selected && props.layers.outline && !props.bearing && !props.shot && <Outline target={props.selected} />}
       {props.shot > 0 && <Film />}
       <CameraRig {...props} />

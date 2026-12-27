@@ -172,6 +172,7 @@ function descaler() {
   }
   // high pressure water: mains, ring header and drops to the spray bars
   kit.main('bluePaint', [a - 5, 8.1, -5.6], [b + 3, 8.1, -5.6], 0.42, 3)
+  kit.pipe('bluePaint', [[b + 3, 8.1, -5.6], [b + 3, 0.1, -5.6]], 0.42, 0)
   kit.main('bluePaint', [a - 5, 8.1, -5.6], [a - 5, 0.4, -5.6], 0.42, 3)
   for (const x of [mid - 3, mid + 3]) {
     kit.pipe('bluePaint', [[x, 8.1, -5.6], [x, 8, -2], [x, 6.6, -0.2], [x, PL + 1.5, 0]], 0.24, 0.05)
@@ -193,6 +194,17 @@ function descaler() {
   }
   kit.box('drain', [mid, 0.03, 5.6], [b - a + 4, 0.05, 1.4])
   for (let x = a - 2; x < b + 2; x += 0.35) kit.box('steel', [x, 0.07, 5.6], [0.08, 0.03, 1.4])
+  // isolation valves with handwheels, header flanges and a gauge board
+  for (const x of [mid - 4.2, mid - 1.4, mid + 1.4, mid + 4.2]) {
+    kit.box('bluePaint', [x, 8.1, -5.6], [0.8, 1, 1])
+    kit.rod('steel', [x, 8.6, -5.6], [x, 9.3, -5.6], 0.05)
+    kit.ring('redPaint', [x, 9.32, -5.6], 0.42, 0.04)
+    kit.rod('bluePaint', [x, 8.1, -5.1], [x, 8.1, -4.6], 0.2)
+    kit.ring('steel', [x, 8.1, -4.6], 0.27, 0.05, 'z')
+  }
+  kit.box('galvanized', [a - 2.2, 1.9, 4.6], [1.6, 1.5, 0.2])
+  kit.rod('structure', [a - 2.2, 0, 4.6], [a - 2.2, 1.2, 4.6], 0.07)
+  for (let i = 0; i < 3; i++) kit.cyl('white', [a - 2.7 + i * 0.5, 2.1, 4.72], 0.17, 0.06, 'z')
   const group = kit.build('HSM-DSC-01')
   group.add(sign('D-01', [mid, 5.35, 3.66], [1.8, 0.9]))
 
@@ -305,6 +317,22 @@ function rougher() {
   kit.stair([x + 4.1, 6.6, 4.6], [x - 1.5, 13, 5], 0.8)
   kit.rail([x - 4, 0, 6.4], [x + 3, 0, 6.4])
   kit.rail([e - 2, 0, 5.2], [e + 2, 0, 5.2])
+  // drive side: oil cellar units, pipe bundle and cable tray feeding the stand
+  for (let i = 0; i < 4; i++) {
+    kit.cyl('bluePaint', [x + 4.2 + i * 0.7, 1.7, -8], 0.28, 2.8)
+    kit.cyl('brushed', [x + 4.2 + i * 0.7, 3.2, -8], 0.09, 0.26)
+  }
+  kit.box('greenDark', [x + 7.6, 1.2, -11.5], [3.4, 2.4, 2.2])
+  for (const dx of [6.7, 8.5]) kit.motor([x + dx, 3, -11.5], 0.45, 1.2, 'z')
+  for (const [i, key] of (['galvanized', 'greenDark', 'redPaint', 'galvanized'] as const).entries()) {
+    kit.pipe(key, [[x + 7.6 - i * 0.3, 2.4, -10.6], [x + 6 - i * 0.3, 5.2 + i * 0.25, -7], [x + 3.3, 9.5 + i * 0.25, -4.6], [x + 3.3, 12.2, -3.9]], 0.09, 0.05)
+  }
+  kit.box('galvanized', [x, 9.1, -5.9], [9, 0.08, 0.6])
+  kit.box('rubber', [x, 9.2, -5.9], [9, 0.14, 0.42])
+  for (const dz of [-3.5, 3.5]) for (let y = 1.8; y < 10; y += 1.4) for (const dx of [-2.25, 2.25]) {
+    for (const s of [-0.45, 0.45]) kit.cyl('steel', [x + dx + s, y, dz + Math.sign(dz) * 0.66], 0.07, 0.1, 'z', 8)
+  }
+  kit.rail([x - 4, 0, -18.5], [x + 10, 0, -18.5])
   const group = kit.build('HSM-RGH-01')
   group.add(sign('R-01', [x, 11.5, 4.2], [3, 1.5]))
 
@@ -361,6 +389,10 @@ function cooling() {
   }
   kit.main('bluePaint', [a - 3, 7.6, -4.4], [b + 2, 7.6, -4.4], 0.6, 4.5)
   kit.main('bluePaint', [a - 3, 1.1, -4.4], [b + 2, 1.1, -4.4], 0.45, 4.5)
+  for (const x of [a - 3, b + 2]) {
+    kit.pipe('bluePaint', [[x, 7.6, -4.4], [x, 0.1, -4.4]], 0.45, 0)
+    kit.box('concrete', [x, 0.15, -4.4], [1.3, 0.3, 1.3])
+  }
   for (let x = a; x < b; x += 9) kit.box('structure', [x, 3.6, -4.95], [0.3, 7.2, 0.3])
   // drainage channels with grating both sides, guard rail on the operator side
   for (const z of [-2.15, 2.15]) {
@@ -452,6 +484,18 @@ function coilers() {
   kit.cyl('brushed', [COILER.x + 10, COILER.y, 0], 0.55, 2.6, 'z', 32)
   kit.platform(COILER.x - 5, COILER.x + 13, 6.4, -5.2, -3.6, 'n', 0)
   kit.rail([COILER.x - 6, 0, 3.9], [COILER.x - 2, 0, 3.9])
+  // hydraulic unit, control desk and light guarding round the coilers
+  kit.box('greenDark', [COILER.x + 5, 1.2, -9], [3.6, 2.4, 2.2])
+  for (const dx of [3.8, 5, 6.2]) kit.motor([COILER.x + dx, 3, -9], 0.36, 1, 'z')
+  for (const [i, key] of (['galvanized', 'redPaint', 'galvanized'] as const).entries()) {
+    kit.pipe(key, [[COILER.x + 4 + i * 0.4, 2.4, -8], [COILER.x + 3 + i * 0.4, 5.6 + i * 0.2, -5.5], [COILER.x + 1.5 + i * 0.3, 6, -3]], 0.08, 0.05)
+  }
+  kit.box('galvanized', [COILER.x - 7.5, 0.55, 8.6], [1.6, 1.1, 0.7])
+  kit.box('screen', [COILER.x - 7.5, 1.15, 8.96], [1.2, 0.34, 0.04])
+  for (let dx = -5; dx <= 17; dx += 2.2) {
+    kit.box('yellow', [COILER.x + dx, 0.75, -10.8], [0.12, 1.5, 0.12])
+    for (const y of [0.55, 1.05, 1.45]) kit.box('yellow', [COILER.x + dx + 1.1, y, -10.8], [2.2, 0.04, 0.04])
+  }
   const group = kit.build('HSM-COIL-01')
   group.add(sign('DC-01', [COILER.x + 1.6, 4.1, 3.27], [1.9, 0.95]))
 

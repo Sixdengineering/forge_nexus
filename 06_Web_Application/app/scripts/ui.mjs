@@ -432,6 +432,44 @@ try {
   }
   await escape()
 
+  // ---- M4A.6: the people ----
+  {
+  await load()
+  await js(`window.__mill.look([44, 4, 18], [34, 1, 10], 40)`)
+  const crew = () => js('JSON.stringify(window.__workers())').then(JSON.parse)
+  const first = await crew()
+  await sleep(1500)
+  const next = await crew()
+  check(first.length >= 10, `${first.length} rigged workers`)
+  const walkers = next.filter((w, i) => Math.hypot(w.x - first[i].x, w.z - first[i].z) > 0.8).length
+  const bent = next.filter((w, i) => w.joints.some((a, k) => Math.abs(a - first[i].joints[k]) > 0.05)).length
+  check(walkers >= 4 && bent >= 8, `they walk and change posture (${walkers} moved, ${bent} changed joints)`)
+  let lowest = 9
+  let highest = 0
+  for (let i = 0; i < 12; i++) {
+    for (const w of await crew()) {
+      lowest = Math.min(lowest, ...w.ankles)
+      // one foot at least is always down
+      highest = Math.max(highest, Math.min(...w.ankles))
+    }
+    await sleep(170)
+  }
+  check(lowest > 0.07 && highest < 0.12, `feet stay on the ground (ankle ${lowest.toFixed(3)} to ${highest.toFixed(3)} m)`)
+  await click('.simdock__bar .sim__pause')
+  const held = JSON.stringify(await crew())
+  await sleep(1200)
+  check(JSON.stringify(await crew()) === held, 'pause stops them mid-step')
+  await click('.simdock__bar .sim__pause')
+  await sleep(1200)
+  check(JSON.stringify(await crew()) !== held, 'resume carries on')
+  await click('.simdock__toggle')
+  await click('.sim__replay')
+  await sleep(300)
+  check((await js('window.__clock()')) < 2, 'replay starts their rounds again')
+  await click('.simdock__toggle')
+
+  }
+
   // ---- repeated mode switching ----
   await load()
   await choose('HSM-RGH-01')

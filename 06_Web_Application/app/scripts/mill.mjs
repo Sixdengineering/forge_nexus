@@ -247,7 +247,11 @@ try {
     }
   }
   check(new Set(counts).size === 1, `12 entries and exits, geometry count steady after the first (${[...new Set(counts)]})`)
-  check(!(await js('!!window.__mill || !!document.querySelector(".stage canvas")')), 'canvas is removed on exit')
+  // M4A.6: the plant is kept for the way back through chapter 04, but must draw nothing meanwhile
+  await sleep(600)
+  const drawnAt = await js('window.__mill.info().frame')
+  await sleep(800)
+  check(!(await js('!!document.querySelector(".stage canvas")')) && (await js('window.__mill.info().frame')) === drawnAt, 'off the line view the plant stops drawing')
 
   // Touch: one finger orbits, two fingers pinch.
   await viewport(390, 844, true)

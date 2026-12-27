@@ -92,17 +92,6 @@
   pointer-events: none;
 }
 
-.handover {
-  position: absolute;
-  max-width: none;
-  pointer-events: none;
-  transition: opacity 0.7s ease;
-}
-
-.handover--out {
-  opacity: 0;
-}
-
 .popover button[aria-pressed='true'] {
   border-color: var(--cyan);
   color: var(--cyan);

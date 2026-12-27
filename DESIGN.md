@@ -163,7 +163,7 @@ Stacked layout, two-row section selector, collapsible bottom panel with ID, stat
 *[Proposed]:* guided chapters as vertical scroll with stills or short camera moves; map as a list plus a static plan; a single row of controls so the 3D view gets more height.
 
 ### Line view at plant scale **[Built]** (M4A.5)
-The interactive line stands in a 600 x 72 m hall at 1 unit = 1 m: machinery towers over 1.75 m figures, depth fades into haze, and no default view squeezes every machine into one frame. Cameras: industrial overview, factory floor on foot, crane view, full-line cut-away, machine focus and bearing close-up. The homepage keeps its compact mill.
+The interactive line stands in a 600 x 72 m hall at 1 unit = 1 m: machinery towers over 1.75 m figures, depth fades into haze, and no default view squeezes every machine into one frame. Cameras: industrial overview, factory floor on foot, crane view, full-line cut-away, machine focus and bearing close-up. Since M4A.6 the homepage shows this same plant: Chapter 04 is entered through a door on the campus building and hands control over without any change of picture. The light is cool and directional with dark roof steel, warm spill from the hot strip, restrained bloom and a single grade; the interface is never graded. People are rigged, walking steelworkers, a few convincing ones rather than a crowd.
 
 ## H. Design review checklist
 

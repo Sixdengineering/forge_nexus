@@ -20,10 +20,13 @@ export const timeline = (p: number) => ({
   campus: ramp(toShot(CHAPTER_AT[1]), toShot(CHAPTER_AT[2]), p),
   /** camera position along its path: campus, approach, reveal, line */
   travel: p,
-  roof: ramp(0.55, 0.72, p),
-  wall: ramp(0.67, 0.82, p),
-  /** surroundings dissolve and the light becomes the line view's */
-  studio: ramp(0.8, 0.96, p),
+  /** the hall is never cut open: the plant is entered through its door (below) */
+  roof: 0,
+  wall: 0,
+  studio: 0,
+  /** the doorway opening onto the plant, then the camera inside it */
+  portal: ramp(0.77, 0.9, p),
+  inside: ramp(0.8, 0.995, p),
 })
 
 export type Shot = ReturnType<typeof timeline>

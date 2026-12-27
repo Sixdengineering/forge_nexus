@@ -376,6 +376,39 @@ button.button {
   pointer-events: none;
 }
 
+/* the line view's own plant, seen through the mill door (sized to the window like the line view) */
+.journey__plant {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.journey__plant * {
+  pointer-events: none !important;
+}
+
+.journey__jamb {
+  position: absolute;
+  z-index: 0;
+  box-sizing: border-box;
+  visibility: hidden;
+  pointer-events: none;
+  border: 10px solid #1a222c;
+  border-bottom: 0;
+  box-shadow: 0 0 0 3px #b8901f, inset 0 0 60px rgb(0 0 0 / 0.55);
+}
+
+.plant-host {
+  position: absolute;
+  inset: 0;
+}
+
 .journey__campus * {
   pointer-events: none !important;
 }

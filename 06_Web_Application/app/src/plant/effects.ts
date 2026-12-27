@@ -128,7 +128,7 @@ function shafts() {
       void main() {
         float across = smoothstep(0., .42, at.x) * smoothstep(1., .58, at.x);
         float along = smoothstep(0., .5, at.y) * (1. - smoothstep(.9, 1., at.y));
-        float a = across * along * .13 * smoothstep(6., 40., away) * (1. - smoothstep(180., 340., away));
+        float a = across * along * .07 * smoothstep(6., 40., away) * (1. - smoothstep(180., 340., away));
         gl_FragColor = vec4(vec3(.86, .92, 1.) * a, 1.);
       }`,
   })

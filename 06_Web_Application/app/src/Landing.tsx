@@ -1,9 +1,11 @@
 // Scroll-driven journey: steelworks, approach, campus, mill reveal. Page scroll stays native: scroll position
 // sets a progress value and every visual is a function of it (see campus/timeline.ts), so scrolling
 // back reverses exactly. Scroll never touches the simulation.
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type Ref } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { CHAPTER_AT, ramp, timeline, toShot } from './campus/timeline.ts'
-import { leaveHandover } from './handover.ts'
+import type { ScreenRect } from './campus/layout.ts'
+import { loadPlant } from './plant/PlantHost'
+import { drive, getStage, setStage, useStage } from './plant/stage.ts'
 import aerial from './daylight/aerial.webp'
 import approach from './daylight/approach.webp'
 import Flight from './daylight/Flight'
@@ -27,7 +29,10 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
   // Set to repaint the current position, for example when the scene becomes ready.
   const repaint = useRef(false)
   const mapLabel = useRef<HTMLButtonElement>(null)
-  const snapshot = useRef<(() => string) | null>(null)
+  const door = useRef<ScreenRect | null>(null)
+  const plant = useRef<HTMLDivElement>(null)
+  const frameRef = useRef<HTMLDivElement>(null)
+  const plantReady = useStage((s) => s.ready && !s.failed)
   const [chapter, setChapter] = useState(0)
   const [moved, setMoved] = useState(false)
   const redraw = useRef<(() => void) | null>(null)
@@ -40,6 +45,11 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
     setReady(true)
   }, [])
   useSimClock()
+  useEffect(() => {
+    repaint.current = true
+  }, [plantReady])
+  // leaving the page gives up its place before the next page takes one
+  useLayoutEffect(() => () => setStage({ owner: null, slot: null, visible: false }), [])
   const scrollRange = () => section.current!.offsetHeight - window.innerHeight
   const goTo = (index: number) =>
     window.scrollTo({ top: CHAPTER_AT[index] * scrollRange(), behavior: reduced ? 'auto' : 'smooth' })
@@ -83,10 +93,30 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
 
         redraw.current?.()
         const has3d = !failed && drawn.current
+        // the plant: fetched on the approach, shown through the doorway, driven by the same scroll
+        const slot = plant.current
+        if (has3d && p > 0.2 && slot?.isConnected) {
+          void loadPlant()
+          setStage({ owner: 'journey', slot, wanted: true })
+        }
+        drive.journey = shot.inside
+        const open = has3d && getStage().ready && !getStage().failed ? shot.portal : 0
+        if (slot) {
+          const rect = door.current
+          const [w, h] = [window.innerWidth, window.innerHeight]
+          const k = 1 - open
+          slot.style.visibility = open > 0.001 ? 'visible' : 'hidden'
+          slot.style.clipPath = open >= 1 || !rect ? 'none'
+            : `inset(${Math.max(0, rect.top) * k}px ${Math.max(0, w - rect.left - rect.width) * k}px ${Math.max(0, h - rect.top - rect.height) * k}px ${Math.max(0, rect.left) * k}px)`
+          const jamb = frameRef.current!
+          jamb.style.visibility = open > 0.001 && open < 0.999 && rect ? 'visible' : 'hidden'
+          if (rect) Object.assign(jamb.style, { left: `${Math.max(0, rect.left) * k}px`, top: `${Math.max(0, rect.top) * k}px`, width: `${w - (Math.max(0, rect.left) + Math.max(0, w - rect.left - rect.width)) * k}px`, height: `${h - (Math.max(0, rect.top) + Math.max(0, h - rect.top - rect.height)) * k}px` })
+        }
+        setStage({ visible: open > 0.001 })
         const leave = ramp(.04, .17, value)
         show('.chapter--heat', 1 - leave, reduced ? 0 : -34 * leave)
         const fade = ramp(.105, .19, value)
-        show('.journey__campus', has3d ? 1 : 0)
+        show('.journey__campus', has3d && open < 1 ? 1 : 0)
         show('.film--aerial', has3d ? 0 : 1 - fade)
         show('.film--approach', has3d || !fade ? 0 : 1)
         show('.hero__scrim', (has3d ? .44 : 1) * (1 - ramp(.1, .31, p)))
@@ -97,7 +127,7 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
         show('.map-label', has3d ? campusText : 0)
         show('.chapter--line', failed ? ramp(0.8, 0.95, p) : has3d ? ramp(0.9, 0.98, p) : 0)
         show('.art-note', 1 - ramp(0.09, 0.15, p))
-        root.style.setProperty('--scrim', (1 - shot.studio).toFixed(3))
+        root.style.setProperty('--scrim', (1 - open).toFixed(3))
         root.dataset.progress = value.toFixed(3)
         setMoved(value > 0.02)
         const index = value < 0.16 ? 0 : p < 0.16 ? 1 : p < 0.52 ? 2 : 3
@@ -122,12 +152,8 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
     resumeAt = window.scrollY
   }
 
-  // Take control: pass the current frame to the line view, so it can continue from it.
-  const takeControl = () => {
-    remember()
-    const root = stage.current!
-    if (!reduced && snapshot.current) leaveHandover({ image: snapshot.current(), width: root.clientWidth, height: root.clientHeight })
-  }
+  // Take control: the line view takes over the plant that is already on screen.
+  const takeControl = remember
 
   return (
     <main className="journey" ref={section}>
@@ -145,7 +171,7 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
                   redraw={redraw}
                   reducedMotion={reduced}
                   label={mapLabel}
-                  snapshot={snapshot}
+                  door={door}
                   onReady={markReady}
                   onContextLost={fail}
                 />
@@ -153,6 +179,8 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
             </CanvasBoundary>
           )}
         </div>
+        <div className="journey__plant" ref={plant} aria-hidden="true" />
+        <div className="journey__jamb" ref={frameRef} aria-hidden="true" />
         <button type="button" ref={mapLabel} className="map-label" onClick={() => goTo(3)}>
           <span className="map-label__box">
             Hot Strip Mill <span aria-hidden="true">↗</span>
@@ -190,7 +218,7 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
               Enter the mill <span aria-hidden="true">→</span>
             </button>
             <a className="button--look" href="#/campus" onClick={remember}>
-              Look around
+              Look around the campus
             </a>
           </div>
         </div>

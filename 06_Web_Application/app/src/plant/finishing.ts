@@ -9,7 +9,7 @@ import { F4_ROLLS } from '../mill/f4.ts'
 import { STAND_IDS } from '../sim/config.ts'
 import { compose, Kit, type V3 } from './kit.ts'
 import { PASS_LINE, STAND_MODEL, STAND_PITCH, STAND_X } from './layout.ts'
-import { plate } from './materials.ts'
+import { hallLight, plate } from './materials.ts'
 
 const CLIP = 3.8
 
@@ -152,6 +152,11 @@ function shared() {
   kit.main('duct', [a, 7.6, -18.5], [b, 7.6, -18.5], 0.85, 5)
   for (let x = a + 2; x < b; x += 6) kit.box('structure', [x, 3.4, -18.5], [0.3, 6.8, 0.3])
   for (const [y, r] of [[13.5, 0.14], [13.9, 0.09]]) kit.main('galvanized', [a, y, -4.6], [b, y, -4.6], r, 4)
+  // the duct and lubrication lines turn down into the floor at both ends
+  for (const x of [a, b]) {
+    kit.pipe('duct', [[x, 7.6, -18.5], [x, 0.1, -18.5]], 0.85, 0)
+    for (const [y, r] of [[13.5, 0.14], [13.9, 0.09]]) kit.pipe('galvanized', [[x, y, -4.6], [x, y - 0.6, -12], [x, 0.1, -12]], r, 0.02)
+  }
   kit.box('greenDark', [a - 1, 2.2, -12], [1.2, 4.4, 2])
   return kit.build('finishing-services')
 }
@@ -181,6 +186,8 @@ export function buildFinishing(model: Group): Bank {
       material = (mesh.material as MeshStandardMaterial).clone()
       // the plant has distance haze; the homepage's copy of these materials does not
       material.fog = true
+      material.envMapIntensity *= 1.15
+      hallLight(material)
       clones.set(mesh.material as MeshStandardMaterial, material)
       owned.push(material)
     }

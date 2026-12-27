@@ -142,6 +142,8 @@ try {
   const f4 = () => js(`document.querySelector('.stage').dataset.f4`)
   const angles = () => js('window.__f4()')
   check(await until(`document.querySelector('.stage').dataset.f4 === 'model'`), 'the F4 model loads in the line view')
+  // the stand bank is built just after the model arrives
+  await until('!!window.__f4')
   await sleep(600)
   const a = await angles()
   await sleep(500)

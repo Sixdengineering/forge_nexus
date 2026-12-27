@@ -10,9 +10,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'rea
 import {
   AdditiveBlending, PointsMaterial, PlaneGeometry, Float32BufferAttribute, BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry,
   InstancedMesh, LatheGeometry, MeshBasicMaterial, MeshStandardMaterial, Object3D, Shape, Sprite, SpriteMaterial,
-  Color, Vector2, type DirectionalLight, type FogExp2, type Group, type HemisphereLight, type Material, type PointLight,
+  CanvasTexture, SRGBColorSpace, Color, Vector2, type DirectionalLight, type FogExp2, type Group, type HemisphereLight, type Material, type PointLight,
 } from 'three'
-import { chimneys, coolingTowers, HSM, pipeRuns, RAIL_Z, roads, tanks, warehouses, type Block } from './layout.ts'
+import { chimneys, coolingTowers, DOOR, HSM, pipeRuns, RAIL_Z, roads, tanks, warehouses, type Block } from './layout.ts'
 import { asphalt, corrugated, puff, random } from './textures.ts'
 import { ramp, type Shot } from './timeline.ts'
 
@@ -106,6 +106,45 @@ function Instances({ items, geometry = unit, material, cast = false }: {
     ref.current!.computeBoundingSphere()
   }, [items])
   return <instancedMesh ref={ref} args={[geometry, material, items.length]} castShadow={cast} receiveShadow />
+}
+
+/** The way into the mill: a steel-framed opening with the glow of the hot line behind it. */
+function Doorway() {
+  const glow = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 128
+    c.height = 128
+    const g = c.getContext('2d')!
+    g.fillStyle = '#0a0f16'
+    g.fillRect(0, 0, 128, 128)
+    const light = g.createRadialGradient(64, 108, 4, 64, 108, 86)
+    light.addColorStop(0, 'rgba(255,146,54,0.95)')
+    light.addColorStop(0.35, 'rgba(176,82,28,0.55)')
+    light.addColorStop(1, 'rgba(20,28,38,0)')
+    g.fillStyle = light
+    g.fillRect(0, 0, 128, 128)
+    g.fillStyle = 'rgba(160,196,230,0.22)'
+    for (let i = 0; i < 5; i++) g.fillRect(12 + i * 24, 14, 12, 26)
+    const map = new CanvasTexture(c)
+    map.colorSpace = SRGBColorSpace
+    return map
+  }, [])
+  useEffect(() => () => glow.dispose(), [glow])
+  const { x, z, width: w, height: h } = DOOR
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, h / 2, 0.02]}>
+        <planeGeometry args={[w, h]} />
+        <meshBasicMaterial map={glow} toneMapped={false} />
+      </mesh>
+      {[[-w / 2 - 0.25, h / 2, 0.5, h], [w / 2 + 0.25, h / 2, 0.5, h], [0, h + 0.3, w + 1, 0.6]].map(([px, py, sx, sy]) => (
+        <mesh key={`${px}${py}`} position={[px, py, 0.15]} castShadow>
+          <boxGeometry args={[sx, sy, 0.35]} />
+          <meshStandardMaterial color="#b8901f" roughness={0.55} metalness={0.4} />
+        </mesh>
+      ))}
+    </group>
+  )
 }
 
 /** Gabled roof as one extruded triangle running along x. */
@@ -224,6 +263,7 @@ function MillHall({ m, shot }: { m: Materials; shot?: RefObject<Shot> }) {
       <Instances items={ribs.filter((r) => r.p[2] < z)} material={m.dark} />
       <mesh geometry={roofs.glazed} material={m.glass} position={[x, 6.6, z - d / 2 - 0.06]} scale={[1, 0.86, 1]} />
       {/* the near side: front wall, west end wall and annex, which retract together */}
+      <Doorway />
       <group ref={front}>
         <Works name="Doors" shot={shot} />
         <Parts parts="Portal" shot={shot} />

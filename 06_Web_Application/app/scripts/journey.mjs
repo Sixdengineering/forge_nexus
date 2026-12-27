@@ -172,13 +172,15 @@ try {
   await click('.map-label__box')
   await sleep(3200)
   check((await name()) === 'Mill reveal' && (await visible('.button--control')), 'the mill label opens the hall and offers Take control')
+  // M4A.6: chapter 04 shows the plant itself; its stands must be clear of the chapter's controls
+  await until(`!!window.__mill`, 25000)
   const machines = await js(`(() => { const texts = [...document.querySelectorAll('.button--control, .journey__count, .journey__nav')].map((e) => e.getBoundingClientRect())
-    return window.__campus.machines().filter((m) => texts.some((r) => r.left < m.right && r.right > m.left && r.top < m.bottom && r.bottom > m.top)).map((m) => m.id) })()`)
-  check(machines.length === 0, `no control covers a machine ${machines.join()}`)
+    return [7, 16, 25, 34, 43].filter((x) => [1, 6, 12].some((y) => { const [px, py] = window.__mill.project([x, y, 0]); return texts.some((r) => px > r.left && px < r.right && py > r.top && py < r.bottom) })) })()`)
+  check(machines.length === 0, `no control covers a finishing stand ${machines.join()}`)
   await screenshot('5-final.png')
 
   await scroll(at(0.66))
-  check((await name()) === 'Mill reveal', 'the roof opening belongs to chapter 04')
+  check((await name()) === 'Mill reveal', 'the way in through the door belongs to chapter 04')
   await screenshot('4-roof.png')
   await scroll(at(0.42), 1800)
   check((await camera()) === pose, 'scrolling back restores the same campus view')
@@ -222,6 +224,94 @@ try {
   await scroll(1, 2200)
   await phone('final', ['.button--control', '.journey__count', '.journey__skip, .journey__back'])
   check(!(await overlap('.button--control', '.journey__count')), 'phone: Take control clears the chapter counter')
+
+
+  // ---- M4A.6: one factory from Chapter 04 into control ----
+  const plantReady = () => until(`!!document.querySelector('.journey__plant canvas') && getComputedStyle(document.querySelector('.journey__plant')).visibility === 'visible' && !!window.__mill`, 25000)
+  const LANDMARKS = { F4: [34, 4.9, 3.4], crane: [2, 21, 6], floor: [30, 0, 13.2] }
+  const marks = () => js(`JSON.stringify(Object.values(${JSON.stringify(LANDMARKS)}).map((p) => window.__mill.project(p)))`).then(JSON.parse)
+  const plantPose = () => js('JSON.stringify([window.__mill.camera().map((v) => +v.toFixed(3)), window.__mill.fov()])')
+  // only the 3D picture: every piece of interface is taken out of both frames alike
+  const bare = async () => {
+    await js(`(() => { const s = document.createElement('style'); s.id = 'bare'; s.textContent = 'body * { visibility: hidden !important } .plant-host, .plant-host * { visibility: visible !important } body { overflow: hidden }'; document.head.append(s) })()`)
+    await sleep(60)
+    const data = (await send('Page.captureScreenshot', { format: 'png' })).data
+    await js(`document.querySelector('#bare').remove()`)
+    return data
+  }
+  const changed = (a, b) => js(`(async () => { const load = (d) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = 'data:image/png;base64,' + d })
+    const [p, q] = await Promise.all([load('${a}'), load('${b}')])
+    const c = document.createElement('canvas'); c.width = p.width; c.height = p.height
+    const g = c.getContext('2d'); g.drawImage(p, 0, 0); g.globalCompositeOperation = 'difference'; g.drawImage(q, 0, 0)
+    const data = g.getImageData(0, 0, c.width, c.height).data; let n = 0
+    for (let k = 0; k < data.length; k += 4) if (Math.max(data[k], data[k + 1], data[k + 2]) > 24) n++
+    return (100 * n) / (c.width * c.height) })()`)
+
+  await viewport(1920, 1080, false)
+  await open()
+  await scroll(1, 500)
+  check(await plantReady(), 'chapter 04 shows the line view\u2019s own plant through the door')
+  await sleep(2500)
+  check(await js(`!document.querySelector('.journey__campus canvas') || getComputedStyle(document.querySelector('.journey__campus')).visibility === 'hidden'`), 'the campus is not drawn over it')
+  await js('window.__sim.pause()')
+  await sleep(900)
+  await js(`void (window.__kept = document.querySelector('.journey__plant canvas'))`)
+  const before = { pose: await plantPose(), marks: await marks(), tick: (await sim()).tick, clock: await js('window.__clock()') }
+  const lastFrame = await bare()
+  await js(`document.querySelector('.button--control').click()`)
+  await until(`!!document.querySelector('.stage canvas') && document.querySelector('.stage').dataset.ready === 'true'`)
+  const after = { pose: await plantPose(), marks: await marks(), tick: (await sim()).tick, clock: await js('window.__clock()') }
+  const firstFrame = await bare()
+  check(await js(`window.__kept === document.querySelector('.stage canvas') && document.querySelectorAll('canvas').length === 1`), 'take control keeps the same canvas, and only one')
+  check(before.pose === after.pose, `same camera position and lens (${before.pose} to ${after.pose})`)
+  const drift = Math.max(...before.marks.map((p, i) => Math.hypot(p[0] - after.marks[i][0], p[1] - after.marks[i][1])))
+  check(drift <= 2, `F4, the crane and a floor mark stay put (${drift.toFixed(2)} px)`)
+  const differs = await changed(lastFrame, firstFrame)
+  check(differs < 0.5, `last journey frame and first line frame match (${differs.toFixed(3)} % of pixels differ)`)
+  check(before.tick === after.tick && before.clock === after.clock, 'simulation and worker clocks carry over')
+  await writeFile(join(shots, 'handover-before.png'), Buffer.from(lastFrame, 'base64'))
+  await writeFile(join(shots, 'handover-after.png'), Buffer.from(firstFrame, 'base64'))
+  await js('window.__sim.resume()')
+  await sleep(2600)
+  const settled = await marks()
+  check(Math.abs(settled[0][0] - after.marks[0][0]) > 40 && (await plantPose()) === after.pose, 'the framing then eases aside for the panels without moving the camera')
+  await js('history.back()')
+  await sleep(3000)
+  check((await name()) === 'Mill reveal' && (await js(`window.__kept === document.querySelector('.journey__plant canvas')`)) && (await plantPose()) === before.pose, 'Back returns to chapter 04 with the same plant')
+  await scroll(at(0.42), 2000)
+  check((await name()) === 'Campus' && (await js(`getComputedStyle(document.querySelector('.journey__plant')).visibility === 'hidden'`)), 'reverse scroll closes the door on the plant')
+  await scroll(1, 2500)
+  await click('.button--explore')
+  await sleep(2500)
+  check((await js('location.hash')) === '#/line' && (await js(`document.querySelector('.modes [aria-pressed="true"]').dataset.mode`)) === 'explore' && (await plantPose()) === before.pose, 'Explore freely in chapter 04 explores that same view')
+
+  await open()
+  await click('.journey__skip')
+  await until(`document.querySelector('.stage')?.dataset.ready === 'true'`, 25000)
+  await sleep(1500)
+  check((await js('location.hash')) === '#/line' && (await plantPose()) === before.pose, 'Skip opens the same plant at the same view')
+
+  await open()
+  await scroll(1, 60)
+  await js(`document.querySelector('.button--control').click()`)
+  check(await until(`document.querySelector('.stage')?.dataset.ready === 'true' && !!document.querySelector('.stage canvas')`, 25000), 'taking control before the plant has arrived still works')
+
+  await send('Page.navigate', { url: BASE + '#/campus' })
+  await until(`!!document.querySelector('.campus canvas') && document.querySelector('.campus').dataset.ready === 'true'`, 25000)
+  await sleep(1200)
+  await click('.campus__enter')
+  check(await until(`location.hash === '#/line' && document.querySelector('.stage')?.dataset.ready === 'true'`, 25000), 'Enter Mill from the campus reaches the plant')
+  await sleep(3500)
+  check((await plantPose()) === before.pose && (await js(`document.querySelectorAll('canvas').length`)) === 1, 'it comes in by the door to the same view')
+
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+  await open()
+  await scroll(1, 500)
+  check(await plantReady() && (await plantPose()) === before.pose, 'reduced motion: chapter 04 is a still of the same view')
+  await js(`document.querySelector('.button--control').click()`)
+  await sleep(1500)
+  check((await plantPose()) === before.pose, 'reduced motion: control is taken without a move')
+  await send('Emulation.setEmulatedMedia', { features: [] })
 
   check(problems.length === 0, `console clean, no external requests (${problems.length})`)
   for (const p of [...new Set(problems)]) say('      ' + p)

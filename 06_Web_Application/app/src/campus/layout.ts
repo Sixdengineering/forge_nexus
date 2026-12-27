@@ -6,6 +6,10 @@ export type Block = { id: string; x: number; z: number; w: number; d: number; h:
 
 export const HSM: Block = { id: 'BLD-HSM', x: 0, z: -1, w: 60, d: 18, h: 11.2 }
 
+/** The doorway on the hall's front wall that the journey and the campus view go in by. */
+export const DOOR = { x: 7, width: 11, height: 7.6, z: HSM.z + HSM.d / 2 + 0.36 }
+export type ScreenRect = { left: number; top: number; width: number; height: number }
+
 export const warehouses: Block[] = [
   { id: 'BLD-WH-01', x: -26, z: -28, w: 24, d: 13, h: 6 },
   { id: 'BLD-WH-02', x: 4, z: -31, w: 22, d: 12, h: 5.5 },

@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M4A.5 built and verified (2026-12-27), committed locally, NOT pushed. M3M, M3M.1 and M4A also local only. No further milestone started.
-Next action: owner reviews M4A.5; push only on approval.
-Pending: review and push approval for M3M, M3M.1, M4A and M4A.5; line suite freeze (cause unknown); ordinary laptop and phone performance (about 730 draw calls and 1.3 million triangles in the overview); project licensing.
+Current gate: M4A.6 built and verified (2026-12-27), committed locally, NOT pushed. M3M to M4A.5 also local only. No further milestone started.
+Next action: owner reviews M4A.6; push only on approval.
+Pending: review and push approval for M3M to M4A.6; line suite freeze (cause unknown); ordinary laptop and phone performance (about 780 draw calls and 1.3 million triangles in the overview); project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -164,3 +164,6 @@ New full-screen interface for the line view (#/line): Explore, Monitor and Inspe
 
 ## M4A.5 — 2026-12-27
 The line view is now a 600 x 72 m metre-scale plant (app/src/plant) with cranes, full-size finishing stands, people for scale, walking on the factory floor and graphics presets. Homepage unchanged. All suites pass. Overview frame cost 1.0 to 2.4 ms on the RTX 5080. See M4A5_FACTORY_SCALE_REPORT.md.
+
+## M4A.6 — 2026-12-27
+Chapter 04 and the line view now share one plant and one canvas: the journey enters through a door on the campus building and control is taken with no change of picture (0.00 px drift). New lighting, contact shading, bloom and grade; denser plant and zone signs; rigged steelworkers that walk and work. The compact interior was removed. All suites pass. Balanced frame cost about +10 % in the overview. See 08_Checkpoints/M4A6_2026-12-27/CHECKPOINT.md.

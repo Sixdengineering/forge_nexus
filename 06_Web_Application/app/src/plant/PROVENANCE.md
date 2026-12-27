@@ -4,3 +4,4 @@
 - Finishing stands reuse `../assets/hsm-fm-f4.glb`, the project's own Blender model (source in `03_Blender_Assets/HSM-FM-F4_M3A2`), scaled and clipped in code; the file is unchanged.
 - Chamfered boxes and geometry merging use Three.js's bundled `RoundedBoxGeometry` and `BufferGeometryUtils` (MIT).
 - The owner's three reference images guided style only. They are not stored in the repository or shown in the application.
+- M4A.6 steelworkers (`workers.ts`, `gait.ts`, `rounds.ts`): original figure geometry, 17-bone rig and procedural animation written for this project. No motion capture, models or textures from elsewhere.

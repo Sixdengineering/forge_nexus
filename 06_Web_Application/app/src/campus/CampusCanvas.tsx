@@ -1,26 +1,21 @@
 import { CanvasResources } from '../daylight/Bake'
-import { MILL_SCALE } from '../mill/hall.ts'
 // One canvas and one camera for the whole journey: campus, approach, roof and wall opening, and
 // the production line inside the hall. Without `progress` it is the free campus view.
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type ComponentRef, type RefObject } from 'react'
-import { CatmullRomCurve3, MathUtils, Vector3, type Group, type PerspectiveCamera } from 'three'
-import { assets } from '../mill/assets.ts'
-import { journeyPose } from '../mill/camera.ts'
-import { requestF4 } from '../mill/f4.ts'
-import { LineLights, LineModel } from '../mill/Scene'
+import { CatmullRomCurve3, MathUtils, Vector3, type PerspectiveCamera } from 'three'
 import CampusScene from './CampusScene'
-import { HSM } from './layout.ts'
+import { DOOR, HSM, type ScreenRect } from './layout.ts'
 import Airspace from './Airspace'
-import { LINE_LIFT, ramp, timeline, type Shot } from './timeline.ts'
+import { ramp, timeline, type Shot } from './timeline.ts'
 
 // Orbit reference for the free campus view.
 const FOCUS = new Vector3(HSM.x, 9, HSM.z)
 // The campus is framed on the middle of its plate.
 const SITE = new Vector3(-6, 3, -5)
 const CAMPUS_FOV = 40
-const LINE_FOV = 30
+const DOOR_FOV = 36
 
 function pose(azimuth: number, elevation: number, distance: number, target = FOCUS) {
   const az = MathUtils.degToRad(azimuth)
@@ -34,12 +29,10 @@ function views(width: number, height: number) {
   const narrow = aspect < 0.9
   // Portrait screens look along the hall from one end, so it recedes instead of shrinking.
   const stretch = narrow ? 1.75 : Math.max(1, 1.6 / aspect)
-  const line = journeyPose(width, height)
-  const lift = new Vector3(0, LINE_LIFT, 0)
-  const end = { position: line.position.clone().multiplyScalar(MILL_SCALE).add(lift), target: line.target.clone().multiplyScalar(MILL_SCALE).add(lift) }
+  // straight up to the door
+  const end = { position: new Vector3(DOOR.x - 1, 3.6, DOOR.z + (narrow ? 28 : 14)), target: new Vector3(DOOR.x, 3.3, DOOR.z) }
   const near = pose(narrow ? -64 : -35, 19, 108 * stretch, SITE)
-  // Closer and higher, so the roof clears the view and the floor of the hall opens up.
-  const approach = pose(narrow ? -64 : -31, 28, 92 * stretch, new Vector3(0, 3, HSM.z))
+  const approach = pose(narrow ? -48 : -24, 20, 74 * stretch, new Vector3(2, 3, HSM.z))
   const district = new Vector3(-33,3,-35), yard = new Vector3(-21,4,-14)
   const start = pose(-42,48,narrow ? 380 : 300,district)
   const siding = pose(narrow ? -55 : -39,32,narrow ? 251 : 191,yard)
@@ -57,8 +50,8 @@ export type CampusProps = {
   entering?: boolean
   label: RefObject<HTMLElement | null>
   heading?: RefObject<SVGGElement | null>
-  /** Filled with a function returning the current frame as an image, for the hand-over. */
-  snapshot?: RefObject<(() => string) | null>
+  /** Filled each frame with the doorway's rectangle on screen. */
+  door?: RefObject<ScreenRect | null>
   onReady: () => void
   onContextLost: () => void
 }
@@ -98,18 +91,18 @@ function Rig({ progress, reducedMotion, resetCount, entering, shot }: CampusProp
         lens.fov = MathUtils.lerp(MathUtils.lerp(46, 41, arrival), CAMPUS_FOV, campus)
       } else {
         // rest near each story beat, never stop dead
-        const s = p < 0.62 ? ramp(0.45, 0.62, p) / 2 : (1 + ramp(0.66, 0.96, p)) / 2
+        const s = p < 0.62 ? ramp(0.45, 0.62, p) / 2 : (1 + ramp(0.64, 0.9, p)) / 2
         camera.position.copy(path.positions.getPoint(s, path.point))
-        path.look.lerpVectors(SITE, path.end.target, ramp(0.46, 0.92, p))
-        lens.fov = MathUtils.lerp(CAMPUS_FOV, LINE_FOV, ramp(0.5, 0.95, p))
+        path.look.lerpVectors(SITE, path.end.target, ramp(0.46, 0.82, p))
+        lens.fov = MathUtils.lerp(CAMPUS_FOV, DOOR_FOV, ramp(0.5, 0.9, p))
       }
       camera.lookAt(path.look)
       lens.aspect = size.width / size.height
       lens.updateProjectionMatrix()
     } else if (entering && !reducedMotion) {
       const k = 1 - Math.exp(-Math.min(delta, 0.05) * 3.2)
-      camera.position.lerp(new Vector3(HSM.x - 8, 16, 30), k)
-      camera.lookAt(FOCUS)
+      camera.position.lerp(new Vector3(DOOR.x - 1, 3.6, DOOR.z + 14), k)
+      camera.lookAt(DOOR.x, 3.3, DOOR.z)
     }
   })
 
@@ -130,34 +123,15 @@ function Rig({ progress, reducedMotion, resetCount, entering, shot }: CampusProp
   )
 }
 
-/** The reveal itself: the line inside the hall, and the values everything else follows. */
-function Reveal({ progress, shot, reducedMotion }: { progress: RefObject<number>; shot: RefObject<Shot>; reducedMotion: boolean }) {
-  const line = useRef<Group>(null)
-  const studio = useRef(0)
-  const frames = useRef(0)
+/** Turns scroll progress into the shot everything else follows. */
+function Clockwork({ progress, shot }: { progress: RefObject<number>; shot: RefObject<Shot> }) {
   // Runs before the other frame callbacks, so they all read the same shot.
-  useFrame(() => {
-    shot.current = timeline(progress.current)
-    studio.current = shot.current.studio
-    if (progress.current > 0.2) requestF4()
-    // Drawn for the first frames so shaders and contact shadows are built before they are needed.
-    frames.current += 1
-    line.current!.visible = frames.current < 3 || progress.current > 0.52
-  }, -1)
-  return (
-    <>
-      <group position={[0, LINE_LIFT, 0]} scale={MILL_SCALE}>
-        <LineLights level={studio} />
-      </group>
-      <group ref={line} position={[0, LINE_LIFT, 0]} scale={MILL_SCALE}>
-        <LineModel studio={studio} animate={!reducedMotion} />
-      </group>
-    </>
-  )
+  useFrame(() => void (shot.current = timeline(progress.current)), -1)
+  return null
 }
 
 /** Keeps the HTML label over the mill roof, turns the minimap marker and offers snapshots. */
-function Anchors({ label, heading, snapshot, onReady, redraw }: CampusProps) {
+function Anchors({ label, heading, door, onReady, redraw }: CampusProps) {
   const invalidate = useThree(s => s.invalidate)
   useEffect(() => {
     if (redraw) redraw.current = invalidate
@@ -168,38 +142,30 @@ function Anchors({ label, heading, snapshot, onReady, redraw }: CampusProps) {
   const gl = useThree((state) => state.gl)
   const get = useThree((state) => state.get)
   useEffect(() => {
-    if (snapshot)
-      snapshot.current = () => {
-        const { scene, camera } = get()
-        gl.render(scene, camera)
-        return gl.domElement.toDataURL('image/png')
-      }
     if (!import.meta.env.DEV) return
     const target = window as unknown as { __campus?: object }
     target.__campus = {
       info: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries }),
-      // screen rectangles of the machines, so QA can check that no text covers them
-      machines: () =>
-        assets.map((a) => {
-          const { camera, size } = get()
-          camera.updateMatrixWorld()
-          const points = [0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
-            new Vector3(a.x + (i & 1 ? a.length : -a.length) / 2, i & 2 ? a.height * 0.9 : 0, i & 4 ? 1.4 : -1.4).multiplyScalar(MILL_SCALE).setY(LINE_LIFT + (i & 2 ? a.height * .9 * MILL_SCALE : 0)).project(camera),
-          )
-          const xs = points.map((q) => ((q.x + 1) / 2) * size.width)
-          const ys = points.map((q) => ((1 - q.y) / 2) * size.height)
-          return { id: a.id, left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }
-        }),
       camera: () => [...get().camera.position.toArray(), (get().camera as PerspectiveCamera).fov],
     }
     return () => void delete target.__campus
-  }, [gl, get, snapshot])
+  }, [gl, get])
   useFrame(({ camera, size }) => {
     if (frames.current < 5) {
       if (++frames.current === 5) onReady()
       else invalidate()
     }
     camera.updateMatrixWorld()
+    if (door) {
+      const xs: number[] = []
+      const ys: number[] = []
+      for (const dx of [-0.5, 0.5]) for (const y of [0, DOOR.height]) {
+        point.set(DOOR.x + dx * DOOR.width, y, DOOR.z).project(camera)
+        xs.push(((point.x + 1) / 2) * size.width)
+        ys.push(((1 - point.y) / 2) * size.height)
+      }
+      door.current = { left: Math.min(...xs), top: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }
+    }
     point.set(HSM.x + 6, HSM.h + 3, HSM.z).project(camera)
     const element = label.current
     if (element) {
@@ -233,7 +199,7 @@ export default function CampusCanvas(props: CampusProps) {
         gl.shadowMap.needsUpdate = true
       }}
     >
-      {progress && <Reveal progress={progress} shot={shot} reducedMotion={props.reducedMotion} />}
+      {progress && <Clockwork progress={progress} shot={shot} />}
       <CampusScene animate={!props.reducedMotion} shot={progress ? shot : undefined} />
       <Rig {...props} shot={shot} />
       <Anchors {...props} />

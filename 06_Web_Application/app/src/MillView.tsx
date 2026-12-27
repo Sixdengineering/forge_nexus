@@ -1,8 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
-import { clearHandover, peekHandover } from './handover.ts'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
+import { drive, getStage, setStage, useStage } from './plant/stage.ts'
 import { isStand, type EquipmentId } from './mill/assets.ts'
 import { VIEWS, type View } from './plant/views.ts'
-import type { Quality } from './plant/quality.ts'
 import { useF4Model } from './mill/f4.ts'
 import InfoPanel from './ui/InfoPanel'
 import { BackToLine, BearingPanel, Callout, WarningCard } from './ui/F4'
@@ -14,10 +13,8 @@ import Toolbar, { PRESETS, type Layers } from './ui/Toolbar'
 import TopBar, { type Mode } from './ui/TopBar'
 import { useFrameInsets } from './ui/useFrameInsets'
 import { useSimClock } from './sim/useSim.ts'
-import { CanvasBoundary, hasWebGL, useReducedMotion } from './ui/webgl'
+import { hasWebGL, useReducedMotion } from './ui/webgl'
 import './line.css'
-
-const MillCanvas = lazy(() => import('./mill/MillCanvas'))
 
 type Props = {
   headingRef: Ref<HTMLHeadingElement>
@@ -30,18 +27,17 @@ type Props = {
 
 const ignore = () => {}
 
-/** Where the journey's last picture sat, so it can stay up until this canvas has drawn. */
-type Arrival = { width: number; height: number; left: number; top: number }
-
 export default function MillView({ headingRef, selected, onSelect, onBack, mode, onMode }: Props) {
   const reducedMotion = useReducedMotion()
   const f4 = useF4Model()
-  const [failed, setFailed] = useState(() => !hasWebGL())
-  const [ready, setReady] = useState(false)
+  const [unsupported] = useState(() => !hasWebGL())
+  const lost = useStage((s) => s.failed)
+  const failed = unsupported || lost
+  const ready = useStage((s) => s.ready)
   const [resetCount, setResetCount] = useState(0)
   const [shot, setShot] = useState(0)
   const [view, setView] = useState<View>('overview')
-  const [quality, setQuality] = useState<Quality>('balanced')
+  const quality = useStage((s) => s.quality)
   const pad = useRef(new Set<string>())
   const [layers, setLayers] = useState<Layers>({ labels: true, warnings: true, outline: true })
   const [hidden, setHidden] = useState(false)
@@ -63,8 +59,6 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
     window.addEventListener('keydown', exit, true)
     return () => window.removeEventListener('keydown', exit, true)
   }, [view, selected, presenting])
-  // the journey's picture fades away once the plant is drawn
-  const [faded, setFaded] = useState(false)
   useEffect(() => {
     if (!presenting) return
     const exit = (event: KeyboardEvent) => {
@@ -77,24 +71,16 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
   }, [presenting])
   const labels = useRef(new Map<EquipmentId, HTMLElement>())
   const callout = useRef<HTMLDivElement>(null)
-  // Arriving from the journey: its last picture stays up until this canvas has drawn the same view.
-  const [handover] = useState(() => (reducedMotion || !hasWebGL() ? null : peekHandover()))
+  // arriving from Chapter 04, where this same view is already on screen
+  const [arriving] = useState(() => getStage().owner === 'journey' && getStage().visible)
   const root = useRef<HTMLElement>(null)
   const stage = useRef<HTMLDivElement>(null)
-  const [arrive, setArrive] = useState<Arrival>()
-  useEffect(clearHandover, [])
-  useLayoutEffect(() => {
-    if (!handover) return
-    const { left, top } = stage.current!.getBoundingClientRect()
-    setArrive({ width: handover.width, height: handover.height, left, top })
-  }, [handover])
   const section = isStand(selected) ? 'HSM-FM-01' : selected
   const { frame, keepOut } = useFrameInsets(root, stage)
 
   useSimClock()
 
-  const fail = useCallback(() => setFailed(true), [])
-  const markReady = useCallback(() => setReady(true), [])
+  const setQuality = useCallback((next: typeof quality) => setStage({ quality: next }), [])
   const reset = () => {
     onSelect(null)
     setResetCount((n) => n + 1)
@@ -116,7 +102,23 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
   }
 
   const panelShown = !hidden && mode !== 'explore' && closedFor !== panelKey && (mode === 'monitor' || inspecting)
-  const classes = ['mill', `mill--${mode}`, hidden && 'mill--clean', presenting && 'mill--show', handover && 'mill--arriving', bearing && 'mill--bearing']
+  const classes = ['mill', `mill--${mode}`, hidden && 'mill--clean', presenting && 'mill--show', arriving && 'mill--arriving', bearing && 'mill--bearing']
+
+  // offer the shared canvas this page's place and say how to drive it
+  useLayoutEffect(() => {
+    if (unsupported) return
+    setStage({
+      owner: 'line', slot: stage.current, wanted: true,
+      line: frame && {
+        frame, keepOut, layers, inspecting, view, pad, selected, shot: presenting ? shot : 0,
+        onSelect: bearing || presenting ? ignore : onSelect, bearing, callout, resetCount, reducedMotion, labels,
+      },
+    })
+  })
+  useLayoutEffect(() => () => {
+    drive.fromDoor = false
+    setStage({ owner: null, slot: null, line: null })
+  }, [])
 
   return (
     <main ref={root} className={classes.filter(Boolean).join(' ')}>
@@ -128,39 +130,11 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
           </div>
         ) : (
           <>
-            <CanvasBoundary onError={fail}>
-              <Suspense fallback={null}>
-                {(!handover || arrive) && frame && (
-                  <MillCanvas
-                    view={view}
-                    quality={quality}
-                    pad={pad}
-                    frame={frame}
-                    keepOut={keepOut}
-                    layers={layers}
-                    inspecting={inspecting}
-                    selected={selected}
-                    shot={presenting ? shot : 0}
-                    onSelect={bearing || presenting ? ignore : onSelect}
-                    bearing={bearing}
-                    callout={callout}
-                    resetCount={resetCount}
-                    reducedMotion={reducedMotion}
-                    labels={labels}
-                    onReady={markReady}
-                    onContextLost={fail}
-                  />
-                )}
-              </Suspense>
-            </CanvasBoundary>
             {!presenting && layers.labels && !hidden && <Pins selected={selected} onSelect={onSelect} labels={labels} bearing={bearing} />}
             <div className={layers.warnings && !hidden ? 'callouts' : 'callouts callouts--off'}>
               <Callout anchor={callout} onInspect={() => onMode('inspect')} />
             </div>
-            {handover && arrive && !faded && (
-              <img className={ready ? 'handover handover--out' : 'handover'} alt="" src={handover.image} onTransitionEnd={() => setFaded(true)} style={{ left: -arrive.left, top: -arrive.top, width: arrive.width, height: arrive.height }} />
-            )}
-            {!ready && !handover && <p className="stage__loading">Loading 3D view…</p>}
+            {!ready && <p className="stage__loading">Loading 3D view…</p>}
             {ready && !hidden && !presenting && (walking ? <p className="stage__hint">W A S D walk · drag to look · Esc leaves</p> : mode === 'explore' && <p className="stage__hint">Drag to orbit · scroll or pinch to zoom</p>)}
             {ready && walking && <WalkPad keys={pad} />}
           </>

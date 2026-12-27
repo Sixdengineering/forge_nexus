@@ -1,8 +1,9 @@
-// Everything that tells the eye how big the plant is: people in protective equipment, forklifts,
+// Everything that tells the eye how big the plant is: forklifts,
 // spare rolls, cabins, cabinets, pallets, and the slab and coil stores at both ends.
-import { CylinderGeometry, Group, InstancedMesh, Matrix4, RingGeometry, SphereGeometry, Vector3, Quaternion, Euler } from 'three'
+import { CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, RingGeometry, Vector3, Quaternion, Euler } from 'three'
 import { random } from '../campus/textures.ts'
 import { compose, Kit, type V3 } from './kit.ts'
+import { plate } from './materials.ts'
 
 /** Repeats a built template at many places (position and heading). */
 export function scatter(template: Group, places: Matrix4[]) {
@@ -28,45 +29,11 @@ export function scatter(template: Group, places: Matrix4[]) {
 
 const at = (x: number, y: number, z: number, yaw = 0) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(0, yaw, 0)), new Vector3(1, 1, 1))
 
-/** A standing worker, 1.75 m to the top of the helmet, facing +z. */
-function worker(vest: 'orange' | 'yellow') {
-  const kit = new Kit()
-  const limb = (key: 'navy' | 'skin' | 'rubber' | 'orange' | 'yellow', a: V3, b: V3, ra: number, rb: number) => {
-    const from = new Vector3(...a)
-    const way = new Vector3(...b).sub(from)
-    const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), way.clone().normalize())
-    kit.add(key, new CylinderGeometry(rb, ra, way.length(), 14, 1).toNonIndexed(), new Matrix4().compose(from.addScaledVector(way, 0.5), turn, new Vector3(1, 1, 1)))
-    for (const [p, r] of [[a, ra], [b, rb]] as const) ball(key, p, r)
-  }
-  const ball = (key: 'navy' | 'skin' | 'rubber' | 'orange' | 'yellow' | 'white' | 'redPaint', p: V3, r: number, scale: V3 = [1, 1, 1]) =>
-    kit.add(key, new SphereGeometry(r, 16, 12).toNonIndexed(), compose(p, undefined, scale))
-  for (const s of [-1, 1]) {
-    kit.box('rubber', [s * 0.105, 0.065, 0.045], [0.13, 0.13, 0.29])
-    limb('navy', [s * 0.105, 0.14, 0], [s * 0.1, 0.52, 0.012], 0.062, 0.077)
-    limb('navy', [s * 0.1, 0.52, 0.012], [s * 0.095, 0.93, 0], 0.077, 0.1)
-    kit.cyl('reflective', [s * 0.105, 0.34, 0.006], 0.077, 0.055, 'y', 14)
-    limb('navy', [s * 0.235, 1.4, 0], [s * 0.285, 1.11, -0.012], 0.066, 0.052)
-    limb('navy', [s * 0.285, 1.11, -0.012], [s * 0.3, 0.86, 0.03], 0.052, 0.038)
-    ball('rubber', [s * 0.303, 0.8, 0.035], 0.048, [0.8, 1.25, 1])
-    ball('redPaint', [s * 0.108, 1.615, -0.005], 0.048, [0.6, 1.1, 1])
-  }
-  ball('navy', [0, 0.96, 0], 0.16, [1.12, 0.85, 0.82])
-  limb('navy', [0, 0.98, 0], [0, 1.37, 0], 0.145, 0.178)
-  // vest with reflective bands over the jacket
-  kit.add(vest, new CylinderGeometry(0.19, 0.162, 0.42, 18, 1, true).toNonIndexed(), compose([0, 1.22, 0], undefined, [1.05, 1, 0.86]))
-  for (const y of [1.08, 1.17]) kit.add('reflective', new CylinderGeometry(0.182 + (y - 1.08) * 0.07, 0.178 + (y - 1.08) * 0.07, 0.04, 18, 1, true).toNonIndexed(), compose([0, y, 0], undefined, [1.07, 1, 0.88]))
-  ball(vest, [0, 1.41, 0], 0.19, [1.2, 0.52, 0.82])
-  kit.cyl('skin', [0, 1.51, 0], 0.055, 0.09, 'y', 12)
-  ball('skin', [0, 1.61, 0.005], 0.103, [0.92, 1.1, 0.98])
-  kit.add('white', new SphereGeometry(0.128, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(), compose([0, 1.645, 0], undefined, [1, 0.82, 1.08]))
-  kit.cyl('white', [0, 1.65, 0.012], 0.143, 0.016, 'y', 24)
-  return kit.build('worker')
-}
-
 function forklift() {
   const kit = new Kit()
   kit.box('craneYellow', [0, 0.75, -0.15], [1.35, 0.7, 2.1])
-  kit.box('craneYellow', [0, 0.95, -1.35], [1.42, 1.1, 0.55])
+  kit.box('craneYellow', [0, 0.95, -1.25], [1.42, 1.1, 0.4])
+  kit.cyl('craneYellow', [0, 0.95, -1.4], 0.55, 1.42, 'x', 32)
   kit.box('greenDark', [0, 1.12, -0.6], [1.2, 0.08, 0.9])
   kit.box('rubber', [0, 1.38, -0.78], [0.5, 0.5, 0.12])
   kit.box('rubber', [0, 1.2, -0.52], [0.5, 0.12, 0.46])
@@ -76,9 +43,11 @@ function forklift() {
     kit.rod('steel', [x, 1.1, 0.75], [x, 2.35, 0.55], 0.035)
     kit.rod('steel', [x, 1.1, -1.05], [x, 2.35, -0.95], 0.035)
     kit.rod('steel', [x, 2.35, -0.95], [x, 2.35, 0.55], 0.035)
-    for (const z of [0.62, -0.95]) {
-      kit.cyl('rubber', [x * 1.16, 0.38, z], 0.38, 0.3, 'x', 28)
-      kit.cyl('galvanized', [x * 1.42, 0.38, z], 0.17, 0.03, 'x', 20)
+    for (const [z, r, width] of [[0.72, 0.5, 0.42], [-0.98, 0.36, 0.3]]) {
+      kit.cyl('rubber', [x * 1.18, r, z], r, width, 'x', 32)
+      kit.cyl('galvanized', [x * 1.18 + Math.sign(x) * (width / 2 + 0.01), r, z], r * 0.46, 0.03, 'x', 20)
+      kit.cyl('castIron', [x * 1.18 + Math.sign(x) * (width / 2 + 0.03), r, z], r * 0.18, 0.05, 'x', 12)
+      kit.box('craneYellow', [x * 1.12, r * 2 + 0.05, z], [0.4, 0.08, r * 1.9])
     }
   }
   for (let z = -0.9; z <= 0.5; z += 0.28) kit.box('steel', [0, 2.38, z], [1.28, 0.03, 0.05])
@@ -152,7 +121,7 @@ function props() {
   for (let i = 0; i < 26; i++) {
     const x = -230 + next() * 470
     const z = 26.5 + next() * 11
-    if (Math.abs(x - 22) < 26 || Math.abs(x - 58) < 9) continue
+    if (x > -82 && x < 114) continue
     const kind = next()
     if (kind < 0.3) {
       // pallet stack
@@ -219,10 +188,98 @@ function slabStore() {
   return kit.build('slab-store')
 }
 
+/** Zone boards hung from the trusses over each stage of the process. */
+function zoneSigns() {
+  const kit = new Kit()
+  const group = new Group()
+  for (const [text, x] of [['01  REHEAT', -205], ['02  ROUGHING', -112], ['03  FINISHING', -17], ['04  COOLING', 92], ['05  COILING', 186], ['06  DISPATCH', 262]] as [string, number][]) {
+    const at: V3 = [x, 17.2, -9]
+    const board = new Mesh(new PlaneGeometry(10, 2.2), plate(text, '#141b24', '#e9edf2', 5))
+    board.position.set(at[0], at[1], at[2])
+    board.rotation.y = Math.PI / 4
+    const back = board.clone()
+    back.rotation.y += Math.PI
+    group.add(board, back)
+    const [dx, dz] = [Math.cos(Math.PI / 4) * 5, -Math.sin(Math.PI / 4) * 5]
+    for (const s of [-1, 1]) {
+      kit.rod('structure', [x + s * dx * 0.9, at[1] + 1.1, at[2] + s * dz * 0.9], [x + s * dx * 0.9, 25.1, at[2] + s * dz * 0.9], 0.05)
+      kit.box('craneYellow', [x + s * dx, at[1], at[2] + s * dz], [0.16, 2.3, 0.16])
+    }
+    kit.beam('structure', [x - dx, at[1] + 1.18, at[2] - dz], [x + dx, at[1] + 1.18, at[2] + dz], 0.14)
+  }
+  group.traverse((node) => void (node.raycast = () => {}))
+  group.add(kit.build('sign-frames'))
+  return group
+}
+
+/** The operator-side foreground: a service gallery, a pipe and cable rack, hydraulic power
+ * units and stock waiting in bays, all clear of the aisle and the walkway. */
+function services() {
+  const kit = new Kit()
+  const next = random(5150)
+  // gallery along the front wall with its stairs
+  kit.box('drain', [15, 6.4, 39], [190, 0.1, 2.6])
+  kit.box('structure', [15, 6.15, 37.75], [190, 0.4, 0.2])
+  kit.rail([-80, 6.45, 37.75], [110, 6.45, 37.75])
+  for (let x = -80; x <= 110; x += 7.5) {
+    kit.box('structure', [x, 3.1, 37.85], [0.26, 6.2, 0.26])
+    kit.box('concrete', [x, 0.15, 37.85], [0.7, 0.3, 0.7])
+    kit.beam('structure', [x, 4.6, 37.9], [x, 6.1, 40.2], 0.12)
+  }
+  for (const x of [-42, 46]) kit.stair([x, 0, 35.4], [x + 10, 6.45, 35.4], 1.2)
+  for (const x of [-42, 46]) kit.platform(x + 10, x + 12, 6.45, 34.8, 37.7, 'se', null)
+  // pipe and cable rack below it
+  for (const [y, z, r, key] of [[5.2, 38.6, 0.3, 'duct'], [4.5, 38.3, 0.16, 'greenDark'], [4.5, 39, 0.16, 'redPaint'], [3.9, 38.6, 0.12, 'bluePaint'], [3.4, 38.9, 0.1, 'galvanized']] as const) {
+    kit.main(key, [-80, y, z], [110, y, z], r, 6)
+    kit.rod(key, [-80, y, z], [-80, 0, z], r)
+    kit.rod(key, [110, y, z], [110, 0, z], r)
+  }
+  kit.box('galvanized', [15, 2.7, 38.7], [190, 0.08, 0.8])
+  kit.box('rubber', [15, 2.82, 38.6], [190, 0.16, 0.55])
+  // hydraulic power units: tank, pumps with their motors, accumulators and manifold
+  for (const x of [-66, -22, 4, 30, 72]) {
+    kit.box('concrete', [x, 0.15, 31.5], [7.4, 0.3, 4])
+    kit.box('greenDark', [x - 1.2, 1.35, 31.2], [4.2, 2.1, 2.4])
+    kit.box('steel', [x - 1.2, 2.46, 31.2], [4.4, 0.12, 2.6])
+    for (const dx of [-2.4, -0.8, 0.8]) kit.motor([x + dx, 3.05, 31.2], 0.38, 1.1, 'z')
+    for (let i = 0; i < 4; i++) {
+      kit.cyl('bluePaint', [x + 1.7 + i * 0.52, 1.5, 30.3], 0.21, 2.1)
+      kit.cyl('brushed', [x + 1.7 + i * 0.52, 2.65, 30.3], 0.07, 0.22)
+    }
+    kit.box('castIron', [x + 2.4, 1, 32.4], [1.9, 1.1, 0.5])
+    for (let i = 0; i < 6; i++) kit.cyl('brushed', [x + 1.6 + i * 0.32, 1.66, 32.4], 0.05, 0.22)
+    kit.pipe('galvanized', [[x - 1.2, 2.5, 31.2], [x + 0.4, 3.4, 32.2], [x + 2.4, 1.6, 32.5]], 0.09, 0.3)
+    kit.rail([x - 3.7, 0.3, 29.3], [x + 3.7, 0.3, 29.3])
+  }
+  // stock bays: plate packs and transfer bars
+  for (const x of [-52, -38, 58, 96, 108]) {
+    for (const z of [29.5, 33]) {
+      const layers = 2 + Math.floor(next() * 5)
+      for (let i = 0; i < layers; i++) {
+        kit.box(next() < 0.5 ? 'steel' : 'oxidized', [x + (next() - 0.5) * 0.3, 0.32 + i * 0.26, z], [8, 0.2, 2.4])
+        for (const dx of [-2.8, 0, 2.8]) kit.box('castIron', [x + dx, 0.19 + i * 0.26, z], [0.18, 0.06, 2.4])
+      }
+      kit.box('hazard', [x + 4.3, 0.02, z], [0.3, 0.01, 2.6])
+    }
+  }
+  return kit.build('services')
+}
+
+function controlPanel() {
+  const kit = new Kit()
+  for (const x of [-0.45, 0.45]) kit.box('structure', [33.6 + x, 0.5, 7.45], [0.09, 1, 0.09])
+  kit.box('galvanized', [33.6, 1.22, 7.45], [1.2, 0.62, 0.3])
+  kit.box('screen', [33.38, 1.33, 7.61], [0.46, 0.26, 0.02])
+  for (let i = 0; i < 6; i++) kit.cyl(i % 3 === 0 ? 'redPaint' : i % 3 === 1 ? 'lamp' : 'rubber', [33.72 + (i % 3) * 0.14, 1.34 - Math.floor(i / 3) * 0.17, 7.62], 0.035, 0.035, 'z', 12)
+  kit.box('hazard', [33.6, 0.02, 7.9], [1.5, 0.01, 0.2])
+  return kit.build('control-panel')
+}
+
 export function buildYard() {
   const root = new Group()
   root.name = 'yard'
-  root.add(props(), slabStore(), cabin(-6, 25), cabin(-93, 22), cabin(128, 22))
+  root.add(controlPanel())
+  root.add(props(), slabStore(), cabin(-6, 25), cabin(-93, 22), cabin(128, 22), zoneSigns(), services())
 
   // coil store: rows in cradles beyond the downcoiler, both sides of the aisle
   const next = random(63)
@@ -242,14 +299,6 @@ export function buildYard() {
 
   const lifts = [at(62, 0, 17.4, -Math.PI / 2 - 0.12), at(-58, 0, 15.4, Math.PI / 2), at(-188, 0, 18.2, -Math.PI / 2), at(238, 0, 15.6, Math.PI / 2 + 0.2)]
   root.add(scatter(forklift(), lifts))
-
-  // people stay on the marked walkway, galleries and guarded platforms
-  const orange = [
-    at(53, 0, 22.7, -1.9), at(54.2, 0, 22.4, 2.4), at(19, 0, 22.8, 1.5), at(-84, 0, 22.6, -1.6), at(-186, 0, 22.9, 1.4),
-    at(116, 0, 22.6, -1.5), at(207, 0, 22.8, 0.4), at(39, 8.05, -27.4, 0.2), at(-118, 8.05, -27.4, -0.3),
-  ]
-  const yellow = [at(27, 0, 10.4, Math.PI - 0.4), at(34.4, 0, 10.9, -2.1), at(44.5, 0, 23, -1.4), at(-2.5, 0, 23.1, 0.6), at(-7.2, 4.25, 23.9, Math.PI), at(96, 8.05, -27.4, 0), at(-228, 0, 22.7, 1.8), at(246, 0, 21.6, -2.6)]
-  root.add(scatter(worker('orange'), orange), scatter(worker('yellow'), yellow))
 
   return root
 }

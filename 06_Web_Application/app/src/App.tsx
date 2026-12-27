@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import CampusView from './CampusView'
 import Landing from './Landing'
 import MillView from './MillView'
+import PlantHost from './plant/PlantHost'
+import { setStage } from './plant/stage.ts'
 import type { Mode } from './ui/TopBar'
 import { isStand, type EquipmentId } from './mill/assets.ts'
 
@@ -23,6 +25,8 @@ export default function App() {
 
   const [selected, setSelected] = useState<EquipmentId | null>(null)
   const [mode, setMode] = useState<Mode>('monitor')
+  // the mode the next visit to the line opens in
+  const nextMode = useRef<Mode>('monitor')
   // Choosing any equipment leaves an inspection.
   const select = useCallback((id: EquipmentId | null) => {
     setMode((current) => (current === 'inspect' ? 'monitor' : current))
@@ -44,7 +48,10 @@ export default function App() {
     cameFromApp.current = view !== 'home'
     previousView.current = view
     select(null)
-    setMode('monitor')
+    setMode(nextMode.current)
+    nextMode.current = 'monitor'
+    // the campus has no interior: let the plant go
+    if (view === 'campus') setStage({ wanted: false, ready: false })
     window.scrollTo(0, 0)
     headingRef.current?.focus({ preventScroll: true })
   }, [view, select])
@@ -67,7 +74,7 @@ export default function App() {
           FORGE NEXUS
         </a>
         {view === 'home' ? (
-          <a className="explore button--explore" href="#/line">
+          <a className="explore button--explore" href="#/line" onClick={() => (nextMode.current = 'explore')}>
             Explore freely <span aria-hidden="true">↗</span>
           </a>
         ) : (
@@ -88,6 +95,7 @@ export default function App() {
       ) : (
         <MillView headingRef={headingRef} selected={selected} onSelect={select} onBack={goBack} mode={mode} onMode={setMode} />
       )}
+      <PlantHost />
     </div>
   )
 }

@@ -2,7 +2,7 @@
 // noise texture, mapped by world position (no UVs): tone, roughness, grain relief, chips and
 // grime that gathers towards the floor. Nothing is downloaded.
 import {
-  CanvasTexture, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshBasicMaterial,
+  Vector4, CanvasTexture, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshBasicMaterial,
   MeshStandardMaterial, RepeatWrapping, RGBAFormat, SRGBColorSpace,
 } from 'three'
 import { random } from '../campus/textures.ts'
@@ -62,6 +62,70 @@ function detailTexture() {
   texture.anisotropy = 8
   texture.needsUpdate = true
   return texture
+}
+
+/** Shared by every plant surface: the contact-shade map and how hot the strip is. */
+export const lighting = {
+  occlusion: { value: new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1) },
+  /** x0, z0, width, depth of the map in world metres */
+  bounds: { value: new Vector4(-300, -30, 600, 72) },
+  heat: { value: 1 },
+}
+lighting.occlusion.value.needsUpdate = true
+
+/** The hall's indirect light, worked out per pixel from where a surface is: contact shade,
+ * darkness up under the roof, pools below the skylights, the warm bounce off the hot line and
+ * cool daylight from the back windows. */
+export function hallLight(material: MeshStandardMaterial) {
+  const before = material.onBeforeCompile
+  const key = material.customProgramCacheKey()
+  material.customProgramCacheKey = () => key + 'hall'
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer)
+    shader.uniforms.hallAO = lighting.occlusion
+    shader.uniforms.hallBounds = lighting.bounds
+    shader.uniforms.hallHeat = lighting.heat
+    shader.vertexShader = 'varying vec3 vHallAt; varying vec3 vHallNormal;\n' + shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+      vec4 hallAt = vec4(transformed, 1.);
+      vec3 hallN = objectNormal;
+      #ifdef USE_INSTANCING
+        hallAt = instanceMatrix * hallAt;
+        hallN = mat3(instanceMatrix) * hallN;
+      #endif
+      vHallAt = (modelMatrix * hallAt).xyz;
+      vHallNormal = normalize(mat3(modelMatrix) * hallN);`,
+    )
+    shader.fragmentShader = `varying vec3 vHallAt; varying vec3 vHallNormal;
+      uniform sampler2D hallAO; uniform vec4 hallBounds; uniform float hallHeat;\n` + shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `{
+        vec3 p = vHallAt;
+        vec3 n = normalize(vHallNormal);
+        vec2 st = (p.xz + n.xz * .7 - hallBounds.xy) / hallBounds.zw;
+        float open = texture2D(hallAO, st).r;
+        float shade = mix(open, 1., smoothstep(.2, 7., p.y));
+        float roof = smoothstep(11., 27., p.y);
+        // skylight strips every 15 m throw slanting pools down the hall
+        float panel = abs(mod(p.x + .42 * p.y - .2 * p.z + 3., 15.) - 7.5);
+        float pool = (1. - smoothstep(1.4, 4.6, panel)) * (1. - roof) * max(.25, n.y * .5 + .75);
+        vec3 body = max(vec3(0.), outgoingLight - totalEmissiveRadiance);
+        body *= shade * mix(1., .68, roof);
+        body *= mix(vec3(.8, .86, .97), vec3(1.2, 1.17, 1.1), pool);
+        // warm light thrown by the hot material, strongest beside and under it
+        float run = smoothstep(-240., -226., p.x) * (1. - smoothstep(80., 196., p.x));
+        float spill = exp(-max(abs(p.z) - 1., 0.) * .34 - abs(p.y - 2.4) * .34) * run * hallHeat;
+        body += diffuseColor.rgb * vec3(1.55, .46, .07) * spill * (.5 + .5 * clamp(.6 - n.z * sign(p.z) + n.y * .4, 0., 1.)) * shade;
+        // cool daylight from the tall windows behind the line
+        body += diffuseColor.rgb * vec3(.05, .1, .2) * max(-n.z, 0.) * smoothstep(2., 14., p.y) * (1. - roof);
+        // a floor under the darkest tones keeps the roof steel and undersides readable
+        body += diffuseColor.rgb * vec3(.028, .04, .058) * mix(1., 1.9, roof);
+        outgoingLight = body + totalEmissiveRadiance;
+      }
+      #include <opaque_fragment>`,
+    )
+  }
 }
 
 type Surface = {
@@ -141,6 +205,7 @@ function surface(noise: DataTexture, s: Surface) {
         }`)
   }
   material.customProgramCacheKey = () => 'plantSurface'
+  hallLight(material)
   return material
 }
 
@@ -285,16 +350,17 @@ function build() {
   }
   const floorMap = floorTexture()
   floorMap.repeat.set(600 / 12, 72 / 12)
-  const floor = new MeshStandardMaterial({ map: floorMap, color: '#8f8d89', roughness: 0.84, metalness: 0.04, bumpMap: floorMap, bumpScale: 1.2 })
+  const floor = new MeshStandardMaterial({ map: floorMap, color: '#6b7078', roughness: 0.72, metalness: 0.1, bumpMap: floorMap, bumpScale: 1.2 })
   const decal = (options: ConstructorParameters<typeof MeshStandardMaterial>[0]) =>
     new MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.8, ...options })
+  hallLight(floor)
   return {
     noise,
     // machine paint: matt olive with chips down to dark primer and rust
     green: s({ color: '#5c6b45', roughness: 0.62, metalness: 0.18, tile: 5, tone: 0.28, wear: ['#3b2c1d', 0.85], grime: 0.75 }),
     greenDark: s({ color: '#3f4c34', roughness: 0.66, metalness: 0.2, tile: 4, tone: 0.24, wear: ['#2c2018', 0.7], grime: 0.7 }),
     // building steel
-    structure: s({ color: '#4c525a', roughness: 0.58, metalness: 0.55, tile: 7, tone: 0.22, wear: ['#4a3426', 0.45], grime: 0.5 }),
+    structure: s({ color: '#39424e', roughness: 0.5, metalness: 0.66, tile: 7, tone: 0.22, wear: ['#4a3426', 0.45], grime: 0.5 }),
     steel: s({ color: '#565a5f', roughness: 0.46, metalness: 0.82, tile: 3, tone: 0.24, rough: 0.3, wear: ['#4d3222', 0.55], grime: 0.5 }),
     brushed: s({ color: '#9aa0a6', roughness: 0.32, metalness: 0.95, tile: 2.2, tone: 0.14, rough: 0.3, bump: 0.35, grime: 0.2 }),
     chrome: s({ color: '#d5dade', roughness: 0.12, metalness: 1, tile: 2, tone: 0.05, rough: 0.08, bump: 0.05, grime: 0, env: 1.3 }),
@@ -303,7 +369,7 @@ function build() {
     galvanized: s({ color: '#9da3a6', roughness: 0.5, metalness: 0.75, tile: 3, tone: 0.2, wear: ['#6d6a63', 0.5], grime: 0.4 }),
     yellow: s({ color: '#c99a16', roughness: 0.55, metalness: 0.15, tile: 3, tone: 0.22, wear: ['#4b3414', 0.75], grime: 0.4 }),
     craneYellow: s({ color: '#c28f12', roughness: 0.52, metalness: 0.25, tile: 9, tone: 0.26, wear: ['#5a3b16', 0.6], grime: 0.15 }),
-    cladding: s({ color: '#6f767c', roughness: 0.72, metalness: 0.35, tile: 11, tone: 0.26, wear: ['#57473a', 0.4], grime: 0.55 }),
+    cladding: s({ color: '#4d5864', roughness: 0.66, metalness: 0.45, tile: 11, tone: 0.26, wear: ['#57473a', 0.4], grime: 0.55 }),
     duct: s({ color: '#a8aeb1', roughness: 0.55, metalness: 0.6, tile: 3, tone: 0.2, wear: ['#77685a', 0.55], grime: 0.3 }),
     refractory: s({ color: '#8b8d8c', roughness: 0.66, metalness: 0.45, tile: 4, tone: 0.3, wear: ['#4e3b2d', 0.75], grime: 0.6 }),
     concrete: s({ color: '#8b877e', roughness: 0.9, metalness: 0.02, tile: 4, tone: 0.34, bump: 1.4, wear: ['#4b4439', 0.7], grime: 0.8 }),
@@ -322,13 +388,13 @@ function build() {
     damp: decal({ map: patchTexture(), opacity: 0.6, roughness: 0.14, metalness: 0.3 }),
     drain: s({ color: '#17181a', roughness: 0.6, metalness: 0.7, tile: 1, grime: 0 }),
     // lit things
-    window: glazing('#cfe2ef', 1.15),
-    windowDim: glazing('#8aa3b5', 0.85),
-    skylight: glow('#e2edf6', 1.2),
+    window: glazing('#9dbcda', 0.92),
+    windowDim: glazing('#6e8aa6', 0.7),
+    skylight: glow('#c8dcef', 1.05),
     ground: new MeshStandardMaterial({ color: '#2b2f33', roughness: 0.95 }),
-    lamp: glow('#fff1d2', 1.6),
-    ember: glow('#ff8a1e', 1.35),
-    emberDim: glow('#c23c07', 1),
+    lamp: glow('#ffe9bd', 3.4),
+    ember: glow('#ff8a1e', 2.6),
+    emberDim: glow('#c23c07', 1.2),
     screen: glow('#59d8ea', 0.9),
     reflective: glow('#cdd3d6', 0.55),
     double: DoubleSide,

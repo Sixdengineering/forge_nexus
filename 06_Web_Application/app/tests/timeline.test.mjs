@@ -10,17 +10,17 @@ test('each leg of the flight settles at its chapter', () => {
   assert.deepEqual(shots.map(s => [s.arrival,s.campus]), [[0,0],[1,0],[1,1],[1,1]])
 })
 
-test('the campus is seen whole, then the roof lifts, then the walls retract, then the light settles', () => {
+test('the campus is seen whole, then the door opens, then the camera goes in; the hall is never cut open', () => {
   const start = (key) => steps.find((p) => timeline(p)[key] > 0)
-  assert.ok(start('campus') < start('roof'))
-  assert.ok(start('roof') < start('wall'))
-  assert.ok(start('wall') < start('studio'))
+  assert.ok(start('campus') < start('portal'))
+  assert.ok(start('portal') < start('inside'))
   const site = timeline(toShot(CHAPTER_AT[1]))
   assert.deepEqual([site.arrival, site.campus], [1, 0])
   const campus = timeline(toShot(CHAPTER_AT[2]))
-  assert.deepEqual([campus.campus, campus.roof, campus.wall, campus.studio], [1, 0, 0, 0])
+  assert.deepEqual([campus.campus, campus.portal, campus.inside], [1, 0, 0])
   const end = timeline(1)
-  assert.deepEqual([end.roof, end.wall, end.studio], [1, 1, 1])
+  assert.deepEqual([end.portal, end.inside], [1, 1])
+  for (const p of steps) assert.deepEqual([timeline(p).roof, timeline(p).wall, timeline(p).studio], [0, 0, 0])
 })
 
 test('every value moves one way and smoothly, so scrolling back reverses it', () => {

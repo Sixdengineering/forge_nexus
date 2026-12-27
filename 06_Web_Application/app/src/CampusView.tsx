@@ -1,6 +1,7 @@
 // Free view of the campus: limited orbit and zoom, reset, minimap and the way into the mill.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type Ref } from 'react'
 import Minimap from './campus/Minimap'
+import { drive } from './plant/stage.ts'
 import { useSimClock } from './sim/useSim.ts'
 import { CanvasBoundary, hasWebGL, useReducedMotion } from './ui/webgl'
 
@@ -21,7 +22,10 @@ export default function CampusView({ headingRef, onBack }: { headingRef: Ref<HTM
   // A short push towards the mill, then the production line.
   useEffect(() => {
     if (!entering) return
-    const timer = window.setTimeout(() => (window.location.hash = '#/line'), reducedMotion || failed ? 0 : 1100)
+    const timer = window.setTimeout(() => {
+      drive.fromDoor = true
+      window.location.hash = '#/line'
+    }, reducedMotion || failed ? 0 : 1100)
     return () => window.clearTimeout(timer)
   }, [entering, reducedMotion, failed])
 
