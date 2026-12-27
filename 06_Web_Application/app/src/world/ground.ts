@@ -5,6 +5,7 @@ import { BufferAttribute, BufferGeometry, Mesh } from 'three'
 import { random } from '../plant/noise.ts'
 import { HALL } from '../plant/layout.ts'
 import { Batch } from './batch.ts'
+import { buildGrass } from './grass.ts'
 import {
   APRON, BUILDINGS, CLARIFIERS, COOLING_CELLS, COOLING_TOWERS, ENTRANCE, FOOTWAY, FURNACES, GAS_HOLDERS, PILES, ROADS, ROUTES, SITE, TANKS, TRACKS, TRANSFER_TOWERS, YARDS,
 } from './site.ts'
@@ -104,17 +105,17 @@ export function buildGround() {
   const TAR = '#54575a'
   const LINE = '#d8d6cb'
   const YELLOW = '#d6a02c'
-  const strip = (b: Batch, key: 'asphalt' | 'concrete' | 'steel' | 'soil', x0: number, x1: number, z0: number, z1: number, y: number, color: string, base = -0.1) =>
+  const strip = (b: Batch, key: 'asphalt' | 'concrete' | 'steel' | 'soil' | 'mark', x0: number, x1: number, z0: number, z1: number, y: number, color: string, base = -0.1) =>
     b.box(key, (x0 + x1) / 2, base, (z0 + z1) / 2, x1 - x0, y - base, z1 - z0, color)
   for (const r of ROADS) {
     const half = r.length / 2
     const w2 = r.width / 2
-    const run = (from: number, to: number, a: number, b: number, y: number, key: 'asphalt' | 'concrete', color: string, to2 = marks) =>
+    const run = (from: number, to: number, a: number, b: number, y: number, key: 'asphalt' | 'concrete' | 'mark', color: string, to2 = marks) =>
       r.along === 'x' ? strip(to2, key, r.x + from, r.x + to, r.z + a, r.z + b, y, color) : strip(to2, key, r.x + a, r.x + b, r.z + from, r.z + to, y, color)
     run(-half, half, -w2, w2, r.along === 'x' ? 0.02 : 0.012, 'asphalt', TAR, roads)
-    for (const s of [-1, 1]) run(-half, half, s * w2 - 0.14, s * w2 + 0.14, 0.13, 'concrete', '#a5a39c', roads)
-    for (const s of [-1, 1]) run(-half, half, s * (w2 - 0.45) - 0.07, s * (w2 - 0.45) + 0.07, 0.034, 'concrete', LINE)
-    for (let v = -half + 6; v < half; v += 9) run(v, v + 3.6, -0.07, 0.07, 0.034, 'concrete', LINE)
+    for (const s of [-1, 1]) run(-half, half, s * w2 - 0.14, s * w2 + 0.14, 0.13, 'mark', '#8f8d86')
+    for (const s of [-1, 1]) run(-half, half, s * (w2 - 0.45) - 0.07, s * (w2 - 0.45) + 0.07, 0.034, 'mark', LINE)
+    for (let v = -half + 6; v < half; v += 9) run(v, v + 3.6, -0.07, 0.07, 0.034, 'mark', LINE)
   }
   // entrance apron: poured slabs with joints, drains, and the marked way for people on foot
   strip(roads, 'concrete', APRON.x0, APRON.x1, APRON.z0 + 0.2, APRON.z1, 0.03, '#94918a')
@@ -142,12 +143,14 @@ export function buildGround() {
   for (const t of TRACKS) {
     const [a, b] = [t.x - t.length / 2, t.x + t.length / 2]
     strip(roads, 'soil', a, b, t.z - 1.9, t.z + 1.9, 0.16, '#6f665c')
-    for (let x = Math.max(a, -420); x < Math.min(b, 460); x += 0.75) strip(marks, 'concrete', x, x + 0.25, t.z - 1.25, t.z + 1.25, 0.24, '#5f574e', 0.1)
+    for (let x = Math.max(a, -420); x < Math.min(b, 460); x += 0.75) strip(marks, 'mark', x, x + 0.25, t.z - 1.25, t.z + 1.25, 0.24, '#5f574e', 0.1)
     for (const s of [-1, 1]) strip(roads, 'steel', a, b, t.z + s * 0.72 - 0.045, t.z + s * 0.72 + 0.045, 0.37, '#7a6a5c', 0.16)
   }
   const near = roads.build('roads', false)
   const paint = marks.build('markings', false)
   paint.userData.far = 900
+  const grass = buildGrass()
+  near.add(grass)
   return { land, roads: near, marks: paint }
 }
 

@@ -1,17 +1,18 @@
 // Furnace, descaler, roughing mill, laminar cooling, downcoilers, roller tables and the material,
 // with the behaviour the simulation drives. Selectable groups are named by equipment ID.
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute,
+  BoxGeometry, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute,
   Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Points, PointsMaterial, RepeatWrapping, SRGBColorSpace,
 } from 'three'
 import { random } from './noise.ts'
-import { windingRate } from '../mill/coiling.ts'
 import { coolingLevel } from '../mill/cooling.ts'
 import { firing } from '../mill/reheating.ts'
 import type { Snapshot } from '../sim/engine.ts'
 import { compose, cylinderShape, Kit, type V3 } from './kit.ts'
-import { COILER, PASS_LINE as PL, STAND_X, STRIP_RUNS, STRIP_WIDTH, TABLE_RUNS } from './layout.ts'
+import { COILER, PASS_LINE as PL, STAND_X, STRIP_WIDTH, TABLE_RUNS } from './layout.ts'
 import { materials, plate } from './materials.ts'
+import { buildProduct } from './product.ts'
+import { COILERS, CONVEYOR, CORE, EXIT, SLAB, type Line } from './tracking.ts'
 
 const ROLLER = { radius: 0.22, width: 2.5, pitch: 1.25 }
 
@@ -205,6 +206,31 @@ function descaler() {
   kit.box('galvanized', [a - 2.2, 1.9, 4.6], [1.6, 1.5, 0.2])
   kit.rod('structure', [a - 2.2, 0, 4.6], [a - 2.2, 1.2, 4.6], 0.07)
   for (let i = 0; i < 3; i++) kit.cyl('white', [a - 2.7 + i * 0.5, 2.1, 4.72], 0.17, 0.06, 'z')
+  for (const x of [a + 1.6, mid, b - 1.6]) {
+    // lift-off hood panels with their clamps and a steam stack
+    kit.box('green', [x, 6.5, 0], [2.6, 0.22, 5.4])
+    for (const z of [-2.2, 2.2]) for (const dx of [-1, 1]) kit.box('steel', [x + dx, 6.68, z], [0.16, 0.18, 0.4])
+    kit.ring('steel', [x, 6.75, 0.9], 0.2, 0.035, 'x')
+  }
+  kit.cyl('duct', [mid - 4.2, 8.4, 1.4], 0.55, 3.4)
+  kit.cyl('duct', [mid - 4.2, 10.2, 1.4], 0.78, 0.4)
+  // scale curtain, drip lip and door handles on the operator face
+  for (let x = a + 1.1; x < b; x += 2.2) {
+    kit.box('greenDark', [x, 1.95, 3.66], [1.9, 0.1, 0.22])
+    kit.box('steel', [x + 0.6, 1.25, 3.68], [0.08, 0.5, 0.1])
+    for (const dx of [-0.85, 0.85]) kit.cyl('steel', [x + dx, 5.35, 3.66], 0.05, 0.9, 'y', 8)
+  }
+  // nitrogen accumulators for the high-pressure water
+  for (let i = 0; i < 6; i++) {
+    const x = b + 1.6 + i * 0.72
+    kit.cyl('bluePaint', [x, 2.3, -7.6], 0.29, 3.4)
+    kit.cyl('castIron', [x, 0.35, -7.6], 0.34, 0.5)
+    kit.pipe('galvanized', [[x, 4, -7.6], [x, 4.5, -7.3], [x, 4.6, -6.6]], 0.06, 0.1)
+  }
+  kit.main('galvanized', [b + 1.2, 4.6, -6.6], [b + 5.8, 4.6, -6.6], 0.12, 2)
+  for (const y of [1.2, 3.4]) kit.box('structure', [b + 3.4, y, -7.9], [4.6, 0.16, 0.12])
+  // flexible drops down to the spray bars
+  for (const x of [mid - 3, mid + 3]) for (const s of [-1, 1]) kit.pipe('rubber', [[x + s * 0.5, 6.6, 1.6], [x + s * 0.7, 5.4, 2.4], [x + s * 0.3, PL + 1.5, 1.5]], 0.07, 0.5)
   const group = kit.build('HSM-DSC-01')
   group.add(sign('D-01', [mid, 5.35, 3.66], [1.8, 0.9]))
 
@@ -239,6 +265,85 @@ function descaler() {
 
 // ---- roughing mill at x -115, edger at x -124 ----
 const ROUGH = { x: -115, work: 0.6, backup: 1.35, edger: -123.9 }
+
+/** What makes a stand read as a machine from the operator side. */
+function rougherDetail(kit: Kit, x: number, e: number, workY: number, backupY: number) {
+  // tie-rod nuts and lifting lugs on the crown, weld seams down the posts
+  for (const z of [-3.5, 3.5]) for (const dx of [-2.25, 2.25]) {
+    kit.cyl('castIron', [x + dx, 12.98, z], 0.52, 0.34, 'y', 6)
+    kit.cyl('brushed', [x + dx, 13.25, z], 0.3, 0.5, 'y', 16)
+    for (const s of [-1, 1]) kit.box('greenDark', [x + dx + s * 0.5, 6.2, z + Math.sign(z) * 0.66], [0.05, 11.4, 0.04])
+  }
+  // electric screwdown: two motors, a cross shaft and its gearboxes
+  for (const z of [-3.5, 3.5]) {
+    kit.box('green', [x + 1.75, 13.75, z], [1.5, 1.1, 1.3])
+    kit.motor([x + 3.35, 13.9, z], 0.46, 1.5, 'x')
+  }
+  kit.cyl('brushed', [x + 1.75, 13.85, 0], 0.16, 5.7, 'z')
+  for (const z of [-1.6, 1.6]) kit.cyl('castIron', [x + 1.75, 13.85, z], 0.32, 0.4, 'z')
+  // operator face: liners in the window, balance cylinders, keeper plates over the chocks
+  for (const dx of [-1.52, 1.52]) {
+    kit.box('brushed', [x + dx, 6.1, 4.05], [0.08, 9.4, 0.5])
+    for (const y of [PL + workY + 1.05, PL - workY - 1.05]) kit.ram([x + dx * 0.62, y, 4.25], [x + dx * 0.62, y + (y > PL ? -0.5 : 0.5), 4.25], 0.13)
+    for (const y of [PL + backupY, PL - backupY]) if (y > 0.4) {
+      kit.box('steel', [x + dx * 1.1, y, 4.42], [0.9, 0.5, 0.16])
+      kit.bolts([x + dx * 1.1, y, 4.52], 0.18, 4, 0.045)
+    }
+  }
+  // manifolds and hose loops on both posts
+  for (const s of [-1, 1]) {
+    const px = x + s * 2.35
+    kit.box('castIron', [px, 1.75, 4.35], [0.9, 1.3, 0.38])
+    for (let i = 0; i < 5; i++) {
+      kit.cyl('brushed', [px - 0.3 + i * 0.15, 2.5, 4.38], 0.045, 0.22)
+      kit.cyl('brushed', [px - 0.3 + i * 0.15, 1.3 + (i % 2) * 0.35, 4.58], 0.06, 0.1, 'z', 8)
+    }
+    for (let i = 0; i < 4; i++) {
+      const dx = (i - 1.5) * 0.13
+      kit.pipe('rubber', [[px + dx, 2.6, 4.38], [px + dx + s * 0.25, 3.6, 4.85 - i * 0.07], [px + dx + s * 0.05, 5.2, 4.4], [px + dx - s * 0.35, 6.5 + i * 0.35, 4.2], [px + dx - s * 0.8, 7.1 + i * 0.35, 4.25]], 0.055, 0.5)
+    }
+    for (const y of [4.6, 8.6, 10]) kit.box('steel', [px + s * 0.42, y, 4.28], [0.7, 0.1, 0.2])
+    kit.cyl('redPaint', [x + s * 3.3, 3.05, 5.9], 0.09, 0.3)
+    kit.rod('yellow', [x + s * 3.3, 0, 5.9], [x + s * 3.3, 2.9, 5.9], 0.05)
+  }
+  // entry and exit side guides pushed by rams, with a strip-wide gap
+  for (const s of [-1, 1]) {
+    const [from, to] = s < 0 ? [x - 5.6, x - 2.4] : [x + 2.4, x + 7.6]
+    for (const z of [-1.28, 1.28]) {
+      const o = Math.sign(z)
+      kit.box('oxidized', [(from + to) / 2, PL + 0.2, z], [to - from, 0.55, 0.2])
+      kit.box('steel', [(from + to) / 2, PL + 0.2, z - o * 0.11], [to - from, 0.3, 0.04])
+      for (let gx = from + 0.7; gx < to; gx += 1.8) {
+        kit.ram([gx, PL + 0.2, z + o * 1.7], [gx, PL + 0.2, z + o * 0.1], 0.13)
+        kit.box('green', [gx, PL - 0.1, z + o * 1.75], [0.5, 1, 0.3])
+      }
+    }
+    // spray header that washes the scale off before each pass
+    const hx = x + s * 1.95
+    for (const y of [PL + 1.05, PL - 1]) {
+      kit.cyl('galvanized', [hx, y, 0], 0.12, 3.6, 'z')
+      for (let z = -0.95; z <= 0.95; z += 0.19) kit.cyl('brushed', [hx - s * 0.06, y - Math.sign(y - PL) * 0.16, z], 0.03, 0.12, 'y', 6)
+    }
+  }
+  // roll-change rails and the sled waiting on them
+  for (const dx of [-0.95, 0.95]) kit.box('steel', [x + dx, 0.72, 5.6], [0.16, 0.2, 3.2])
+  for (const z of [4.6, 5.8, 7]) kit.box('concrete', [x, 0.34, z], [2.8, 0.6, 0.5])
+  // control cabinet, gauge column and floodlights
+  kit.box('galvanized', [x + 6.4, 1.05, 5.4], [1.5, 2.1, 0.6])
+  kit.box('screen', [x + 6.4, 1.55, 5.71], [0.9, 0.34, 0.02])
+  for (let i = 0; i < 4; i++) kit.cyl(i % 2 ? 'redPaint' : 'white', [x + 6 + i * 0.27, 1.12, 5.73], 0.045, 0.05, 'z', 10)
+  for (const s of [-1, 1]) kit.box('lamp', [x + s * 2.9, 11, 4.3], [0.5, 0.3, 0.16])
+  // edger: slack adjusters, drive couplings and its own hoses
+  for (const z of [-3.1, 3.1]) {
+    const o = Math.sign(z)
+    kit.box('greenDark', [e, 3, z + o * 0.62], [2.35, 0.24, 0.1])
+    kit.box('greenDark', [e, 5.2, z + o * 0.62], [2.35, 0.24, 0.1])
+    kit.cyl('castIron', [e, PL, z + o * 0.7], 0.42, 0.3, 'z')
+    kit.bolts([e, PL, z + o * 0.87], 0.31, 8, 0.045)
+    for (const dx of [-0.8, 0.8]) kit.pipe('rubber', [[e + dx, 1.1, z + o * 0.7], [e + dx * 1.35, 2, z + o * 1.1], [e + dx * 0.7, PL, z + o * 0.95]], 0.05, 0.5)
+  }
+  for (const z of [-1.62, 1.62]) kit.motor([e + 1.25, 7.55, z], 0.34, 0.9, 'x')
+}
 
 function rougher() {
   const kit = new Kit()
@@ -312,9 +417,10 @@ function rougher() {
   // walkways, stairs and guarding
   kit.platform(x - 3.4, x + 3.4, 13, 4.3, 5.5, 'swe', null)
   kit.platform(x - 3.4, x + 3.4, 13, -5.5, -4.3, 'nwe', null)
-  kit.platform(x + 3.4, x + 4.8, 6.6, 3.4, 5.5, 'se', 0)
-  kit.stair([x + 12, 0, 5], [x + 4.8, 6.6, 5], 1.2)
-  kit.stair([x + 4.1, 6.6, 4.6], [x - 1.5, 13, 5], 0.8)
+  kit.platform(x + 3.4, x + 4.8, 6.6, -6.2, -4.1, 'ne', 0)
+  kit.stair([x + 12, 0, -5.4], [x + 4.8, 6.6, -5.4], 1.2)
+  kit.stair([x + 4.1, 6.6, -4.9], [x - 1.5, 13, -4.9], 0.8)
+  rougherDetail(kit, x, e, workY, backupY)
   kit.rail([x - 4, 0, 6.4], [x + 3, 0, 6.4])
   kit.rail([e - 2, 0, 5.2], [e + 2, 0, 5.2])
   // drive side: oil cellar units, pipe bundle and cable tray feeding the stand
@@ -364,7 +470,8 @@ function rougher() {
     group.add(node)
     return node
   })
-  return { group, rolls, edgers, speeds: [1, -1, 1, -1].map((turn, i) => (turn * 0.9) / (i === 0 || i === 3 ? ROUGH.backup : ROUGH.work)) }
+  // turns per metre of surface, signed: work rolls draw the bar in, backups oppose them
+  return { group, rolls, edgers, speeds: [1, -1, 1, -1].map((turn, i) => turn / (i === 0 || i === 3 ? ROUGH.backup : ROUGH.work)), open: [PL + workY, PL + backupY] }
 }
 
 // ---- laminar cooling, x 61 to 169 ----
@@ -434,13 +541,7 @@ function cooling() {
 
 // ---- downcoilers: one winding at x 194.5, one waiting at x 204 ----
 const RIM = 0.34
-
-function coilShape(radius: number, width: number) {
-  const kit = new Kit()
-  kit.add('oxidized', new CylinderGeometry(radius, radius, width, 48, 1, true).toNonIndexed(), compose([0, 0, 0], undefined).makeRotationX(Math.PI / 2))
-  for (let r = 0.55; r <= radius; r += 0.07) for (const z of [-width / 2, width / 2]) kit.ring(r > radius - 0.08 || Math.round(r * 100) % 3 === 0 ? 'oxidized' : 'steel', [0, 0, z], r, 0.033, 'z')
-  return kit
-}
+const WRAPPERS = [150, -15, -40]
 
 function coilers() {
   const kit = new Kit()
@@ -470,18 +571,55 @@ function coilers() {
         kit.ram([foot[0] + 0.5, 0.45, z], [(cx + foot[0]) / 2, (cy + foot[1]) / 2, z], 0.17)
       }
     }
+    // operator face: outboard bearing arm swung clear, hydraulics, lube lines and a gauge
+    kit.box('greenDark', [x + 2.2, 2.4, 3.3], [0.5, 2.6, 0.24])
+    kit.ram([x + 2.2, 0.7, 3.5], [x + 2.2, 2.9, 3.5], 0.15)
+    kit.cyl('castIron', [x + 1.6, 3.6, 3.35], 0.42, 0.5, 'z')
+    kit.bolts([x + 1.6, 3.6, 3.62], 0.3, 8, 0.045)
+    for (const dx of [-1.8, 2.2]) {
+      const o = Math.sign(dx)
+      for (const z of [-2.7, 2.7]) for (const y of [1.6, 3.2]) kit.box('greenDark', [x + dx, y, z], [0.86, 0.2, 0.95])
+      for (let i = 0; i < 3; i++) kit.pipe('rubber', [[x + dx + i * 0.1, 0.8, 3.2], [x + dx + o * 0.35 + i * 0.1, 2, 3.5], [x + dx + i * 0.1, 3.4, 3.2], [x + dx - o * 0.6, 4.4, 3.05]], 0.045, 0.5)
+      kit.pipe('galvanized', [[x + dx - o * 0.5, 0.6, 3.15], [x + dx - o * 0.5, 4.5, 3.15], [x + dx - o * 1.2, 5.6, 2.9]], 0.05, 0.05)
+    }
+    // strip deflector and gate over the pinch unit, tie rods, screwdowns
+    kit.box('oxidized', [x - 2.6, PL + 0.5, 0], [1.5, 0.12, 2.2], [0, 0, -0.5])
+    for (const z of [-1.9, 1.9]) {
+      kit.cyl('castIron', [x - 3.9, 6.62, z], 0.34, 0.5)
+      kit.cyl('bluePaint', [x - 3.9, 7.1, z], 0.26, 0.7)
+      kit.cyl('castIron', [x - 3.9, PL + 0.57, z * 1.06], 0.62, 0.5, 'z')
+      kit.cyl('castIron', [x - 3.9, PL - 0.57, z * 1.06], 0.62, 0.5, 'z')
+      kit.bolts([x - 3.9, PL + 0.57, z * 1.06 + Math.sign(z) * 0.28], 0.42, 8, 0.05)
+    }
+    kit.motor([x - 3.9, PL + 0.57, -4.3], 0.6, 1.8, 'z')
+    kit.motor([x - 3.9, PL - 0.75, -4.3], 0.6, 1.8, 'z')
+    kit.box('lamp', [x + 0.2, 5.6, 2.9], [0.6, 0.2, 0.2])
     // drive side gearbox and motor
     kit.box('green', [x, 2, -5], [2.8, 3.4, 2.4])
+    kit.box('greenDark', [x, 3.8, -5], [3, 0.24, 2.6])
+    for (const dx of [-1.1, 1.1]) kit.bolts([x + dx, 2, -3.76], 0.22, 6, 0.05)
     kit.cyl('brushed', [x, COILER.y, -3.6], 0.45, 1.2, 'z')
     kit.motor([x, 2, -7.6], 1.15, 2.8, 'z')
     // coil car and its rails running out to the operator side
     for (const dx of [-0.8, 0.8]) kit.box('steel', [x + dx, 0.48, 7], [0.16, 0.16, 9])
-    kit.box('yellow', [x, 0.8, 5.2], [2.2, 0.45, 2])
-    for (const dx of [-0.6, 0.6]) kit.cyl('steel', [x + dx, 1.15, 5.2], 0.22, 1.8, 'z')
   }
   station(COILER.x)
   station(COILER.x + 10)
-  kit.cyl('brushed', [COILER.x + 10, COILER.y, 0], 0.55, 2.6, 'z', 32)
+  // guide table that carries the strip over the first coiler to the second
+  for (let dx = -1.4; dx <= 4.6; dx += 0.75) kit.cyl('brushed', [COILER.x + dx, PL - 0.02 - 0.13, 0], 0.13, 2.3, 'z', 12)
+  for (const z of [-1.3, 1.3]) kit.box('greenDark', [COILER.x + 1.6, PL - 0.2, z], [6.6, 0.36, 0.22])
+  // walking-beam conveyor: takes finished coils out through the east wall
+  const [ca, cb] = [COILER.x - 2, 300]
+  for (const z of [-0.62, 0.62]) {
+    kit.box('greenDark', [(ca + cb) / 2, 0.42, CONVEYOR.z + z], [cb - ca, 0.36, 0.42])
+    kit.box('steel', [(ca + cb) / 2, 0.62, CONVEYOR.z + z], [cb - ca, 0.06, 0.5])
+  }
+  kit.box('drain', [(ca + cb) / 2, 0.06, CONVEYOR.z], [cb - ca, 0.1, 2.6])
+  for (let x = ca + 1; x < cb; x += 3) {
+    kit.box('castIron', [x, 0.2, CONVEYOR.z], [0.5, 0.4, 2])
+    for (const z of [-0.62, 0.62]) kit.box('hazard', [x, 0.43, CONVEYOR.z + z * 1.36], [0.9, 0.3, 0.02])
+  }
+  kit.rail([ca + 16, 0, CONVEYOR.z + 1.9], [cb - 2, 0, CONVEYOR.z + 1.9])
   kit.platform(COILER.x - 5, COILER.x + 13, 6.4, -5.2, -3.6, 'n', 0)
   kit.rail([COILER.x - 6, 0, 3.9], [COILER.x - 2, 0, 3.9])
   // hydraulic unit, control desk and light guarding round the coilers
@@ -511,24 +649,53 @@ function coilers() {
     group.add(node)
     return node
   }
-  // the mandrel carries a fixed-size coil whose outer wrap still glows
-  const mandrel = new Group()
-  mandrel.position.set(COILER.x, COILER.y, 0)
-  const coil = coilShape(COILER.radius, STRIP_WIDTH).build('coil')
-  const hot = new Mesh(new CylinderGeometry(COILER.radius + 0.012, COILER.radius + 0.012, STRIP_WIDTH, 48, 1, true, -0.4, 2.4), new MeshBasicMaterial({ color: '#8f3208', toneMapped: false }))
-  hot.rotation.x = Math.PI / 2
-  const key = new Mesh(new BoxGeometry(0.9, 0.12, 0.05), steel.white)
-  key.position.z = STRIP_WIDTH / 2 + 0.04
-  mandrel.add(coil, hot, key)
-  group.add(mandrel)
-  const pinch = [-1, 1].map((s) => rotor(COILER.x - 3.9, PL + s * (0.55 + 0.02), 0.55, 2.8, 'brushed'))
-  const wrappers = [150, -15, -40].map((degrees) => {
-    const angle = (degrees * Math.PI) / 180
-    return rotor(COILER.x + Math.cos(angle) * (COILER.radius + RIM), COILER.y + Math.sin(angle) * (COILER.radius + RIM), RIM, 2.4, 'steel')
+  // each station: mandrel, pinch rolls, wrapper rolls that follow the growing coil, and the
+  // saddle of its coil car. The coil itself is drawn with the rest of the material.
+  const stations = COILERS.map((x) => {
+    const mandrel = rotor(x, COILER.y, CORE - 0.02, 2.5, 'brushed')
+    const key = new Mesh(new BoxGeometry(0.9, 0.12, 0.05), steel.white)
+    key.position.z = 1.3
+    mandrel.add(key)
+    const pinch = [-1, 1].map((s) => rotor(x - 3.9, PL + s * (0.55 + 0.02), 0.55, 2.8, 'brushed'))
+    const wrappers = WRAPPERS.map(() => rotor(x, COILER.y, RIM, 2.4, 'steel'))
+    const saddle = new Group()
+    const car = new Mesh(new BoxGeometry(2.1, 0.5, 2.1), steel.greenDark)
+    car.name = 'car'
+    saddle.add(car)
+    for (const dx of [-0.52, 0.52]) {
+      const cradle = new Mesh(new BoxGeometry(0.62, 0.24, 1.7), steel.yellow)
+      cradle.rotation.z = -dx * 0.9
+      cradle.position.set(dx, 0, 0)
+      const ram = new Mesh(cylinderShape(0.16, 1.1, 14), steel.brushed)
+      ram.position.set(dx, -0.6, 0)
+      saddle.add(cradle, ram)
+    }
+    saddle.position.set(x, 0.2, 0)
+    group.add(saddle)
+    return { x, mandrel, pinch, wrappers, saddle }
   })
   group.traverse((node) => void (node.raycast = () => {}))
-  const big = COILER.radius / 0.55
-  return { group, shafts: [mandrel, ...pinch, ...wrappers], ratios: [1, big, -big, -COILER.radius / RIM, -COILER.radius / RIM, -COILER.radius / RIM] }
+  /** Rolls and saddle at their places for this moment. `metres` is how much strip has passed. */
+  function place(line: Line, metres: number[]) {
+    stations.forEach((s, i) => {
+      const coil = line.coils.find((c) => c.winding && c.x === s.x)
+      const r = coil ? coil.r : CORE
+      s.mandrel.rotation.z = -metres[i * 2]
+      s.pinch.forEach((node, k) => (node.rotation.z = ((k ? -1 : 1) * metres[i * 2 + 1]) / 0.55))
+      s.wrappers.forEach((node, k) => {
+        const a = (WRAPPERS[k] * Math.PI) / 180
+        // swung clear while a finished coil is taken off
+        const away = r + RIM + 0.02 + (coil ? 0 : 0.9)
+        node.position.set(s.x + Math.cos(a) * away, COILER.y + Math.sin(a) * away, 0)
+        node.rotation.z = metres[i * 2 + 1] / RIM
+      })
+      const carried = line.coils.find((c) => !c.winding && c.age < 22 && Math.abs(c.x - s.x) < 0.01)
+      s.saddle.position.set(s.x, carried ? carried.y - carried.r + 0.02 : 0.95, carried ? carried.z : CONVEYOR.z * 0.58)
+      // the car stays on its rails while the saddle rises and sinks
+      s.saddle.getObjectByName('car')!.position.y = 0.72 - s.saddle.position.y
+    })
+  }
+  return { group, stations, place }
 }
 
 // ---- roller tables and material ----
@@ -543,7 +710,6 @@ function tables() {
   const kit = new Kit()
   const y = PL - ROLLER.radius - 0.13
   const rollers = rollerPositions()
-  kit.rods('brushed', ROLLER.radius, ROLLER.width, 'z', rollers.map((x) => [x, y, 0]))
   kit.rods('castIron', 0.17, 0.3, 'z', rollers.flatMap((x) => [-1.42, 1.42].map((z) => [x, y, z] as V3)))
   for (const [a, b] of TABLE_RUNS) {
     for (const z of [-1.45, 1.45]) {
@@ -557,73 +723,12 @@ function tables() {
     }
     kit.box('drain', [(a + b) / 2, 0.35, 0], [b - a, 0.08, 1.8])
   }
-  // cold slabs waiting on the charging table
-  for (const x of [-257, -248.5, -240]) kit.box('oxidized', [x, PL + 0.12, 0], [7, 0.24, STRIP_WIDTH - 0.1])
+  // the last rollers run up to the gable, where the gallery from the caster joins
   return { group: kit.build('tables'), rollers, y }
 }
 
-const HEAT: [number, string][] = [[-233, '#ffc15c'], [-175, '#ffae3d'], [-115, '#ffa434'], [7, '#ff9a2b'], [45, '#ff8720'], [70, '#f0660f'], [120, '#b8440a'], [170, '#7c2d09'], [194, '#66250a']]
-function heatAt(x: number) {
-  const i = Math.max(1, HEAT.findIndex(([at]) => at >= x))
-  const [[a, from], [b, to]] = [HEAT[i - 1], HEAT[i] ?? HEAT[HEAT.length - 1]]
-  return new Color(from).lerp(new Color(to), Math.min(1, Math.max(0, (x - a) / (b - a || 1))))
-}
-
-function strip() {
-  const c = document.createElement('canvas')
-  c.width = 512
-  c.height = 64
-  const g = c.getContext('2d')!
-  g.fillStyle = '#ffffff'
-  g.fillRect(0, 0, 512, 64)
-  const next = random(381)
-  for (let i = 0; i < 900; i++) {
-    g.fillStyle = next() < 0.75 ? 'rgba(90,30,6,0.2)' : 'rgba(255,240,200,0.3)'
-    g.fillRect(next() * 512, next() * 64, 2 + next() ** 3 * 30, 1 + next())
-  }
-  const edge = g.createLinearGradient(0, 0, 0, 64)
-  edge.addColorStop(0, 'rgba(110,35,8,0.6)')
-  edge.addColorStop(0.14, 'rgba(110,35,8,0)')
-  edge.addColorStop(0.86, 'rgba(110,35,8,0)')
-  edge.addColorStop(1, 'rgba(110,35,8,0.6)')
-  g.fillStyle = edge
-  g.fillRect(0, 0, 512, 64)
-  const map = new CanvasTexture(c)
-  map.colorSpace = SRGBColorSpace
-  map.wrapS = RepeatWrapping
-  map.anisotropy = 8
-  const material = new MeshBasicMaterial({ map, vertexColors: true, toneMapped: false })
-  const group = new Group()
-  group.name = 'strip'
-  for (const [a, b, thickness] of STRIP_RUNS) {
-    const shape = new BoxGeometry(b - a, thickness, STRIP_WIDTH, Math.ceil((b - a) / 4), 1, 1)
-    const { position, uv } = shape.attributes
-    const tint = new Float32BufferAttribute(new Float32Array(position.count * 3), 3)
-    for (let i = 0; i < position.count; i++) {
-      const x = (a + b) / 2 + position.getX(i)
-      heatAt(x).toArray(tint.array, i * 3)
-      uv.setX(i, x / 14)
-    }
-    shape.setAttribute('color', tint)
-    const mesh = new Mesh(shape, material)
-    mesh.position.set((a + b) / 2, PL - thickness / 2, 0)
-    mesh.raycast = () => {}
-    group.add(mesh)
-  }
-  // soft orange glow thrown onto the table beneath
-  const halo = new MeshBasicMaterial({ color: '#ff6a10', transparent: true, opacity: 0.16, blending: AdditiveBlending, depthWrite: false, toneMapped: false })
-  for (const [a, b] of [[-189.5, -126.6], [-111, 3.6], [46.4, 80]]) {
-    const pool = new Mesh(new PlaneGeometry(b - a, 4.2), halo)
-    pool.rotation.x = -Math.PI / 2
-    pool.position.set((a + b) / 2, PL - 0.75, 0)
-    pool.raycast = () => {}
-    group.add(pool)
-  }
-  return { group, material, map, halo }
-}
-
 export type Kind = 'table' | 'backupLower' | 'workLower' | 'workUpper' | 'backupUpper' | 'coil'
-type Mark = { kind: Kind; x: number; y: number; z: number; speed: number; size: [number, number] }
+type Mark = { kind: Kind; x: number; y: number; z: number; size: [number, number] }
 
 export function buildProcess() {
   const fur = furnace()
@@ -632,51 +737,95 @@ export function buildProcess() {
   const col = cooling()
   const dc = coilers()
   const table = tables()
-  const hot = strip()
+  const product = buildProduct()
   const steel = materials()
+
+  // rollers turn one by one, at the speed of what lies on them
+  const rollers = new InstancedMesh(cylinderShape(ROLLER.radius, ROLLER.width, 20).clone().rotateX(Math.PI / 2), steel.brushed, table.rollers.length)
+  rollers.castShadow = rollers.receiveShadow = true
+  rollers.raycast = () => {}
 
   // index marks on roll ends, so turning reads from a distance
   const marks: Mark[] = [
-    ...table.rollers.map((x): Mark => ({ kind: 'table', x, y: table.y, z: 1.6, speed: -3.2, size: [0.28, 0.05] })),
+    ...table.rollers.map((x): Mark => ({ kind: 'table', x, y: table.y, z: 1.6, size: [0.28, 0.05] })),
     ...(['backupLower', 'workLower', 'workUpper', 'backupUpper'] as const).map((kind, i): Mark => ({
-      kind, x: ROUGH.x, y: rgh.rolls[i].position.y, z: i === 0 || i === 3 ? 4.54 : 4.54, speed: rgh.speeds[i], size: [i === 0 || i === 3 ? 0.55 : 0.3, 0.06],
+      kind, x: ROUGH.x, y: rgh.rolls[i].position.y, z: 4.54, size: [i === 0 || i === 3 ? 0.55 : 0.3, 0.06],
     })),
-    { kind: 'coil', x: COILER.x, y: COILER.y, z: STRIP_WIDTH / 2 + 0.12, speed: -2.2, size: [0.9, 0.08] },
+    { kind: 'coil', x: COILER.x, y: COILER.y, z: STRIP_WIDTH / 2 + 0.12, size: [0.9, 0.08] },
   ]
   const markMesh = new InstancedMesh(new BoxGeometry(1, 1, 0.02), steel.drain, marks.length)
   markMesh.raycast = () => {}
   markMesh.frustumCulled = false
 
-  const state = { turned: 0, angle: 0, furnace: 0, cooling: 0 }
+  const state = {
+    turned: 0, furnace: 0, cooling: 0,
+    rough: 0, roughSpeed: 0, gap: 0.25,
+    /** per roller: angle and speed */
+    angle: new Float32Array(table.rollers.length), speed: new Float32Array(table.rollers.length),
+    /** per station: mandrel angle, metres through the pinch rolls */
+    coil: [0, 0, 0, 0], coilSpeed: [0, 0],
+    spray: 0.35,
+  }
+  /** What a roller does when nothing lies on it. */
+  const idle = table.rollers.map((x) => (x < -200 ? 0 : x > 46 ? EXIT.speed : x > -60 ? 1 : 1.4))
+  const target = (line: Line, x: number, i: number) => {
+    for (const p of line.pieces) if (x > p.from - 0.4 && x < p.to + 0.4) return p.v
+    return idle[i]
+  }
   const dummy = new Object3D()
   const shown = { spray: 0 }
-  function place() {
-    rgh.rolls.forEach((node, i) => (node.rotation.z = state.turned * rgh.speeds[i]))
-    rgh.edgers.forEach((node, i) => (node.rotation.y = state.turned * (i ? -1.3 : 1.3)))
-    dc.shafts.forEach((node, i) => (node.rotation.z = state.angle * dc.ratios[i]))
+  let line: Line | undefined
+  table.rollers.forEach((x, i) => (state.speed[i] = idle[i] + 0 * x))
+  function place(now: Line) {
+    rgh.rolls.forEach((node, i) => (node.rotation.z = state.rough * rgh.speeds[i]))
+    // the screwdown sets the upper rolls to the gap of the pass; the lower ones stay put
+    const drop = SLAB.thickness - state.gap
+    rgh.rolls[2].position.y = rgh.open[0] - drop
+    rgh.rolls[3].position.y = rgh.open[1] - drop
+    rgh.edgers.forEach((node, i) => (node.rotation.y = (state.rough * (i ? -1 : 1)) / 0.65))
+    dc.place(now, state.coil)
     dsc.rolls.forEach((node) => (node.rotation.z = state.turned * 1.6))
     marks.forEach((mark, i) => {
-      dummy.position.set(mark.x, mark.y, mark.z)
-      dummy.rotation.set(0, 0, mark.kind === 'coil' ? state.angle : state.turned * mark.speed)
+      const rough = i - table.rollers.length
+      dummy.position.set(mark.x, mark.kind === 'workUpper' || mark.kind === 'backupUpper' ? mark.y - drop : mark.y, mark.z)
+      dummy.rotation.set(0, 0, mark.kind === 'coil' ? -state.coil[0] : mark.kind === 'table' ? -state.angle[i] : state.rough * rgh.speeds[rough])
       dummy.scale.set(mark.size[0], mark.size[1], 1)
       dummy.updateMatrix()
       markMesh.setMatrixAt(i, dummy.matrix)
+      if (mark.kind !== 'table') return
+      dummy.position.z = 0
+      dummy.scale.set(1, 1, 1)
+      dummy.updateMatrix()
+      rollers.setMatrixAt(i, dummy.matrix)
     })
-    markMesh.instanceMatrix.needsUpdate = true
+    markMesh.instanceMatrix.needsUpdate = rollers.instanceMatrix.needsUpdate = true
+    product.update(now)
   }
-  place()
 
   const heatFull = new Color('#ff9a2a')
   const heatResting = new Color('#a9430a')
 
-  /** `move` is false when the visitor asks for reduced motion. */
-  function update(delta: number, snapshot: Snapshot, paused: boolean, move: boolean) {
+  /** `now` is the tracked state of the line, `step` the seconds it moved since the last frame. */
+  function update(snapshot: Snapshot, now: Line, step: number) {
     const running = snapshot.lineRunning
-    const step = move && !paused && running ? Math.min(delta, 0.05) : 0
-    if (step) {
+    if (step || now !== line) {
+      const ease = line ? Math.min(1, step * 5) : 1
       state.turned += step
-      state.angle += step * windingRate(snapshot)
-      place()
+      state.roughSpeed += (now.rough.speed - state.roughSpeed) * ease
+      state.gap += (now.rough.gap - state.gap) * (line ? Math.min(1, step * 2.4) : 1)
+      state.rough += state.roughSpeed * step
+      for (let i = 0; i < state.angle.length; i++) {
+        state.speed[i] += (target(now, table.rollers[i], i) - state.speed[i]) * Math.min(1, ease * 1.6)
+        state.angle[i] += (state.speed[i] / ROLLER.radius) * step
+      }
+      for (const s of [0, 1]) {
+        const winding = now.coiler.active && now.coiler.index === s
+        state.coilSpeed[s] += ((winding ? EXIT.speed : 0) - state.coilSpeed[s]) * Math.min(1, ease * 0.6)
+        state.coil[s * 2] += (state.coilSpeed[s] / (winding ? now.coiler.radius : CORE)) * step
+        state.coil[s * 2 + 1] += state.coilSpeed[s] * step
+      }
+      line = now
+      place(now)
     }
     // furnace: flickers while firing, holds a dull residual heat otherwise
     const fire = firing(snapshot)
@@ -684,7 +833,9 @@ export function buildProcess() {
     fur.heat.color.copy(heatResting).lerp(heatFull, fire * (0.88 + 0.12 * Math.sin(state.furnace * 2.3) * Math.sin(state.furnace * 3.7)))
     // descaler sprays only while the line runs
     const spraying = running && snapshot.equipment['HSM-DSC-01'].operating === 'running'
-    dsc.water.opacity = shown.spray = spraying ? 0.62 : 0
+    // headers idle at a low flow and open fully as a slab goes through
+    state.spray += ((now.descaling ? 0.78 : 0.3) - state.spray) * Math.min(1, step * 3)
+    dsc.water.opacity = shown.spray = spraying ? state.spray : 0
     if (step && spraying) dsc.map.offset.y += step * 2.6
     // run-out cooling follows the valve telemetry
     const level = coolingLevel(snapshot)
@@ -694,26 +845,28 @@ export function buildProcess() {
       state.cooling += step
       col.map.offset.y += step * 1.9
     }
-    hot.material.color.set(running ? '#ffffff' : '#8c6f66')
-    hot.halo.opacity = running ? 0.16 : 0.05
-    if (step) hot.map.offset.x -= step * 0.35
   }
 
-  const groups = [fur.group, dsc.group, rgh.group, col.group, dc.group, table.group, hot.group]
+  const groups = [fur.group, dsc.group, rgh.group, col.group, dc.group, table.group, product.group]
   const root = new Group()
   root.name = 'process'
-  root.add(...groups, markMesh)
+  root.add(...groups, markMesh, rollers)
 
   const hooks = {
     __motion: () => state.turned,
     __rough: () => [...rgh.rolls.map((n) => n.rotation.z), ...rgh.edgers.map((n) => n.rotation.y)],
-    __coil: () => dc.shafts.map((n) => n.rotation.z),
+    // the station that is winding: mandrel, two pinch rolls, three wrapper rolls
+    __coil: () => {
+      const s = dc.stations[line?.coiler.index ?? 0]
+      return [s.mandrel, ...s.pinch, ...s.wrappers].map((n) => n.rotation.z)
+    },
+    __line: () => line,
     __furnace: () => [state.furnace, fur.heat.color.r],
     __cooling: () => [state.cooling, col.water.opacity, col.foam.opacity],
     __descaler: () => [dsc.water.opacity, dsc.map.offset.y, ...dsc.rolls.map((n) => n.rotation.z)],
     __marks: () => {
       const m = markMesh.instanceMatrix.array
-      return marks.map((mark, i) => ({ kind: mark.kind, x: mark.x, angle: Math.atan2(m[i * 16 + 1], m[i * 16]) }))
+      return marks.map((mark, i) => ({ kind: mark.kind, x: mark.x, angle: Math.atan2(m[i * 16 + 1], m[i * 16]), speed: mark.kind === 'table' ? state.speed[i] : mark.kind === 'coil' ? state.coilSpeed[0] : state.roughSpeed }))
     },
   }
   return { root, update, hooks, stands: STAND_X }

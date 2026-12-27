@@ -19,6 +19,7 @@ import type { SceneProps } from '../world/props.ts'
 import { world } from '../world/shared.ts'
 import { bearingFace } from './camera.ts'
 import { buildEffects } from './effects.ts'
+import { coolingLevel } from '../mill/cooling.ts'
 import { buildFinishing, type Bank } from './finishing.ts'
 import { buildCranes } from './cranes.ts'
 import { buildHall } from './hall.ts'
@@ -70,7 +71,7 @@ function Plant({ animate, quality, cutaway }: { animate: boolean; quality: Quali
   const [bank, setBank] = useState<Bank>()
   const crew = useMemo(buildCrew, [])
   useEffect(() => () => crew.dispose(), [crew])
-  const effects = useMemo(() => buildEffects(QUALITY[quality].particles, QUALITY[quality].shafts), [quality])
+  const effects = useMemo(() => buildEffects(QUALITY[quality].particles), [quality])
   useEffect(() => () => effects.dispose(), [effects])
   useEffect(() => {
     const next = buildFinishing(model ?? simpleStand())
@@ -91,10 +92,10 @@ function Plant({ animate, quality, cutaway }: { animate: boolean; quality: Quali
   // what stands still is left out when it cannot be seen from where the camera is
   useLayoutEffect(() => {
     const drop = [hall.shell, hall.front, hall.roof, yard, process.root].map((root) => world.sight.add(root, true))
-    drop.push(world.sight.group(cranes.root, true), world.sight.group(effects.root, true))
+    drop.push(world.sight.group(cranes.root, true), world.sight.group(effects.root, true), world.sight.group(crew.root, true))
     world.stale.near = true
     return () => drop.forEach((f) => f())
-  }, [hall, yard, process, cranes, effects])
+  }, [hall, yard, process, cranes, effects, crew])
   useLayoutEffect(() => {
     if (!bank) return
     const drop = world.sight.add(bank.root, true)
@@ -116,13 +117,19 @@ function Plant({ animate, quality, cutaway }: { animate: boolean; quality: Quali
 
   useFrame(({ camera }, delta) => {
     const { paused, current, tick } = simStore.getState()
-    const time = plantClock.advance(delta, tick, paused, animate)
+    const before = plantClock.line
+    const time = plantClock.advance(delta, tick, paused, animate, current.lineRunning)
+    const step = Math.max(0, plantClock.line - before)
+    const line = plantClock.state
     crew.update(time, camera)
     world.moving = cranes.update(time, camera)
-    lighting.heat.value = current.lineRunning ? 1 : 0.24
-    process.update(delta, current, paused, animate)
-    effects.update(delta, current, paused, animate)
-    if (bank && animate && !paused && current.lineRunning) bank.advance(delta)
+    lighting.heat.value = 0.3 + 0.7 * plantClock.rate
+    process.update(current, line, step)
+    effects.update(delta, current, line, paused, animate)
+    if (bank && step) bank.advance(step)
+    // vapour stands over the cooling table while there is hot strip under the water
+    const wet = line.pieces.some((p) => p.to > 90 && p.from < 140) ? coolingLevel(current) : 0.12 * coolingLevel(current)
+    world.vapour += (wet - world.vapour) * Math.min(1, delta * 0.8)
   })
 
   return (

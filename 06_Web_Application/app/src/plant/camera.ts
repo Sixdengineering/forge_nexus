@@ -66,8 +66,8 @@ function fit(min: Vector3, max: Vector3, azimuth: number, elevation: number, asp
 
 /** [azimuth, elevation] each machine is seen from. */
 const ANGLES: Partial<Record<EquipmentId, [number, number]>> = {
-  'HSM-FUR-01': [38, 15], 'HSM-DSC-01': [24, 17], 'HSM-RGH-01': [-32, 13], 'HSM-FM-01': [-31, 19],
-  'HSM-COL-01': [-68, 17], 'HSM-COIL-01': [34, 18], 'HSM-FM-F4': [-27, 9],
+  'HSM-FUR-01': [38, 15], 'HSM-DSC-01': [27, 14], 'HSM-RGH-01': [-30, 11], 'HSM-FM-01': [-31, 19],
+  'HSM-COL-01': [-68, 17], 'HSM-COIL-01': [-24, 13], 'HSM-FM-F4': [-27, 9],
 }
 
 export function focusPose(id: EquipmentId, width: number, height: number): Pose {

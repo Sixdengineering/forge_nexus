@@ -19,9 +19,29 @@ let made: ReturnType<typeof make> | undefined
 function make() {
   const land = buildGround()
   ground.shade.value = shadeMap()
-  return { land, skin: buildSkin(), buildings: buildBuildings(), works: buildWorks(), trees: buildTrees(), sky: buildSky(), motion: buildMotion() }
+  return { land, buildings: buildBuildings(), works: buildWorks(), trees: buildTrees(), sky: buildSky(), motion: buildMotion() }
 }
 export const site = () => (made ??= make())
+let shell: ReturnType<typeof buildSkin> | undefined
+const skin = () => (shell ??= buildSkin())
+
+/** The outer skin of the mill hall with its doors. It comes with whichever side is loaded first:
+ * it is what shades the inside from the sun. */
+export function Skin() {
+  const s = useMemo(skin, [])
+  useLayoutEffect(() => {
+    // the doors slide
+    s.root.getObjectByName('entrance-doors')!.userData.free = true
+    world.stale.near = world.stale.far = true
+    return world.sight.add(s.root, false)
+  }, [s])
+  useFrame(() => {
+    if (s.open(MathUtils.smoothstep(world.doors, 0, 1))) world.stale.near = true
+    // roof and front wall come off for the full-line view
+    s.roof.visible = s.front.visible = !world.cut
+  })
+  return <primitive object={s.root} dispose={null} />
+}
 
 export function Site({ quality, animate, onSiteReady }: { quality: Quality; animate: boolean; onSiteReady: () => void }) {
   const s = useMemo(site, [])
@@ -32,9 +52,8 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
 
   useLayoutEffect(() => {
     const { sight } = world
-    // the doors slide, and the air and the fans never stop
-    s.skin.root.getObjectByName('entrance-doors')!.userData.free = true
-    const drop = [s.land.land, s.land.roads, s.land.marks, s.skin.root, s.buildings, s.works].map((root) => sight.add(root, false))
+    // the air and the fans never stop
+    const drop = [s.land.land, s.land.roads, s.land.marks, s.buildings, s.works].map((root) => sight.add(root, false))
     drop.push(sight.group(s.trees.root, false), sight.group(s.motion.root, false), sight.group(s.sky.mesh, false))
     s.trees.leaves.envMap = world.skyLight
     world.stale.near = world.stale.far = true
@@ -51,9 +70,6 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
     plumes.material.uniforms.time.value = 40 + t
     if (world.inside < 1 || world.cut) s.motion.update(t)
     s.trees.detail(camera.position, 340 * QUALITY[quality].reach)
-    if (s.skin.open(MathUtils.smoothstep(world.doors, 0, 1))) world.stale.near = true
-    // roof and front wall come off for the full-line view
-    s.skin.roof.visible = s.skin.front.visible = !world.cut
     if (frames.current < 4) {
       if (++frames.current === 4) onSiteReady()
       else invalidate()
@@ -66,7 +82,6 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
       <primitive object={s.land.land} dispose={null} />
       <primitive object={s.land.roads} dispose={null} />
       <primitive object={s.land.marks} dispose={null} />
-      <primitive object={s.skin.root} dispose={null} />
       <primitive object={s.buildings} dispose={null} />
       <primitive object={s.works} dispose={null} />
       <primitive object={s.trees.root} dispose={null} />

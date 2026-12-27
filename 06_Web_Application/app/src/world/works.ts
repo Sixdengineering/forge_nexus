@@ -23,20 +23,20 @@ export const plumes: Plume[] = []
 const lerp = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 
 /** A square lattice tower. */
-function lattice(b: Batch, x: number, z: number, w: number, y0: number, y1: number, step: number, color: string, leg = 0.5, w1 = w) {
+function lattice(b: Batch, x: number, z: number, w: number, y0: number, y1: number, step: number, color: string, leg = 0.5, w1 = w, key: 'steel' | 'lattice' = 'steel') {
   const at = (sx: number, sz: number, y: number): P => {
     const half = (w + ((w1 - w) * (y - y0)) / (y1 - y0)) / 2
     return [x + sx * half, y, z + sz * half]
   }
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
-  for (const [sx, sz] of corners) b.beam('steel', at(sx, sz, y0), at(sx, sz, y1), leg, color)
+  for (const [sx, sz] of corners) b.beam(key, at(sx, sz, y0), at(sx, sz, y1), leg, color)
   for (let y = y0, i = 0; y < y1 - 0.5; y += step, i++) {
     const top = Math.min(y1, y + step)
     corners.forEach(([sx, sz], k) => {
       const [tx, tz] = corners[(k + 1) % 4]
-      b.beam('steel', at(sx, sz, top), at(tx, tz, top), leg * 0.6, color)
-      if (i % 2) b.beam('steel', at(sx, sz, y), at(tx, tz, top), leg * 0.45, color)
-      else b.beam('steel', at(tx, tz, y), at(sx, sz, top), leg * 0.45, color)
+      b.beam(key, at(sx, sz, top), at(tx, tz, top), leg * 0.6, color)
+      if (i % 2) b.beam(key, at(sx, sz, y), at(tx, tz, top), leg * 0.45, color)
+      else b.beam(key, at(tx, tz, y), at(sx, sz, top), leg * 0.45, color)
     })
   }
 }
@@ -475,15 +475,15 @@ function switchyard(b: Batch, fine: Batch) {
     b.box('concrete', x + 9, 0, z0 + 20, 0.5, 5.6, 8, '#9a968d')
   }
   for (const z of [z0 + 4, z0 - 9]) {
-    for (let i = 0; i < 5; i++) lattice(b, x0 - 9 + i * 18, z, 1.4, 0, 11, 2.2, GALV, 0.18, 0.8)
+    for (let i = 0; i < 5; i++) lattice(b, x0 - 9 + i * 18, z, 1.4, 0, 11, 2.2, '#7d8488', 0.18, 0.8, 'lattice')
     b.beam('steel', [x0 - 9, 10.6, z], [x0 + 63, 10.6, z], 0.5, GALV)
   }
   // incoming line on pylons, out to the horizon
   const line: P[] = [[284, 0, -120], [330, 0, -360], [200, 0, -720], [140, 0, -1120], [60, 0, -1640]]
   for (const [i, [x, , z]] of line.entries()) {
     const h = i ? 44 : 22
-    lattice(b, x, z, i ? 7 : 4, 0, h, 6, GALV, 0.36, 1.2)
-    if (i) for (const y of [h - 14, h - 7, h - 1]) b.beam('steel', [x - 8, y, z], [x + 8, y, z], 0.5, GALV)
+    lattice(b, x, z, i ? 7 : 4, 0, h, 6, '#7d8488', 0.36, 1.2, 'lattice')
+    if (i) for (const y of [h - 14, h - 7, h - 1]) b.beam('lattice', [x - 8, y, z], [x + 8, y, z], 0.5, GALV)
     if (!i) continue
     const [px, , pz] = line[i - 1]
     const ph = i > 1 ? 44 : 22
@@ -529,13 +529,13 @@ function links(b: Batch, fine: Batch) {
   for (const z of [74, 92]) for (const s of [-1, 1]) b.box('steel', 40 + s * 1.7, 0, z, 0.5, 9, 0.5, STEEL)
   // lamp posts along the front road, and tall masts over the yards
   for (let x = -280; x <= 290; x += 38) {
-    if (Math.abs(x - 112) < 22) continue
+    if (Math.abs(x - 122) < 46) continue
     b.round('steel', x, 73.4, 0, 9.4, 0.14, 0.09, GALV, 10)
     fine.beam('steel', [x, 9.3, 73.4], [x, 9.7, 75.6], 0.1, GALV)
     b.box('steel', x, 9.6, 75.9, 0.42, 0.14, 1, DARK)
   }
   for (const [x, z] of [[-320, -150], [84, -150], [-120, -250], [340, 150], [330, -100], [-360, 86], [330, 40], [-720, 100], [700, 60]]) {
-    lattice(b, x, z, 2.2, 0, 34, 3.4, GALV, 0.2, 1)
+    lattice(b, x, z, 2.2, 0, 34, 3.4, '#7d8488', 0.2, 1, 'lattice')
     b.box('steel', x, 34, z, 4.4, 0.4, 2.4, STEEL)
     for (const s of [-1.4, 0, 1.4]) b.box('steel', x + s, 33.2, z + 1, 1, 0.8, 0.5, DARK)
   }

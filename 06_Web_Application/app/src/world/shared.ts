@@ -20,6 +20,8 @@ export const world = {
   /** something that casts a shadow is moving near the view */
   moving: false,
   exposure: 1,
+  /** how much water is on the cooling table, for the vapour above it */
+  vapour: 0,
   /** close-up softening: centre in the world, strength, clear radius and whether F4 stays bright */
   focus: { point: null as Vector3 | null, level: 0, strength: 0, radius: 0.3 },
   sight: createSight(),

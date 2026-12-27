@@ -28,7 +28,7 @@ function leafCard() {
     const a = next() * Math.PI * 2
     const d = Math.pow(next(), 0.62) * 118 * (0.72 + 0.28 * Math.abs(Math.sin(a * 4.5)))
     const v = 0.55 + next() * 0.6
-    g.fillStyle = `rgb(${Math.round(92 * v)},${Math.round(112 * v)},${Math.round(54 * v)})`
+    g.fillStyle = `rgb(${Math.round(122 * v)},${Math.round(140 * v)},${Math.round(72 * v)})`
     g.save()
     g.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d)
     g.rotate(next() * 6.3)
@@ -109,6 +109,12 @@ export function buildTrees() {
   const leaves = new MeshStandardMaterial({ map: leafCard(), alphaTest: 0.42, side: DoubleSide, roughness: 0.95, metalness: 0 })
   leaves.name = 'site-leaves'
   outdoors(leaves)
+  // lit as one rounded crown from either side of a card, with some light coming through
+  leaves.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <normal_fragment_maps>', 'normal = normalize(vNormal);')
+      .replace('#include <aomap_fragment>', 'reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.18, .18, .07); reflectedLight.indirectDiffuse *= 1.25;')
+  }
   const near = [crown(7), crown(23)]
   const far = blob()
   const next = random(2024)

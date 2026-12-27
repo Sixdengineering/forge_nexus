@@ -10,7 +10,7 @@ import { Probe, Render } from './Render'
 import { CameraRig } from './Rig'
 import { installShade } from './shade.ts'
 import { underRoof } from './shared.ts'
-import { Anchors, Site } from './Outside'
+import { Anchors, Site, Skin } from './Outside'
 
 installShade()
 
@@ -57,6 +57,7 @@ function World(props: Props) {
     <>
       <CameraRig {...props} />
       <Light quality={quality} />
+      <Skin />
       {outside && <Site quality={quality} animate={animate} onSiteReady={onSiteReady} />}
       {inner && (
         <Suspense fallback={null}>

@@ -122,7 +122,7 @@ nav a[aria-current='page'] {
 }
 
 .shell--home nav a {
-  color: #c3ccd8;
+  color: #eef2f6;
 }
 
 .shell--home nav a:hover,
@@ -147,7 +147,7 @@ h1 {
 .lede {
   max-width: 34rem;
   margin: 1.25rem 0 2rem;
-  color: #c3ccd8;
+  color: #eef2f6;
   font-size: clamp(1rem, 1.4vw, 1.25rem);
   text-wrap: pretty;
 }
@@ -315,7 +315,7 @@ button.button {
   padding: 0;
   background: none;
   border: 0;
-  color: #c3ccd8;
+  color: #eef2f6;
   cursor: default;
 }
 
@@ -559,7 +559,7 @@ button.button {
 
 .campus__title p {
   margin: 0.5rem 0 0;
-  color: #c3ccd8;
+  color: #eef2f6;
 }
 
 .campus__actions {
@@ -588,7 +588,7 @@ button.button {
   position: absolute;
   inset: 40% 2rem auto;
   text-align: center;
-  color: #c3ccd8;
+  color: #eef2f6;
 }
 
 .campus__world {
@@ -719,7 +719,7 @@ button.button {
 /* M2F: the homepage journey */
 .shell--home:not(.shell--campus) .topbar {
   position: fixed;
-  background: linear-gradient(rgb(8 13 20 / 0.85), rgb(8 13 20 / 0));
+  background: linear-gradient(rgb(8 13 20 / 0.58), rgb(8 13 20 / 0.3) 55%, rgb(8 13 20 / 0));
   border: 0;
 }
 
@@ -980,7 +980,7 @@ button.button {
   bottom: 3.9rem;
   margin: 0;
   font-size: 0.75rem;
-  color: #c3ccd8;
+  color: #eef2f6;
 }
 
 .journey__count {
@@ -1052,7 +1052,7 @@ button.button {
   padding: 0;
   background: none;
   border: 0;
-  color: #c3ccd8;
+  color: #eef2f6;
   font: inherit;
   font-size: 0.9rem;
   text-decoration: underline;

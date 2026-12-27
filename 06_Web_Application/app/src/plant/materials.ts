@@ -13,6 +13,8 @@ export const lighting = {
   /** x0, z0, width, depth of the map in world metres */
   bounds: { value: new Vector4(-300, -30, 600, 72) },
   heat: { value: 1 },
+  /** where hot steel lies on the line: from, to, strength */
+  hot: { value: Array.from({ length: 4 }, () => new Vector4()) },
 }
 lighting.occlusion.value.needsUpdate = true
 
@@ -28,6 +30,7 @@ export function hallLight(material: MeshStandardMaterial) {
     shader.uniforms.hallAO = lighting.occlusion
     shader.uniforms.hallBounds = lighting.bounds
     shader.uniforms.hallHeat = lighting.heat
+    shader.uniforms.hallHot = lighting.hot
     shader.vertexShader = 'varying vec3 vHallAt; varying vec3 vHallNormal;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
       `#include <project_vertex>
@@ -41,7 +44,7 @@ export function hallLight(material: MeshStandardMaterial) {
       vHallNormal = normalize(mat3(modelMatrix) * hallN);`,
     )
     shader.fragmentShader = `varying vec3 vHallAt; varying vec3 vHallNormal;
-      uniform sampler2D hallAO; uniform vec4 hallBounds; uniform float hallHeat;\n` + shader.fragmentShader.replace(
+      uniform sampler2D hallAO; uniform vec4 hallBounds; ${shader.fragmentShader.includes('uniform float hallHeat') ? '' : 'uniform float hallHeat;'} uniform vec4 hallHot[4];\n` + shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `{
         vec3 p = vHallAt;
@@ -55,15 +58,19 @@ export function hallLight(material: MeshStandardMaterial) {
         float pool = (1. - smoothstep(1.4, 4.6, panel)) * (1. - roof) * max(.25, n.y * .5 + .75);
         vec3 body = max(vec3(0.), outgoingLight - totalEmissiveRadiance);
         body *= shade * mix(1., .68, roof);
-        body *= mix(vec3(.8, .86, .97), vec3(1.2, 1.17, 1.1), pool);
+        body *= mix(vec3(.90, .92, .96), vec3(1.2, 1.17, 1.1), pool);
         // warm light thrown by the hot material, strongest beside and under it
-        float run = smoothstep(-240., -226., p.x) * (1. - smoothstep(80., 196., p.x));
+        // it follows the pieces that are really there, dulling along the run-out
+        float run = 0.;
+        for (int i = 0; i < 4; i++) run = max(run, hallHot[i].z * smoothstep(-4.5, 1.5, p.x - hallHot[i].x) * smoothstep(-4.5, 1.5, hallHot[i].y - p.x));
+        run *= 1. - .92 * smoothstep(60., 150., p.x);
+        run = max(run, .5 * smoothstep(-198., -191., p.x) * (1. - smoothstep(-189., -181., p.x)));
         float spill = exp(-max(abs(p.z) - 1., 0.) * .34 - abs(p.y - 2.4) * .34) * run * hallHeat;
         body += diffuseColor.rgb * vec3(1.55, .46, .07) * spill * (.5 + .5 * clamp(.6 - n.z * sign(p.z) + n.y * .4, 0., 1.)) * shade;
         // cool daylight from the tall windows behind the line
-        body += diffuseColor.rgb * vec3(.05, .1, .2) * max(-n.z, 0.) * smoothstep(2., 14., p.y) * (1. - roof);
+        body += diffuseColor.rgb * vec3(.08, .11, .16) * max(-n.z, 0.) * smoothstep(2., 14., p.y) * (1. - roof);
         // a floor under the darkest tones keeps the roof steel and undersides readable
-        body += diffuseColor.rgb * vec3(.028, .04, .058) * mix(1., 1.9, roof);
+        body += diffuseColor.rgb * vec3(.044, .048, .055) * mix(1., 1.9, roof);
         outgoingLight = body + totalEmissiveRadiance;
       }
       #include <opaque_fragment>`,
@@ -101,9 +108,10 @@ function surface(noise: DataTexture, s: Surface) {
   }
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
-    shader.vertexShader = 'varying vec3 vWorldAt; varying vec3 vWorldNormal; varying vec3 vOwnAt; varying vec3 vOwnNormal;\n' + shader.vertexShader.replace(
+    shader.vertexShader = 'attribute vec4 rim; varying vec4 vRim; varying vec3 vWorldAt; varying vec3 vWorldNormal; varying vec3 vOwnAt; varying vec3 vOwnNormal;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
       `#include <project_vertex>
+      vRim = rim * .005;
       vec4 at = vec4(transformed, 1.);
       vec3 n = objectNormal;
       // wear belongs to the part: it stays put on a crane that travels and turns with a roll
@@ -117,7 +125,7 @@ function surface(noise: DataTexture, s: Surface) {
       vWorldAt = (modelMatrix * at).xyz;
       vWorldNormal = normalize(mat3(modelMatrix) * n);`,
     )
-    shader.fragmentShader = `varying vec3 vWorldAt; varying vec3 vWorldNormal; varying vec3 vOwnAt; varying vec3 vOwnNormal;
+    shader.fragmentShader = `varying vec4 vRim; varying vec3 vWorldAt; varying vec3 vWorldNormal; varying vec3 vOwnAt; varying vec3 vOwnNormal;
       uniform sampler2D detail; uniform sampler2D relief; uniform float detailScale; uniform vec3 detailAmount;
       uniform vec3 wearColor; uniform float wearAmount; uniform float grime;
       vec3 facing;
@@ -138,10 +146,17 @@ function surface(noise: DataTexture, s: Surface) {
         vec4 grain = mapped(detail, vOwnAt * detailScale);
         vec4 broad = mapped(detail, vOwnAt * detailScale * .21 + .31);
         diffuseColor.rgb *= 1. + detailAmount.x * ((grain.r - .5) * 1.4 + (broad.r - .5) * 1.8);
-        float worn = smoothstep(.64, .72, grain.a * .7 + broad.a * .3) * wearAmount;
-        // the rim of a chip shows bright primer before the rust
-        float rim = smoothstep(.60, .645, grain.a * .7 + broad.a * .3) * (1. - smoothstep(.645, .69, grain.a * .7 + broad.a * .3)) * wearAmount;
-        diffuseColor.rgb = mix(diffuseColor.rgb, wearColor, worn) * (1. + rim * .55);
+        // paint goes first along the edges, where things rub and knock; only a little on the flat
+        float edge = vRim.z > 0. ? max(0., min(vRim.z - abs(vRim.x), vRim.w - abs(vRim.y))) : 9.;
+        float chips = mapped(detail, vOwnAt * detailScale * 3.1 + .17).a;
+        float knocked = 1. - smoothstep(0., .012 + .15 * max(0., chips - .34), edge);
+        float worn = max(smoothstep(.70, .86, grain.a * .6 + broad.a * .4) * .55, knocked * smoothstep(.40, .54, chips)) * wearAmount;
+        // the outermost line is rubbed bright
+        float bright = (1. - smoothstep(.0, .016, edge)) * smoothstep(.36, .5, grain.g) * step(.01, wearAmount);
+        diffuseColor.rgb = mix(diffuseColor.rgb, wearColor, worn);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + .05, bright * .6);
+        // soot and grease settle a hand's breadth in from the edges of large plates
+        diffuseColor.rgb *= 1. - .16 * smoothstep(.5, .05, edge) * smoothstep(.02, .1, edge) * smoothstep(.35, .7, broad.g);
         // runs of dirt down upright faces, and a soiled band above the floor
         float upright = 1. - abs(vWorldNormal.y);
         float runs = mapped(detail, vOwnAt * detailScale * vec3(1.6, .11, 1.6)).g;
@@ -300,17 +315,17 @@ function build() {
   }
   const floorMap = floorTexture()
   floorMap.repeat.set(600 / 12, 72 / 12)
-  const floor = new MeshStandardMaterial({ map: floorMap, color: '#6b7078', roughness: 0.72, metalness: 0.1, bumpMap: floorMap, bumpScale: 1.2 })
+  const floor = new MeshStandardMaterial({ map: floorMap, color: '#7b7a76', roughness: 0.72, metalness: 0.1, bumpMap: floorMap, bumpScale: 1.2 })
   const decal = (options: ConstructorParameters<typeof MeshStandardMaterial>[0]) =>
     new MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.8, ...options })
   hallLight(floor)
   return {
     noise,
     // machine paint: matt olive with chips down to dark primer and rust
-    green: s({ color: '#5c6b45', roughness: 0.62, metalness: 0.18, tile: 5, tone: 0.28, wear: ['#3b2c1d', 0.85], grime: 0.75 }),
+    green: s({ color: '#586548', roughness: 0.62, metalness: 0.18, tile: 5, tone: 0.28, wear: ['#3b2c1d', 0.85], grime: 0.75 }),
     greenDark: s({ color: '#3f4c34', roughness: 0.66, metalness: 0.2, tile: 4, tone: 0.24, wear: ['#2c2018', 0.7], grime: 0.7 }),
     // building steel
-    structure: s({ color: '#43474b', roughness: 0.56, metalness: 0.42, tile: 7, tone: 0.22, wear: ['#4a3426', 0.45], grime: 0.5 }),
+    structure: s({ color: '#4b4e50', roughness: 0.56, metalness: 0.42, tile: 7, tone: 0.22, wear: ['#4a3426', 0.45], grime: 0.5 }),
     steel: s({ color: '#565a5f', roughness: 0.46, metalness: 0.82, tile: 3, tone: 0.24, rough: 0.3, wear: ['#4d3222', 0.55], grime: 0.5 }),
     brushed: s({ color: '#9aa0a6', roughness: 0.32, metalness: 0.95, tile: 2.2, tone: 0.14, rough: 0.3, bump: 0.35, grime: 0.2 }),
     chrome: s({ color: '#d5dade', roughness: 0.12, metalness: 1, tile: 2, tone: 0.05, rough: 0.08, bump: 0.05, grime: 0, env: 1.3 }),
@@ -322,7 +337,7 @@ function build() {
     cladding: s({ color: '#7f8785', roughness: 0.66, metalness: 0.3, tile: 11, tone: 0.26, wear: ['#57473a', 0.4], grime: 0.55 }),
     duct: s({ color: '#a8aeb1', roughness: 0.55, metalness: 0.6, tile: 3, tone: 0.2, wear: ['#77685a', 0.55], grime: 0.3 }),
     refractory: s({ color: '#8b8d8c', roughness: 0.66, metalness: 0.45, tile: 4, tone: 0.3, wear: ['#4e3b2d', 0.75], grime: 0.6 }),
-    concrete: s({ color: '#8b877e', roughness: 0.9, metalness: 0.02, tile: 4, tone: 0.34, bump: 1.4, wear: ['#4b4439', 0.7], grime: 0.8 }),
+    concrete: s({ color: '#8a8882', roughness: 0.9, metalness: 0.02, tile: 4, tone: 0.3, bump: 1.4, wear: ['#6a675f', 0.6], grime: 0.6 }),
     rubber: s({ color: '#141416', roughness: 0.78, metalness: 0.05, tile: 1.5, tone: 0.2, grime: 0.2 }),
     bluePaint: s({ color: '#2b5a78', roughness: 0.55, metalness: 0.2, tile: 3, tone: 0.2, wear: ['#2a1f18', 0.6], grime: 0.5 }),
     redPaint: s({ color: '#8e2f24', roughness: 0.55, metalness: 0.2, tile: 3, tone: 0.2, wear: ['#2a1f18', 0.6], grime: 0.4 }),

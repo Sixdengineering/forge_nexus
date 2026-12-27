@@ -11,7 +11,8 @@ import { SITE } from './site.ts'
 import { adaptation, underRoof, world } from './shared.ts'
 import { siteMaterials } from './surfaces.ts'
 
-const INDOOR_FOG = new Color('#465a72')
+const INDOOR_FOG = new Color('#59646f')
+const [SKY_OUT, SKY_IN] = [new Color('#a6bbd6'), new Color('#c3cbd4')]
 const lookAt = new Matrix4()
 const corner = new Vector3()
 
@@ -97,9 +98,12 @@ export function Light({ quality }: { quality: Quality }) {
     fog.density = Math.exp(MathUtils.lerp(Math.log(HAZE.outside), Math.log(HAZE.inside), w))
     fog.color.copy(INDOOR_FOG)
     // the pupil: out of doors the picture is stopped down a little
-    world.exposure = MathUtils.lerp(0.92, 1.04, w)
+    world.exposure = MathUtils.lerp(0.92, 1.12, w)
     gl.toneMappingExposure = world.exposure
-    hemi.current!.intensity = MathUtils.lerp(0.5, 0.72, w)
+    hemi.current!.intensity = MathUtils.lerp(0.7, 0.86, w)
+    // out of doors nothing stands between the sun and what it lights
+    sun.current!.intensity = MathUtils.lerp(7.2, 5.4, w)
+    hemi.current!.color.copy(SKY_OUT).lerp(SKY_IN, w)
     // ---- depth range: a near plane as far out as the view allows keeps distant depths apart ----
     const near = underRoof(eye, 6) || eye.y < 12 ? 0.4 : MathUtils.clamp((eye.y - 10) * 0.09, 0.4, 14)
     if (Math.abs(near - camera.near) > 0.05 * camera.near) {
@@ -142,7 +146,7 @@ export function Light({ quality }: { quality: Quality }) {
       {/* never lights anything itself: it carries the still shadow map of the whole site */}
       <directionalLight ref={still} intensity={0} castShadow shadow-bias={-0.0008} shadow-normalBias={0.9} />
       {/* cool daylight from the back windows, without shadows: it draws the steel's highlights */}
-      <directionalLight intensity={1.35} color="#9cc2f5" position={[20, 34, -60]} />
+      <directionalLight intensity={1.2} color="#bcd0e8" position={[20, 34, -60]} />
       {/* warm spill of the hot material and local work lights */}
       {[[-190, 5, 2, '#ff7a1c', 420], [-115, 4.5, 4, '#ff8424', 260], [-2, 4, 3, '#ff8424', 240], [48, 4, 3.5, '#ff7a1c', 300], [30, 13, 14, '#ffe2bc', 340], [196, 8, 10, '#ffe2bc', 200]].map(([x, y, z, color, intensity]) => (
         <pointLight key={`${x}`} position={[x as number, y as number, z as number]} color={color as string} intensity={intensity as number} distance={52} decay={2} />
@@ -150,10 +154,10 @@ export function Light({ quality }: { quality: Quality }) {
       {/* lights the F4 bearing for its inspection; present from the start so nothing recompiles */}
       <pointLight ref={(light) => void (world.bearing = light)} color="#e4efff" intensity={0} distance={22} />
       <Environment resolution={128} frames={1}>
-        <color attach="background" args={['#151c27']} />
-        <Lightformer intensity={2.6} color="#d3e6ff" position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={[40, 5, 1]} />
-        <Lightformer intensity={2.6} color="#d8e8fb" position={[0, 4, -12]} scale={[40, 5, 1]} />
-        <Lightformer intensity={1.8} color="#ffe9cd" position={[1, 4, 12]} scale={[30, 3, 1]} />
+        <color attach="background" args={['#1c2025']} />
+        <Lightformer intensity={2.6} color="#e2ebf5" position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={[40, 5, 1]} />
+        <Lightformer intensity={2.4} color="#dfe8f2" position={[0, 4, -12]} scale={[40, 5, 1]} />
+        <Lightformer intensity={2.4} color="#ffe2bc" position={[1, 4, 12]} scale={[30, 3, 1]} />
         <Lightformer intensity={1.5} color="#ffb06a" position={[0, -3, 4]} rotation-x={-Math.PI / 2} scale={[30, 3, 1]} />
         <Lightformer intensity={1.2} color="#ffd2a0" position={[-12, 3, 3]} rotation-y={Math.PI / 2} scale={[10, 4, 1]} />
       </Environment>

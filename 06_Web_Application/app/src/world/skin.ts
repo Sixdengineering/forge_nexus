@@ -13,7 +13,7 @@ import { tone } from './surfaces.ts'
 const { from: X0, to: X1, back: Z0, front: Z1, eave: EAVE, ridge: RIDGE, bay: BAY } = HALL
 const MID = (Z0 + Z1) / 2
 const HALF = (Z1 - Z0) / 2
-export const LOOK = { wall: '#a9b0b2', lower: '#5b666e', frame: '#363e45', amber: '#d99a1c', roof: '#b4babc', galv: '#a7adaf' }
+export const LOOK = { wall: '#a9b0b2', lower: '#70777a', frame: '#363e45', amber: '#d99a1c', roof: '#b4babc', galv: '#a7adaf' }
 const roofAt = (z: number, lift = 0.8) => EAVE + lift + (RIDGE - EAVE) * (1 - Math.abs(z - MID) / HALF)
 
 /** One long wall. `out` is +1 for the front and -1 for the back. */
@@ -228,7 +228,8 @@ export function buildSkin() {
   boards.userData.far = 480
   front.add(boards)
   const name = new Mesh(new PlaneGeometry(9.6, 1.6), signPlate('HOT STRIP MILL', { ink: '#efe9da', back: '#2b333a', ratio: 6 }))
-  name.position.set(ENTRANCE.x, ENTRANCE.height + 3.1, Z1 + 0.62)
+  // standing on the front edge of the canopy, clear of its ties
+  name.position.set(ENTRANCE.x, ENTRANCE.height + 3.3, Z1 + 5.95)
   front.add(name)
 
   const doors = new Group()

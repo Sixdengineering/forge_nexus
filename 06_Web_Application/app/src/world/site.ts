@@ -170,7 +170,7 @@ export const ROUTES: Route[] = [
   { id: 'P4', kind: 'pipes', from: [-150, 14, -420], to: [420, 14, -420] },
 ]
 /** Where the front pipe bridge climbs over the way in: [x0, x1, height of its underside]. */
-export const OVER_ENTRANCE = { x0: 86, x1: 139, deck: 17.2 }
+export const OVER_ENTRANCE = { x0: 78, x1: 166, deck: 17.2 }
 
 export const TRANSFER_TOWERS = [
   { x: 334, z: 226, w: 13, d: 13, h: 44 },

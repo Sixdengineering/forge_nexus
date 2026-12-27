@@ -98,7 +98,7 @@ export function Render({ quality, animate, warm, onWarm }: { quality: Quality; a
     const focus = world.focus
     if (look.post) {
       if (focus.point) point.copy(focus.point).project(camera)
-      post.render(gl, scene, camera, time.current, look.shimmer && animate && inside, [(point.x + 1) / 2, (point.y + 1) / 2, focus.strength, focus.radius], world.exposure)
+      post.render(gl, scene, camera, time.current, look.shimmer && animate && inside, [(point.x + 1) / 2, (point.y + 1) / 2, focus.strength, focus.radius], world.exposure, { sun: world.sun, inside: look.air === 'none' ? 0 : world.inside, vapour: world.vapour, fine: look.air === 'fine' })
       pass.release()
       return
     }

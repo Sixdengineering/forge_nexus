@@ -10,6 +10,7 @@ import { STAND_IDS } from '../sim/config.ts'
 import { compose, Kit, type V3 } from './kit.ts'
 import { PASS_LINE, STAND_MODEL, STAND_PITCH, STAND_X } from './layout.ts'
 import { hallLight, plate } from './materials.ts'
+import { STAND_SPEED } from './tracking.ts'
 
 const CLIP = 3.8
 
@@ -210,7 +211,8 @@ export function buildFinishing(model: Group): Bank {
     machine.scale.set(STAND_MODEL.scale, STAND_MODEL.scale, STAND_MODEL.scaleZ)
     const rolls = F4_ROLLS.map(({ node, turn, radius }) => {
       const roll = machine.getObjectByName(node)!
-      return { roll, speed: (turn * (0.32 + index * 0.14)) / radius }
+      // the surface runs at the stand's own strip speed
+      return { roll, speed: (turn * STAND_SPEED[index]) / (radius * STAND_MODEL.scale) }
     })
     stand.add(machine)
     const badge = plate(`F${index + 1}`, '#53613d', '#eceada')
@@ -298,7 +300,7 @@ export function buildFinishing(model: Group): Bank {
 
   let elapsed = 0
   function advance(delta: number) {
-    elapsed += Math.min(delta, 0.05)
+    elapsed += delta
     trains.forEach(({ rolls, stand }, i) => {
       for (const { roll, speed } of rolls) roll.rotation.z = elapsed * speed
       if (i !== 3) stand.updateMatrixWorld(true)

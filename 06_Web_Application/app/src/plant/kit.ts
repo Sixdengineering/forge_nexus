@@ -3,7 +3,7 @@
 // (railings, stairs, platforms, pipe runs, motors, cylinders).
 import {
   BoxGeometry, BufferGeometry, CatmullRomCurve3, CylinderGeometry, Euler, Group, InstancedMesh, Matrix4, Mesh,
-  Quaternion, TorusGeometry, TubeGeometry, Vector3,
+  Int16BufferAttribute, Quaternion, TorusGeometry, TubeGeometry, Vector3,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -15,6 +15,30 @@ const flat = (geometry: BufferGeometry) => {
   const g = geometry.index ? geometry.toNonIndexed() : geometry
   g.deleteAttribute('uv')
   g.clearGroups()
+  if (!g.hasAttribute('rim')) g.setAttribute('rim', new Int16BufferAttribute(new Int16Array(g.getAttribute('position').count * 4), 4))
+  return g
+}
+
+/** Where a point lies on its face and how big the face is, in 5 mm steps: paint wears at edges.
+ * `half` is the half size of the part; a round one is given as [radius, half length]. */
+function rimmed(geometry: BufferGeometry, half: V3 | [number, number]) {
+  const g = flat(geometry)
+  const [position, normal, rim] = [g.getAttribute('position'), g.getAttribute('normal'), g.getAttribute('rim')]
+  const pack = (v: number, h: number) => {
+    const k = Math.min(1, 150 / h)
+    return [Math.round(v * k * 200), Math.round(h * k * 200)]
+  }
+  for (let t = 0; t < position.count; t += 3) {
+    // one face for the whole triangle, or the figures would not agree across it
+    const n = [0, 1, 2].map((c) => Math.abs(normal.getComponent(t, c) + normal.getComponent(t + 1, c) + normal.getComponent(t + 2, c)))
+    const axis = n.indexOf(Math.max(...n))
+    for (let i = t; i < t + 3; i++) {
+      const p = [position.getX(i), position.getY(i), position.getZ(i)]
+      const [a, b] = half.length === 3 ? [0, 1, 2].filter((c) => c !== axis).map((c) => pack(p[c], half[c]))
+        : axis === 1 ? [pack(Math.hypot(p[0], p[2]), half[0]), [0, 20000]] : [pack(p[1], half[1]), [0, 20000]]
+      rim.setXYZW(i, a[0], b[0], a[1], b[1])
+    }
+  }
   return g
 }
 
@@ -28,11 +52,11 @@ function cached(key: string, make: () => BufferGeometry) {
 const boxShape = (w: number, h: number, d: number) =>
   cached(`b${w},${h},${d}`, () => {
     const least = Math.min(w, h, d)
-    return least >= 0.3 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(0.07, least * 0.16)) : new BoxGeometry(w, h, d)
+    return rimmed(least >= 0.3 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(0.05, least * 0.075)) : new BoxGeometry(w, h, d), [w / 2, h / 2, d / 2])
   })
 export const cylinderShape = (r: number, length: number, segments = 0, top = r, open = false) => {
   const n = segments || (r > 0.9 ? 32 : r > 0.3 ? 20 : r > 0.09 ? 10 : 6)
-  return cached(`c${r},${top},${length},${n},${open}`, () => new CylinderGeometry(top, r, length, n, 1, open))
+  return cached(`c${r},${top},${length},${n},${open}`, () => rimmed(new CylinderGeometry(top, r, length, n, 1, open), [r, length / 2]))
 }
 
 const AXIS: Record<'x' | 'y' | 'z', Euler> = {
@@ -76,7 +100,7 @@ export class Kit {
     const b = new Vector3(...to)
     const way = b.clone().sub(a)
     const turn = new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), way.clone().normalize())
-    this.add(key, flat(new BoxGeometry(way.length(), h, w)), new Matrix4().compose(a.add(b).multiplyScalar(0.5), turn, new Vector3(1, 1, 1)))
+    this.add(key, rimmed(new BoxGeometry(way.length(), h, w), [way.length() / 2, h / 2, w / 2]), new Matrix4().compose(a.add(b).multiplyScalar(0.5), turn, new Vector3(1, 1, 1)))
   }
 
   /** A bent pipe or hose through the points. */
@@ -113,7 +137,7 @@ export class Kit {
       const merged = mergeGeometries(list)!
       for (const g of list) g.dispose()
       merged.computeBoundingSphere()
-      group.add(new Mesh(merged, library[key]))
+      group.add(Object.assign(new Mesh(merged, library[key]), { name: key }))
     }
     for (const { shape, key, at } of this.repeats) {
       const batch = new InstancedMesh(shape, library[key], at.length)

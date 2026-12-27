@@ -8,7 +8,7 @@ import { ShaderChunk, Vector3 } from 'three'
 
 /** Direction towards the late-afternoon sun: low, from upstream and a little to the front. */
 export const SUN = new Vector3(-0.62, 0.45, 0.64).normalize()
-export const SUN_COLOR = '#ffd9a8'
+export const SUN_COLOR = '#ffd3a0'
 const v = (n: number) => n.toFixed(5)
 const SUN_GLSL = `vec3(${v(SUN.x)}, ${v(SUN.y)}, ${v(SUN.z)})`
 
@@ -20,7 +20,7 @@ export const AIR = `
   }`
 
 /** Fog density out of doors and inside the hall; the shader reads which one applies from it. */
-export const HAZE = { outside: 0.00026, inside: 0.0031 }
+export const HAZE = { outside: 0.00021, inside: 0.0031 }
 
 let done = false
 export function installShade() {

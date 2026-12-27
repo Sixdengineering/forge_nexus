@@ -4,9 +4,10 @@
 // The same pass softens what surrounds an inspected component, so foreground objects stay in
 // front and nothing is drawn twice.
 import {
-  HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2,
-  Vector4, WebGLRenderTarget, type Camera, type WebGLRenderer,
+  DepthTexture, HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, UnsignedIntType, Vector2,
+  Vector4, WebGLRenderTarget, type DirectionalLight, type PerspectiveCamera, type WebGLRenderer,
 } from 'three'
+import { createAir } from './air.ts'
 
 const vertex = 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }'
 
@@ -17,7 +18,7 @@ const bright = `
     for (int i = 0; i < 4; i++) {
       vec3 c = texture2D(map, at + texel * (vec2(float(i / 2), float(i - (i / 2) * 2)) - .5)).rgb;
       float level = max(c.r, max(c.g, c.b));
-      sum += c * clamp((level - 1.15) / max(level, 1e-4), 0., 1.);
+      sum += c * clamp((level - 1.7) / max(level, 1e-4), 0., 1.);
     }
     gl_FragColor = vec4(min(sum * .25, vec3(6.)), 1.);
   }`
@@ -41,6 +42,7 @@ const up = `
 const finish = `
   uniform sampler2D map; uniform sampler2D glow; uniform float time; uniform float shimmer; uniform float strength; uniform float exposure;
   uniform sampler2D soft; uniform vec4 focus; uniform float aspect;
+  uniform sampler2D air; uniform vec2 airTexel; uniform float hazy; uniform float inside;
   varying vec2 at;
   // the same ACES fit Three.js uses, so the look matches between presets
   vec3 fit(vec3 v) {
@@ -60,16 +62,23 @@ const finish = `
     float heat = clamp(texture2D(glow, at - vec2(0., .025)).r * .5, 0., 1.) * shimmer;
     uv += heat * .0016 * vec2(sin(at.y * 420. - time * 9. + at.x * 60.), sin(at.x * 310. + time * 7.));
     vec3 hdr = texture2D(map, uv).rgb;
+    if (hazy > 0.) {
+      // the half-size air, smoothed over the pattern its samples were scattered in
+      vec4 a = vec4(0.);
+      vec2 corner = floor(uv / airTexel + .5) * airTexel;
+      for (int x = -1; x <= 1; x += 2) for (int y = -1; y <= 1; y += 2) a += texture2D(air, corner + airTexel * vec2(x, y)) * .25;
+      hdr = hdr * a.a + a.rgb;
+    }
     if (focus.z > 0.) {
       float away = smoothstep(focus.w, focus.w * 2.1, length((at - focus.xy) * vec2(aspect, 1.)));
       hdr = mix(hdr, texture2D(soft, uv).rgb, away * focus.z) * (1. - away * focus.z * .45);
     }
     hdr += texture2D(glow, uv).rgb * strength;
     vec3 c = aces(hdr);
-    // grade: a little more contrast, blue in the shade, warmth in the light
+    // grade: a little more contrast, cool shade and warm light, held back under the roof
     float l = dot(c, vec3(.2126, .7152, .0722));
-    c = mix(vec3(l), c, 1.08);
-    c *= mix(vec3(.9, .96, 1.09), vec3(1.035, 1.005, .965), smoothstep(.04, .55, l));
+    c = mix(vec3(l), c, mix(1.14, 1.06, inside));
+    c *= mix(mix(vec3(.92, .97, 1.07), vec3(.97, .99, 1.02), inside), mix(vec3(1.06, 1.005, .925), vec3(1.035, 1.005, .965), inside), smoothstep(.04, .55, l));
     c = clamp((c - .16) * 1.07 + .16, 0., 1.);
     vec2 d = at - .5;
     c *= 1. - dot(d, d) * .28;
@@ -89,14 +98,16 @@ export function createPost() {
   const brightPass = pass(bright, { map: tex(), texel: { value: new Vector2() } })
   const downPass = pass(down, { map: tex(), texel: { value: new Vector2() } })
   const upPass = pass(up, { map: tex(), under: tex(), texel: { value: new Vector2() } })
-  const finishPass = pass(finish, { map: tex(), glow: tex(), soft: tex(), focus: { value: new Vector4() }, aspect: { value: 1 }, time: { value: 0 }, shimmer: { value: 0 }, strength: { value: 0.42 }, exposure: { value: 1.04 } })
+  const air = createAir()
+  const finishPass = pass(finish, { air: tex(), airTexel: { value: new Vector2() }, hazy: { value: 0 }, inside: { value: 0 }, map: tex(), glow: tex(), soft: tex(), focus: { value: new Vector4() }, aspect: { value: 1 }, time: { value: 0 }, shimmer: { value: 0 }, strength: { value: 0.42 }, exposure: { value: 1.04 } })
 
   const size = new Vector2()
-  let targets: { hdr: WebGLRenderTarget; mips: WebGLRenderTarget[]; ups: WebGLRenderTarget[]; soft: WebGLRenderTarget[] } | null = null
+  let targets: { hdr: WebGLRenderTarget; air: WebGLRenderTarget; mips: WebGLRenderTarget[]; ups: WebGLRenderTarget[]; soft: WebGLRenderTarget[] } | null = null
   const make = (w: number, h: number, samples = 0) =>
     new WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { type: HalfFloatType, samples, depthBuffer: samples > 0, minFilter: LinearFilter, magFilter: LinearFilter })
   function release() {
-    if (targets) for (const t of [targets.hdr, ...targets.mips, ...targets.ups, ...targets.soft]) t.dispose()
+    if (targets) for (const t of [targets.hdr, targets.air, ...targets.mips, ...targets.ups, ...targets.soft]) t.dispose()
+    targets?.hdr.depthTexture?.dispose()
     targets = null
   }
   const draw = (gl: WebGLRenderer, material: ShaderMaterial, to: WebGLRenderTarget | null) => {
@@ -110,16 +121,26 @@ export function createPost() {
     /** the kind of buffer the world is drawn into, for warming materials up */
     probe: () => make(4, 4, 0),
     /** `focus`: centre (screen 0..1), how strongly to soften, and the clear radius (of height) */
-    render(gl: WebGLRenderer, world: Scene, view: Camera, time: number, shimmer: boolean, focus: [number, number, number, number], exposure: number) {
+    render(gl: WebGLRenderer, world: Scene, view: PerspectiveCamera, time: number, shimmer: boolean, focus: [number, number, number, number], exposure: number, haze: { sun: DirectionalLight | null; inside: number; vapour: number; fine: boolean }) {
       gl.getDrawingBufferSize(size)
       if (!targets || targets.hdr.width !== size.x || targets.hdr.height !== size.y) {
         release()
         const level = (n: number) => make(size.x >> n, size.y >> n)
-        targets = { hdr: make(size.x, size.y, 2), mips: [2, 3, 4].map(level), ups: [2, 3].map(level), soft: [2, 3].map(level) }
+        const hdr = make(size.x, size.y, 2)
+        hdr.depthTexture = new DepthTexture(size.x, size.y, UnsignedIntType)
+        targets = { hdr, air: level(1), mips: [2, 3, 4].map(level), ups: [2, 3].map(level), soft: [2, 3].map(level) }
       }
       const { hdr, mips, ups, soft } = targets
       gl.setRenderTarget(hdr)
       gl.render(world, view)
+      // the air of the hall, and only when the view has some of it
+      const hazy = haze.inside > 0.02
+      if (hazy) {
+        air.aim(view, haze.sun, time, haze.inside, haze.vapour)
+        air.uniforms.map.value = hdr.texture
+        air.uniforms.depth.value = hdr.depthTexture
+        draw(gl, haze.fine ? air.materials.ultra : air.materials.balanced, targets.air)
+      }
       brightPass.uniforms.map.value = hdr.texture
       brightPass.uniforms.texel.value.set(1 / size.x, 1 / size.y)
       draw(gl, brightPass, mips[0])
@@ -143,6 +164,10 @@ export function createPost() {
         }
       }
       finishPass.uniforms.map.value = hdr.texture
+      finishPass.uniforms.air.value = targets.air.texture
+      finishPass.uniforms.airTexel.value.set(1 / targets.air.width, 1 / targets.air.height)
+      finishPass.uniforms.hazy.value = hazy ? 1 : 0
+      finishPass.uniforms.inside.value = haze.inside
       finishPass.uniforms.soft.value = soft[1].texture
       finishPass.uniforms.focus.value.set(...focus)
       finishPass.uniforms.aspect.value = size.x / size.y
@@ -155,6 +180,7 @@ export function createPost() {
     dispose() {
       release()
       quad.geometry.dispose()
+      air.dispose()
       for (const material of [brightPass, downPass, upPass, finishPass]) material.dispose()
     },
   }

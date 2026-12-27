@@ -250,16 +250,13 @@ export function buildYard() {
   const next = random(63)
   const coils: Matrix4[] = []
   const cradles = new Kit()
-  for (const z of [-24, -20.6, -17.2, -10, -6.6, 3, 6.4, 26, 29.4, 32.8]) {
+  for (const z of [-24, -20.6, -17.2, -10, -6.6, 0.4, 3.8, 26, 29.4, 32.8]) {
     for (let x = z > 0 && z < 12 ? 232 : 224; x < 296; x += 2.5) {
       if (next() < 0.14) continue
       coils.push(at(x, 1.15, z, 0))
       cradles.box('greenDark', [x, 0.12, z], [1.9, 0.24, 1.9])
     }
   }
-  // finished coils on the walking beam from the coiler
-  for (let x = 213; x <= 223; x += 2.5) coils.push(at(x, 1.6, 0, 0))
-  cradles.box('greenDark', [218, 0.25, 0], [15, 0.5, 2.4])
   root.add(scatter(coil(), coils), cradles.build('cradles'))
 
   return root

@@ -55,34 +55,27 @@ export const bearingAnchor = (face: readonly number[]) => ({
 
 /** Roller table runs [from, to], upstream to downstream. Machines bridge the gaps. */
 export const TABLE_RUNS: [number, number][] = [
-  [-262, -236],
+  [-300, -236],
   [-189.5, -126.6],
   [-121.4, -119],
   [-111, 3.6],
   [46.4, 184.5],
 ]
 
-/** Material, upstream to downstream: [from, to, thickness]. Continuous from hearth to coiler. */
-export const STRIP_RUNS: [number, number, number][] = [
-  [-233, -115, 0.24],
-  [-115, 7, 0.1],
-  [7, 16, 0.075],
-  [16, 25, 0.06],
-  [25, 34, 0.05],
-  [34, 43, 0.043],
-  [43, 193.4, 0.036],
-]
-
-export const COILER = { x: 194.5, radius: 1.15, y: PASS_LINE - 0.02 - 1.15 }
+/** Centre of the first downcoiler's mandrel, and the size of a finished coil (see tracking.ts). */
+export const COILER = { x: 194.5, radius: 1.07, y: 1.43 }
 
 /** Footprints a visitor on foot cannot enter: [x0, x1, z0, z1]. */
 export type Box = [number, number, number, number]
 export const OBSTACLES: Box[] = [
-  [-262, -186, -10, 9.5], // charging table and furnace
+  [-300, -262, -3.4, 3.4], // charging table
+  [-262, -186, -10, 9.5], // its last bay and the furnace
   [-182, -168, -9, 7],
   [-129, -105, -18, 8.5], // edger and rougher with drives
   ...STAND_X.map((x): Box => [x - 3.3, x + 3.3, -17, 6.2]),
   [184, 212, -10, 8],
+  // coil conveyor from the downcoilers out through the east wall
+  [192, 300, 7, 10],
   // the line itself, table guard included
   [-189.5, 186, -3.4, 3.4],
 ]

@@ -1,14 +1,14 @@
-// Cheap atmosphere: steam billboards, daylight shafts from the high windows and sparks at the
-// roll bites. All bounded counts; steam and sparks follow the line's running state.
+// Cheap atmosphere: steam billboards and sparks at the roll bites (the sun shafts are in air.ts). All bounded counts; steam and sparks follow the line's running state.
 import {
   AdditiveBlending, BufferGeometry, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry,
   Mesh, PlaneGeometry, Points, PointsMaterial, ShaderMaterial, UniformsLib, UniformsUtils,
 } from 'three'
 import { random } from './noise.ts'
 import type { Snapshot } from '../sim/engine.ts'
-import { HALL, PASS_LINE as PL, STAND_X } from './layout.ts'
+import { PASS_LINE as PL, STAND_X } from './layout.ts'
+import type { Line } from './tracking.ts'
 
-/** [x, y, z, spread, rise, size, strength, puffs] */
+/** [x, y, z, spread, rise, size, strength, puffs]; how strong each is follows the steel under it */
 const SOURCES: [number, number, number, number, number, number, number, number][] = [
   [-190, 3.4, 0, 2, 6, 3.4, 0.12, 8],
   [-180.5, 4, 0, 1.6, 7, 3.6, 0.3, 14],
@@ -24,11 +24,13 @@ function steam(density: number) {
   const offsets: number[] = []
   const shape: number[] = []
   const looks: number[] = []
+  const places: number[] = []
   for (const [x, y, z, spread, rise, size, strength, puffs] of SOURCES) {
     for (let i = 0; i < Math.round(puffs * density); i++) {
       offsets.push(x + (next() - 0.5) * spread, y, z + (next() - 0.5) * 2.4)
       shape.push(rise * (0.6 + next() * 0.6), size * (0.6 + next() * 0.8), next(), 0.05 + next() * 0.07)
       looks.push(strength * (0.6 + next() * 0.7))
+      places.push(SOURCES.findIndex((s) => s[0] === x))
     }
   }
   const quad = new PlaneGeometry(1, 1)
@@ -39,15 +41,17 @@ function steam(density: number) {
   geometry.setAttribute('offset', new InstancedBufferAttribute(new Float32Array(offsets), 3))
   geometry.setAttribute('shape', new InstancedBufferAttribute(new Float32Array(shape), 4))
   geometry.setAttribute('look', new InstancedBufferAttribute(new Float32Array(looks), 1))
+  geometry.setAttribute('place', new InstancedBufferAttribute(new Float32Array(places), 1))
   geometry.instanceCount = looks.length
   const material = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
     fog: true,
-    uniforms: UniformsUtils.merge([UniformsLib.fog, { time: { value: 0 }, strength: { value: 1 } }]),
+    uniforms: UniformsUtils.merge([UniformsLib.fog, { time: { value: 0 }, strength: { value: 1 }, flow: { value: SOURCES.map(() => 1) } }]),
     vertexShader: `
       #include <fog_pars_vertex>
-      attribute vec3 offset; attribute vec4 shape; attribute float look;
+      attribute vec3 offset; attribute vec4 shape; attribute float look; attribute float place;
+      uniform float flow[${SOURCES.length}];
       uniform float time;
       varying vec2 at; varying float alpha; varying float seed;
       void main() {
@@ -60,7 +64,7 @@ function steam(density: number) {
         gl_Position = projectionMatrix * mvPosition;
         at = uv; seed = shape.z;
         // fades in, thins out, and never fills the lens
-        alpha = look * smoothstep(0., .18, age) * (1. - smoothstep(.45, 1., age)) * smoothstep(1.5, 9., -mvPosition.z);
+        alpha = look * flow[int(place + .5)] * smoothstep(0., .18, age) * (1. - smoothstep(.45, 1., age)) * smoothstep(1.5, 9., -mvPosition.z);
         #include <fog_vertex>
       }`,
     fragmentShader: `
@@ -91,53 +95,6 @@ function steam(density: number) {
   return { mesh, material }
 }
 
-/** Slanting daylight from the tall windows behind the line, down into the hall. */
-function shafts() {
-  const positions: number[] = []
-  const shade: number[] = []
-  const next = random(5)
-  for (let x = HALL.from + 22; x < HALL.to; x += 30) {
-    const lean = 9 + next() * 4
-    const top: [number, number, number][] = [[x - 4, 20, HALL.back + 0.6], [x + 4, 20, HALL.back + 0.6]]
-    const foot: [number, number, number][] = [[x + lean - 6, 0.2, HALL.back + 34], [x + lean + 6, 0.2, HALL.back + 34]]
-    const corners = [top[0], foot[0], foot[1], top[0], foot[1], top[1]]
-    const uv = [[0, 1], [0, 0], [1, 0], [0, 1], [1, 0], [1, 1]]
-    corners.forEach((c, i) => {
-      positions.push(...c)
-      shade.push(...uv[i])
-    })
-  }
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('uv', new Float32BufferAttribute(shade, 2))
-  const material = new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
-    side: 2,
-    vertexShader: `
-      varying vec2 at; varying float away;
-      void main() {
-        at = uv;
-        vec4 view = modelViewMatrix * vec4(position, 1.);
-        away = -view.z;
-        gl_Position = projectionMatrix * view;
-      }`,
-    fragmentShader: `
-      varying vec2 at; varying float away;
-      void main() {
-        float across = smoothstep(0., .42, at.x) * smoothstep(1., .58, at.x);
-        float along = smoothstep(0., .5, at.y) * (1. - smoothstep(.9, 1., at.y));
-        float a = across * along * .07 * smoothstep(6., 40., away) * (1. - smoothstep(180., 340., away));
-        gl_FragColor = vec4(vec3(.86, .92, 1.) * a, 1.);
-      }`,
-  })
-  const mesh = new Mesh(geometry, material)
-  mesh.raycast = () => {}
-  mesh.renderOrder = 2
-  return mesh
-}
-
 /** Short-lived sparks thrown where the hot material enters a roll bite. */
 function sparks(density: number) {
   const bites = [-115.7, STAND_X[0] - 1, STAND_X[1] - 1]
@@ -153,30 +110,30 @@ function sparks(density: number) {
   const points = new Points(geometry, material)
   points.frustumCulled = false
   points.raycast = () => {}
-  function advance(delta: number) {
+  /** `lit` says at which of the bites there is steel to throw sparks from. */
+  function advance(delta: number, lit: boolean[]) {
     seeds.forEach((s, i) => {
       s.age += delta / s.life
       if (s.age > 1) s.age %= 1
       const t = s.age * s.life
-      positions.setXYZ(i, s.x + s.vx * t, PL + 0.1 + s.vy * t - 4.9 * t * t, s.z + s.vz * t)
+      positions.setXYZ(i, s.x + s.vx * t, lit[i % bites.length] ? PL + 0.1 + s.vy * t - 4.9 * t * t : -50, s.z + s.vz * t)
     })
     positions.needsUpdate = true
   }
-  advance(0)
+  advance(0, [true, true, true])
   return { points, advance }
 }
 
-export function buildEffects(density: number, daylight: boolean) {
+export function buildEffects(density: number) {
   const root = new Group()
   root.name = 'effects'
   const vapour = steam(density)
   const fire = sparks(density)
   root.add(vapour.mesh, fire.points)
-  const beams = daylight ? shafts() : null
-  if (beams) root.add(beams)
   let time = 3
   let level = 1
-  function update(delta: number, snapshot: Snapshot, paused: boolean, move: boolean) {
+  const flow = vapour.material.uniforms.flow.value as number[]
+  function update(delta: number, snapshot: Snapshot, line: Line, paused: boolean, move: boolean) {
     const running = snapshot.lineRunning
     level += ((running ? 1 : 0.25) - level) * Math.min(1, delta * 1.5)
     vapour.material.uniforms.strength.value = level
@@ -184,7 +141,13 @@ export function buildEffects(density: number, daylight: boolean) {
     if (!move || paused) return
     time += Math.min(delta, 0.05)
     vapour.material.uniforms.time.value = time
-    if (running) fire.advance(Math.min(delta, 0.05))
+    // steam rises where water meets hot steel, and thins out when the piece has gone
+    const settle = 1 - Math.exp(-Math.min(delta, 0.05) * 1.3)
+    SOURCES.forEach(([x], i) => {
+      const under = line.pieces.some((p) => p.to > x - 3 && p.from < x + 3 && p.to > -190)
+      flow[i] += ((under || x > 187 ? 1.15 : x < -186 ? 0.7 : 0.22) - flow[i]) * settle
+    })
+    if (running) fire.advance(Math.min(delta, 0.05), [line.rough.pass > 0, line.bite[0], line.bite[1]])
   }
   vapour.material.uniforms.time.value = time
   return {
