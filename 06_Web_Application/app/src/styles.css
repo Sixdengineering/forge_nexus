@@ -144,14 +144,6 @@ h1 {
   text-wrap: balance;
 }
 
-.lede {
-  max-width: 34rem;
-  margin: 1.25rem 0 2rem;
-  color: #eef2f6;
-  font-size: clamp(1rem, 1.4vw, 1.25rem);
-  text-wrap: pretty;
-}
-
 .button {
   display: inline-block;
   padding: 1rem 2.5rem;
@@ -276,10 +268,6 @@ h1 {
 
 .shell--home .topbar {
   position: fixed;
-}
-
-  opacity: 0;
-  visibility: hidden;
 }
 
 button.button {
@@ -637,8 +625,6 @@ button.button {
   .campus__enter {
     margin-left: auto;
   }
-
-  .journey__campus::after,
 .campus::after {
     background: linear-gradient(0deg, rgb(8 13 20 / 0.95) 0%, rgb(8 13 20 / 0.7) 30%, rgb(8 13 20 / 0) 52%);
   }
@@ -677,13 +663,6 @@ button.button {
     padding-inline: 0.7rem;
     font-size: 0.8rem;
   }
-}
-
-.handover {
-  position: absolute;
-  z-index: 1;
-  max-width: none;
-  pointer-events: none;
 }
 
 @keyframes arrive {
@@ -766,13 +745,9 @@ button.button {
   overflow: hidden;
   background: radial-gradient(120% 90% at 50% 40%, #17263a 0%, var(--navy) 72%);
 }
-
 .layer,
 .heat,
 .hero__scrim,
-.heat__scrim,
-.heat__media,
-.heat__fx,
 .hero__image {
   position: absolute;
   inset: 0;
@@ -791,19 +766,8 @@ button.button {
   transform-origin: var(--focus-x, 65%) var(--focus-y, 50%);
 }
 
-.heat__media {
-  object-fit: cover;
-  object-position: 68% 50%;
-}
-
 .hero__scrim {
   background: linear-gradient(0deg, rgb(8 13 20 / 0.62) 0%, rgb(8 13 20 / 0) 40%);
-}
-
-.heat__scrim {
-  background:
-    linear-gradient(90deg, rgb(5 8 13 / 0.78), rgb(5 8 13 / 0) 41%),
-    linear-gradient(0deg, rgb(5 8 13 / 0.5) 0%, rgb(5 8 13 / 0) 15%);
 }
 
 .hero__copy {
@@ -906,21 +870,13 @@ button.button {
 .button--control {
   min-height: 2.9rem;
 }
-
 .heat,
-.layer--site,
 .chapter--site,
 .chapter--mill,
 .chapter--line,
-.roofmark,
 .journey .map-label {
   opacity: 0;
   visibility: hidden;
-}
-
-.layer--site {
-  opacity: 1;
-  visibility: visible;
 }
 
 .heat {
@@ -930,47 +886,6 @@ button.button {
 }
 
 /* "HSM 01" with a leader down to the roof */
-.roofmark {
-  position: absolute;
-  z-index: 2;
-  left: var(--focus-x, 65%);
-  top: var(--focus-y, 50%);
-  width: 3rem;
-  height: 3rem;
-  margin: -1.5rem;
-  padding: 0;
-  translate: calc(var(--px) * -16px) calc(var(--py) * -10px);
-  background: radial-gradient(circle, var(--cyan) 0 5px, rgb(66 212 255 / 0.25) 6px 10px, transparent 11px);
-  border: 0;
-  color: var(--cyan);
-  font: inherit;
-  cursor: pointer;
-}
-
-.roofmark::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 50%;
-  width: 1px;
-  height: 4.5rem;
-  background: var(--cyan);
-  rotate: -30deg;
-  transform-origin: bottom;
-}
-
-.roofmark span:first-child {
-  position: absolute;
-  right: 3.6rem;
-  bottom: 5.4rem;
-  width: max-content;
-  padding: 0.3rem 0.6rem;
-  background: rgb(8 13 20 / 0.82);
-  border-bottom: 1px solid var(--cyan);
-  font-size: 0.85rem;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-}
 
 .art-note {
   text-shadow: 0 1px 6px #000, 0 0 2px #000;
@@ -1074,17 +989,12 @@ button.button {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .layer,
-  .roofmark,
-  .chapter--heat h1 {
+@media (prefers-reduced-motion: reduce) {.layer,
+.chapter--heat h1 {
     translate: none;
     scale: none;
   }
 
-  .heat__fx {
-    display: none;
-  }
 }
 
 @keyframes rise {
@@ -1094,25 +1004,8 @@ button.button {
 }
 
 @media (max-width: 900px) {
-  .roofmark::before {
-    rotate: 30deg;
-  }
-
-  .roofmark span:first-child {
-    right: auto;
-    left: 3.6rem;
-  }
-
-  .heat__media {
-    object-position: 80% 50%;
-  }
 
   /* the headline sits over the mill stand on narrow screens */
-  .heat__scrim {
-    background:
-      linear-gradient(180deg, rgb(5 8 13 / 0.82) 0%, rgb(5 8 13 / 0.6) 32%, rgb(5 8 13 / 0) 52%),
-      linear-gradient(0deg, rgb(5 8 13 / 0.6) 0%, rgb(5 8 13 / 0) 18%);
-  }
 
   .hero__image {
     object-position: 82% 50%;

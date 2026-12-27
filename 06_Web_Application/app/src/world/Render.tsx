@@ -48,6 +48,8 @@ export function Render({ quality, animate, warm, onWarm }: { quality: Quality; a
     const batch = q.parts.slice(q.at, q.at + PER_FRAME)
     q.at += PER_FRAME
     world.sight.all(false, false)
+    // people, cranes and steam go through with the first few
+    if (q.at === PER_FRAME) world.sight.groups()
     for (const mesh of batch) {
       mesh.visible = true
       mesh.frustumCulled = false

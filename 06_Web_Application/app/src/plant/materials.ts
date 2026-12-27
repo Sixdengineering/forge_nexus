@@ -313,6 +313,35 @@ function build() {
     }
     return m
   }
+  /** Operator displays: a dark page with a trend, bars and a row of values, drawn in the shader. */
+  const display = () => {
+    const m = glow('#ffffff', 1)
+    m.onBeforeCompile = (shader) => {
+      shader.vertexShader = 'varying vec3 vPane;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n      vPane = (modelMatrix * vec4(transformed, 1.)).xyz;')
+      shader.fragmentShader = 'varying vec3 vPane;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 at = vPane.xy * vec2(1., 1.) / .11;
+        vec2 cell = floor(at), f = fract(at);
+        float seed = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+        vec2 px = max(fwidth(at), vec2(1e-4));
+        #define LINE(d, w, p) (1. - smoothstep(w, w + 1.5 * p, abs(d)))
+        float frame = max(LINE(min(f.x, 1. - f.x), .012, px.x), LINE(min(f.y, 1. - f.y), .012, px.y));
+        vec3 page = vec3(.012, .035, .055) + vec3(.03, .10, .13) * frame;
+        if (seed < .45) {
+          float wave = .5 + .2 * sin(f.x * 9. + seed * 40.) + .1 * sin(f.x * 23. + seed * 90.);
+          page += vec3(.10, .62, .74) * LINE(f.y - wave, .02, px.y) + vec3(.02, .10, .12) * step(f.y, wave) * step(.06, f.y);
+        } else if (seed < .75) {
+          float bar = floor(f.x * 6.), tall = .2 + .6 * fract(seed * 17. + bar * .37);
+          page += (bar == 4. ? vec3(.75, .42, .10) : vec3(.12, .50, .42)) * step(f.y, tall) * step(.08, f.y) * step(.25, fract(f.x * 6.));
+        } else {
+          float row = floor(f.y * 5.);
+          page += vec3(.45, .55, .58) * step(.35, fract(f.y * 5.)) * step(.08, f.x) * step(f.x, .3 + .55 * fract(seed * 31. + row * .61)) * step(.3, fract(f.x * 13.));
+        }
+        // from a distance it settles to its average glow
+        page = mix(page, vec3(.05, .17, .2), smoothstep(.12, .5, px.x));
+        diffuseColor.rgb = page * 1.25;`)
+    }
+    return m
+  }
   const floorMap = floorTexture()
   floorMap.repeat.set(600 / 12, 72 / 12)
   const floor = new MeshStandardMaterial({ map: floorMap, color: '#7b7a76', roughness: 0.72, metalness: 0.1, bumpMap: floorMap, bumpScale: 1.2 })
@@ -341,10 +370,8 @@ function build() {
     rubber: s({ color: '#141416', roughness: 0.78, metalness: 0.05, tile: 1.5, tone: 0.2, grime: 0.2 }),
     bluePaint: s({ color: '#2b5a78', roughness: 0.55, metalness: 0.2, tile: 3, tone: 0.2, wear: ['#2a1f18', 0.6], grime: 0.5 }),
     redPaint: s({ color: '#8e2f24', roughness: 0.55, metalness: 0.2, tile: 3, tone: 0.2, wear: ['#2a1f18', 0.6], grime: 0.4 }),
-    orange: s({ color: '#d2661b', roughness: 0.6, metalness: 0.1, tile: 2, tone: 0.12, grime: 0.15 }),
+    panel: s({ color: '#a7aca9', roughness: 0.5, metalness: 0.12, tile: 1.4, tone: 0.1, wear: ['#4c4f50', 0.4], grime: 0.22 }),
     white: s({ color: '#dedcd2', roughness: 0.5, metalness: 0.05, tile: 1.5, tone: 0.08, grime: 0.05 }),
-    navy: s({ color: '#1f2b45', roughness: 0.82, metalness: 0, tile: 0.8, tone: 0.2, grime: 0.1 }),
-    skin: s({ color: '#a9745a', roughness: 0.7, metalness: 0, tile: 1, tone: 0.06, grime: 0 }),
     glass: new MeshStandardMaterial({ color: '#8fb4c6', roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.45 }),
     floor,
     lane: decal({ color: '#bd9223', opacity: 0.82, roughness: 0.7 }),
@@ -358,8 +385,7 @@ function build() {
     lamp: glow('#ffe9bd', 3.4),
     ember: glow('#ff8a1e', 2.6),
     emberDim: glow('#c23c07', 1.2),
-    screen: glow('#59d8ea', 0.9),
-    reflective: glow('#cdd3d6', 0.55),
+    screen: display(),
     double: DoubleSide,
   }
 }

@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three'
 import { QUALITY, type Quality } from '../plant/quality.ts'
 import { simStore } from '../sim/store.ts'
+import { OUTSIDE } from '../plant/rounds.ts'
+import { useCrew } from '../plant/useCrew.ts'
 import { buildMotion, buildPlumes, buildSky } from './air.ts'
 import { buildBuildings } from './buildings.ts'
 import { buildGround, shadeMap } from './ground.ts'
@@ -61,6 +63,8 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
     return () => drop.forEach((f) => f())
   }, [s, invalidate])
   useLayoutEffect(() => world.sight.group(plumes.mesh, false), [plumes])
+  const crew = useCrew(OUTSIDE, true, () => world.skyLight)
+  useLayoutEffect(() => (crew ? world.sight.group(crew.root, false) : undefined), [crew])
 
   useFrame(({ camera }, delta) => {
     if (animate && !simStore.getState().paused) world.time += Math.min(delta, 0.05)
@@ -69,6 +73,7 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
     s.sky.material.uniforms.drift.value = t
     plumes.material.uniforms.time.value = 40 + t
     if (world.inside < 1 || world.cut) s.motion.update(t)
+    if (world.inside < 1) crew?.update(t, camera, QUALITY[quality].reach)
     s.trees.detail(camera.position, 340 * QUALITY[quality].reach)
     if (frames.current < 4) {
       if (++frames.current === 4) onSiteReady()
@@ -87,6 +92,7 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
       <primitive object={s.trees.root} dispose={null} />
       <primitive object={s.motion.root} dispose={null} />
       <primitive object={plumes.mesh} dispose={null} />
+      {crew && <primitive object={crew.root} dispose={null} />}
     </>
   )
 }

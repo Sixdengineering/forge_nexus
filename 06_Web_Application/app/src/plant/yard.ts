@@ -230,13 +230,39 @@ function services() {
   return kit.build('services')
 }
 
+/** The operator's desk at F4: a sheet-steel cabinet with a sloping top, display and controls. */
 function controlPanel() {
   const kit = new Kit()
-  for (const x of [-0.45, 0.45]) kit.box('structure', [33.6 + x, 0.5, 7.45], [0.09, 1, 0.09])
-  kit.box('galvanized', [33.6, 1.22, 7.45], [1.2, 0.62, 0.3])
-  kit.box('screen', [33.38, 1.33, 7.61], [0.46, 0.26, 0.02])
-  for (let i = 0; i < 6; i++) kit.cyl(i % 3 === 0 ? 'redPaint' : i % 3 === 1 ? 'lamp' : 'rubber', [33.72 + (i % 3) * 0.14, 1.34 - Math.floor(i / 3) * 0.17, 7.62], 0.035, 0.035, 'z', 12)
-  kit.box('hazard', [33.6, 0.02, 7.9], [1.5, 0.01, 0.2])
+  const [x, z] = [33.6, 7.35]
+  kit.box('concrete', [x, 0.05, z], [1.5, 0.1, 0.6])
+  kit.box('panel', [x, 0.5, z], [1.36, 0.82, 0.42])
+  for (const dx of [-0.34, 0.34]) {
+    kit.box('castIron', [x + dx, 0.5, z + 0.213], [0.62, 0.72, 0.008])
+    kit.box('panel', [x + dx, 0.5, z + 0.217], [0.605, 0.705, 0.01])
+    kit.box('brushed', [x + dx * 0.24, 0.55, z + 0.228], [0.022, 0.1, 0.02])
+  }
+  kit.box('castIron', [x, 0.95, z - 0.03], [1.3, 0.1, 0.34])
+  // sloping desk with its buttons, and the display standing behind it
+  const slope = 0.42
+  const desk = (dx: number, along: number, up = 0): [number, number, number] => [x + dx, 1.0 - Math.sin(slope) * along + Math.cos(slope) * up, z + 0.12 + Math.cos(slope) * along + Math.sin(slope) * up]
+  kit.box('panel', desk(0, 0, -0.03), [1.36, 0.06, 0.52], [slope, 0, 0])
+  kit.box('rubber', desk(0, 0.255, 0), [1.36, 0.05, 0.02], [slope, 0, 0])
+  kit.box('castIron', desk(0.1, 0.01, 0.002), [1.02, 0.006, 0.38], [slope, 0, 0])
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 7; i++) {
+    const at = desk(-0.3 + i * 0.13, -0.11 + row * 0.12, 0.012)
+    const key = (i * 5 + row * 3) % 7
+    kit.box(key === 0 ? 'lamp' : key === 3 ? 'green' : 'rubber', at, [0.045, 0.026, 0.045], [slope, 0, 0])
+  }
+  kit.cyl('yellow', desk(-0.53, 0.05, 0.012), 0.06, 0.02)
+  kit.cyl('redPaint', desk(-0.53, 0.05, 0.05), 0.042, 0.05)
+  kit.box('castIron', [x, 1.38, z - 0.1], [1.3, 0.56, 0.1])
+  for (const dx of [-0.31, 0.31]) {
+    kit.box('rubber', [x + dx, 1.38, z - 0.047], [0.6, 0.48, 0.012])
+    kit.box('screen', [x + dx, 1.38, z - 0.04], [0.55, 0.42, 0.012])
+  }
+  kit.box('panel', [x, 1.69, z - 0.03], [1.36, 0.03, 0.3])
+  kit.pipe('rubber', [[x + 0.6, 0.6, z - 0.2], [x + 0.75, 0.35, z - 0.4], [x + 0.8, 0.06, z - 0.7]], 0.03)
+  kit.box('hazard', [x, 0.012, 7.98], [1.5, 0.01, 0.12])
   return kit.build('control-panel')
 }
 

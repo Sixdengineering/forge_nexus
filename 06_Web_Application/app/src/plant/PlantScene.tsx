@@ -27,7 +27,8 @@ import { PLACES } from './layout.ts'
 import { lighting, materials } from './materials.ts'
 import { occlusionMap } from './occlusionMap.ts'
 import { plantClock } from './clock.ts'
-import { buildCrew } from './workers.ts'
+import { ROUNDS } from './rounds.ts'
+import { useCrew, type Crew } from './useCrew.ts'
 import { buildProcess } from './process.ts'
 import { QUALITY, type Quality } from './quality.ts'
 import { buildYard } from './yard.ts'
@@ -64,13 +65,11 @@ function simpleStand() {
   return group
 }
 
-function Plant({ animate, quality, cutaway }: { animate: boolean; quality: Quality; cutaway: boolean }) {
+function Plant({ animate, quality, cutaway, crew }: { animate: boolean; quality: Quality; cutaway: boolean; crew: Crew | null | undefined }) {
   const { hall, yard, process, cranes } = useMemo(plant, [])
   const model = useF4Model()
   const invalidate = useThree((state) => state.invalidate)
   const [bank, setBank] = useState<Bank>()
-  const crew = useMemo(buildCrew, [])
-  useEffect(() => () => crew.dispose(), [crew])
   const effects = useMemo(() => buildEffects(QUALITY[quality].particles), [quality])
   useEffect(() => () => effects.dispose(), [effects])
   useEffect(() => {
@@ -92,10 +91,11 @@ function Plant({ animate, quality, cutaway }: { animate: boolean; quality: Quali
   // what stands still is left out when it cannot be seen from where the camera is
   useLayoutEffect(() => {
     const drop = [hall.shell, hall.front, hall.roof, yard, process.root].map((root) => world.sight.add(root, true))
-    drop.push(world.sight.group(cranes.root, true), world.sight.group(effects.root, true), world.sight.group(crew.root, true))
+    drop.push(world.sight.group(cranes.root, true), world.sight.group(effects.root, true))
     world.stale.near = true
     return () => drop.forEach((f) => f())
-  }, [hall, yard, process, cranes, effects, crew])
+  }, [hall, yard, process, cranes, effects])
+  useLayoutEffect(() => (crew ? world.sight.group(crew.root, true) : undefined), [crew])
   useLayoutEffect(() => {
     if (!bank) return
     const drop = world.sight.add(bank.root, true)
@@ -107,7 +107,7 @@ function Plant({ animate, quality, cutaway }: { animate: boolean; quality: Quali
   useEffect(() => {
     if (!import.meta.env.DEV) return
     const qa = window as unknown as Record<string, unknown>
-    const hooks: Record<string, unknown> = { ...process.hooks, __workers: crew.report, __clock: () => plantClock.time, __cranes: cranes.report }
+    const hooks: Record<string, unknown> = { ...process.hooks, __workers: () => crew?.report() ?? [], __clock: () => plantClock.time, __cranes: cranes.report }
     if (bank) Object.assign(hooks, { __bank: bank.angles, __f4: () => bank.angles()[3].slice(0, 4) })
     Object.assign(qa, hooks)
     return () => {
@@ -121,7 +121,7 @@ function Plant({ animate, quality, cutaway }: { animate: boolean; quality: Quali
     const time = plantClock.advance(delta, tick, paused, animate, current.lineRunning)
     const step = Math.max(0, plantClock.line - before)
     const line = plantClock.state
-    crew.update(time, camera)
+    crew?.update(time, camera, QUALITY[quality].reach)
     world.moving = cranes.update(time, camera)
     lighting.heat.value = 0.3 + 0.7 * plantClock.rate
     process.update(current, line, step)
@@ -142,7 +142,7 @@ function Plant({ animate, quality, cutaway }: { animate: boolean; quality: Quali
       <primitive object={process.root} dispose={null} />
       {bank && <primitive object={bank.root} dispose={null} />}
       <primitive object={effects.root} dispose={null} />
-      <primitive object={crew.root} dispose={null} />
+      {crew && <primitive object={crew.root} dispose={null} />}
     </>
   )
 }
@@ -371,15 +371,15 @@ function Inspection({ selected, bearing, animate, callout, frame }: Pick<ScenePr
   )
 }
 
-/** Tells the world when the plant, with its F4 model, is in place. */
-function Arrival({ onBuilt }: { onBuilt: () => void }) {
+/** Tells the world when the plant, with its F4 model and its people, is in place. */
+function Arrival({ onBuilt, peopled }: { onBuilt: () => void; peopled: boolean }) {
   const model = useF4Model()
   const waited = useRef(0)
   const invalidate = useThree((state) => state.invalidate)
   useFrame(() => {
     if (waited.current > 200) return
     waited.current += 1
-    if (waited.current > 2 && (model || waited.current > 200)) {
+    if (waited.current > 2 && ((model && peopled) || waited.current > 200)) {
       waited.current = 201
       onBuilt()
     } else invalidate()
@@ -389,6 +389,7 @@ function Arrival({ onBuilt }: { onBuilt: () => void }) {
 
 export default function PlantScene(props: SceneProps & { onBuilt: () => void }) {
   useEffect(requestF4, [])
+  const crew = useCrew(ROUNDS, false)
   const cutaway = props.mode === 'line' && props.view === 'line' && !props.selected && !props.shot
   useLayoutEffect(() => {
     world.cut = cutaway
@@ -398,14 +399,14 @@ export default function PlantScene(props: SceneProps & { onBuilt: () => void }) 
   const line = props.mode === 'line'
   return (
     <>
-      <Plant animate={!props.reducedMotion} quality={props.quality} cutaway={cutaway} />
+      <Plant animate={!props.reducedMotion} quality={props.quality} cutaway={cutaway} crew={crew} />
       {line && <HitBoxes selected={props.selected} onSelect={props.onSelect} />}
       {props.layers.warnings && <EventMarkers />}
       <Inspection selected={props.selected} bearing={props.bearing} animate={!props.reducedMotion} callout={props.callout} frame={props.frame} />
       {props.selected && props.layers.outline && !props.bearing && !props.shot && <Outline target={props.selected} />}
       {props.shot > 0 && <Film />}
       {line && <LabelAnchors {...props} />}
-      <Arrival onBuilt={props.onBuilt} />
+      <Arrival onBuilt={props.onBuilt} peopled={crew !== undefined} />
     </>
   )
 }

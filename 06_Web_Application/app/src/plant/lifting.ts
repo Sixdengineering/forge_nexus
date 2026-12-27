@@ -29,7 +29,8 @@ export const JOBS: Job[] = [
   { id: 'CR-01', label: '01 · 40 t', range: [-292, -238], load: 'slab', spots: [{ x: -281.5, z: -22, y: 4.1 }, { x: -260.5, z: -10, y: 3.2 }], rest: 26, start: 9 },
   { id: 'CR-02', label: '02 · 60 t', range: [-92, -92], load: null, spots: [{ x: -92, z: -12, y: HIGH - 1 }], rest: 60, start: 0 },
   { id: 'CR-03', label: '03 · 80 t', range: [14, 31], load: 'roll', spots: [{ x: 14, z: 27.6, y: 3.3 }, { x: 31, z: 27.6, y: 3.3 }], rest: 16, start: 22 },
-  { id: 'CR-04', label: '04 · 60 t', range: [150, 150], load: null, spots: [{ x: 150, z: 6, y: HIGH }], rest: 60, start: 0 },
+  // seen through the open entrance; moves to and fro with an empty hook
+  { id: 'CR-04', label: '04 · 60 t', range: [97, 107], load: null, spots: [{ x: 97, z: 16, y: 9.5 }, { x: 107, z: 3, y: 9.5 }], rest: 14, start: 0 },
   { id: 'CR-05', label: '05 · 40 t', range: [232, 286], load: 'coil', spots: [{ x: 239, z: 37.4, y: 3.9 }, { x: 279, z: 37.4, y: 3.9 }], rest: 22, start: 40 },
 ]
 
@@ -66,6 +67,11 @@ export function round(job: Job): Round {
     return { legs, length: t }
   }
   for (const [a, b] of [[job.spots[0], job.spots[1]], [job.spots[1], job.spots[0]]]) {
+    if (!job.load) {
+      add('move', Math.max(duration(b.x - a.x, RATES.travel), duration(b.z - a.z, RATES.traverse)) + 1.5, a, b, false)
+      add('rest', job.rest, b, b, false)
+      continue
+    }
     add('lower', duration(HIGH - a.y, RATES.hoist), a, a, false)
     add('take', 5, a, a, false)
     add('raise', duration(HIGH - a.y, RATES.hoist), a, a, true)
@@ -85,7 +91,7 @@ export function craneAt(job: Job, plan: Round, time: number): Pose {
   const i = Math.max(0, plan.legs.findIndex((l) => t < l.to))
   const leg = plan.legs[i]
   const s = t - leg.from
-  const pose: Pose = { x: leg.a.x, z: leg.a.z, y: HIGH, carrying: leg.carries, at: leg.a, moving: leg.what !== 'rest' && leg.what !== 'take' }
+  const pose: Pose = { x: leg.a.x, z: leg.a.z, y: job.load ? HIGH : leg.a.y, carrying: leg.carries, at: leg.a, moving: leg.what !== 'rest' && leg.what !== 'take' }
   if (job.spots.length < 2) return { ...pose, y: leg.a.y, moving: false }
   const drop = HIGH - leg.a.y
   if (leg.what === 'lower') pose.y = HIGH - drop * progress(drop, RATES.hoist, s)

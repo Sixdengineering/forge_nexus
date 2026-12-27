@@ -69,6 +69,10 @@ export function createSight() {
       for (const [node, isInner] of whole) node.visible = isInner ? inner : outer
       for (const f of fine.values()) f.node.visible = true
     },
+    /** Shows the interior's groups only, to have their materials made ready. */
+    groups() {
+      for (const [node, isInner] of whole) node.visible = isInner
+    },
     /** Interior parts still to be sent to the graphics card. */
     interior: () => [...parts.values()].filter((p) => p.inner).map((p) => p.node as Mesh),
     apply(camera: PerspectiveCamera, eye: Vector3, inside: boolean, doors: number, cut: boolean, reach: number) {
