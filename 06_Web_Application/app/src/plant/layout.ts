@@ -75,14 +75,6 @@ export const STRIP_RUNS: [number, number, number][] = [
 
 export const COILER = { x: 194.5, radius: 1.15, y: PASS_LINE - 0.02 - 1.15 }
 
-export const CRANES = [
-  { x: -248, label: '01 · 40 t' },
-  { x: -92, label: '02 · 60 t' },
-  { x: 2, label: '03 · 80 t' },
-  { x: 143, label: '04 · 60 t' },
-  { x: 268, label: '05 · 40 t' },
-]
-
 /** Footprints a visitor on foot cannot enter: [x0, x1, z0, z1]. */
 export type Box = [number, number, number, number]
 export const OBSTACLES: Box[] = [

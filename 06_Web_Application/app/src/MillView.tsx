@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
-import { drive, getStage, setStage, useStage } from './plant/stage.ts'
+import { getStage, setStage, useStage } from './plant/stage.ts'
 import { isStand, type EquipmentId } from './mill/assets.ts'
 import { VIEWS, type View } from './plant/views.ts'
 import { useF4Model } from './mill/f4.ts'
@@ -72,7 +72,7 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
   const labels = useRef(new Map<EquipmentId, HTMLElement>())
   const callout = useRef<HTMLDivElement>(null)
   // arriving from Chapter 04, where this same view is already on screen
-  const [arriving] = useState(() => getStage().owner === 'journey' && getStage().visible)
+  const [arriving] = useState(() => getStage().siteReady)
   const root = useRef<HTMLElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const section = isStand(selected) ? 'HSM-FM-01' : selected
@@ -108,7 +108,7 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
   useLayoutEffect(() => {
     if (unsupported) return
     setStage({
-      owner: 'line', slot: stage.current, wanted: true,
+      owner: 'line', slot: stage.current, wanted: true, inner: true,
       line: frame && {
         frame, keepOut, layers, inspecting, view, pad, selected, shot: presenting ? shot : 0,
         onSelect: bearing || presenting ? ignore : onSelect, bearing, callout, resetCount, reducedMotion, labels,
@@ -116,7 +116,6 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
     })
   })
   useLayoutEffect(() => () => {
-    drive.fromDoor = false
     setStage({ owner: null, slot: null, line: null })
   }, [])
 

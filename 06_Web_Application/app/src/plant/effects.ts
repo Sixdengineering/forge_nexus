@@ -4,7 +4,7 @@ import {
   AdditiveBlending, BufferGeometry, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry,
   Mesh, PlaneGeometry, Points, PointsMaterial, ShaderMaterial, UniformsLib, UniformsUtils,
 } from 'three'
-import { random } from '../campus/textures.ts'
+import { random } from './noise.ts'
 import type { Snapshot } from '../sim/engine.ts'
 import { HALL, PASS_LINE as PL, STAND_X } from './layout.ts'
 

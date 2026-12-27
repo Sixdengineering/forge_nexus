@@ -1,8 +1,24 @@
-// Graphics presets of the line view.
+// Graphics presets, for the whole world.
 export type Quality = 'performance' | 'balanced' | 'ultra'
 
-export const QUALITY: Record<Quality, { name: string; dpr: number | [number, number]; shadow: number; particles: number; shafts: boolean; post: boolean; shimmer: boolean }> = {
-  performance: { name: 'Performance', dpr: 1, shadow: 1024, particles: 0.4, shafts: false, post: false, shimmer: false },
-  balanced: { name: 'Balanced', dpr: [1, 1.5], shadow: 2048, particles: 1, shafts: true, post: true, shimmer: true },
-  ultra: { name: 'Ultra', dpr: [1, 2], shadow: 4096, particles: 1.6, shafts: true, post: true, shimmer: true },
+type Preset = {
+  name: string
+  dpr: number | [number, number]
+  /** size of the shadow map that follows the view, and of the still one for the whole site */
+  shadow: number
+  siteShadow: number
+  /** how often a second moving cranes and people refresh their shadows; 0 leaves them out */
+  moving: number
+  particles: number
+  shafts: boolean
+  post: boolean
+  shimmer: boolean
+  /** multiplies the distances at which fine detail is kept */
+  reach: number
+}
+
+export const QUALITY: Record<Quality, Preset> = {
+  performance: { name: 'Performance', dpr: 1, shadow: 1024, siteShadow: 2048, moving: 0, particles: 0.4, shafts: false, post: false, shimmer: false, reach: 0.55 },
+  balanced: { name: 'Balanced', dpr: [1, 1.5], shadow: 2048, siteShadow: 4096, moving: 15, particles: 1, shafts: true, post: true, shimmer: true, reach: 1 },
+  ultra: { name: 'Ultra', dpr: [1, 2], shadow: 4096, siteShadow: 8192, moving: 30, particles: 1.6, shafts: true, post: true, shimmer: true, reach: 1.7 },
 }

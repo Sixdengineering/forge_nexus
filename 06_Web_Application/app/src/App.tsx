@@ -3,7 +3,6 @@ import CampusView from './CampusView'
 import Landing from './Landing'
 import MillView from './MillView'
 import PlantHost from './plant/PlantHost'
-import { setStage } from './plant/stage.ts'
 import type { Mode } from './ui/TopBar'
 import { isStand, type EquipmentId } from './mill/assets.ts'
 
@@ -50,8 +49,6 @@ export default function App() {
     select(null)
     setMode(nextMode.current)
     nextMode.current = 'monitor'
-    // the campus has no interior: let the plant go
-    if (view === 'campus') setStage({ wanted: false, ready: false })
     window.scrollTo(0, 0)
     headingRef.current?.focus({ preventScroll: true })
   }, [view, select])

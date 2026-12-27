@@ -4,7 +4,7 @@ import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute,
   Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Points, PointsMaterial, RepeatWrapping, SRGBColorSpace,
 } from 'three'
-import { random } from '../campus/textures.ts'
+import { random } from './noise.ts'
 import { windingRate } from '../mill/coiling.ts'
 import { coolingLevel } from '../mill/cooling.ts'
 import { firing } from '../mill/reheating.ts'

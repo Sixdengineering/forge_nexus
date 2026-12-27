@@ -39,7 +39,7 @@ const up = `
   }`
 
 const finish = `
-  uniform sampler2D map; uniform sampler2D glow; uniform float time; uniform float shimmer; uniform float strength;
+  uniform sampler2D map; uniform sampler2D glow; uniform float time; uniform float shimmer; uniform float strength; uniform float exposure;
   uniform sampler2D soft; uniform vec4 focus; uniform float aspect;
   varying vec2 at;
   // the same ACES fit Three.js uses, so the look matches between presets
@@ -51,7 +51,7 @@ const finish = `
   vec3 aces(vec3 color) {
     const mat3 inM = mat3(.59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777);
     const mat3 outM = mat3(1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602);
-    color *= 1.04 / .6;
+    color *= exposure / .6;
     return clamp(outM * fit(inM * color), 0., 1.);
   }
   void main() {
@@ -89,7 +89,7 @@ export function createPost() {
   const brightPass = pass(bright, { map: tex(), texel: { value: new Vector2() } })
   const downPass = pass(down, { map: tex(), texel: { value: new Vector2() } })
   const upPass = pass(up, { map: tex(), under: tex(), texel: { value: new Vector2() } })
-  const finishPass = pass(finish, { map: tex(), glow: tex(), soft: tex(), focus: { value: new Vector4() }, aspect: { value: 1 }, time: { value: 0 }, shimmer: { value: 0 }, strength: { value: 0.42 } })
+  const finishPass = pass(finish, { map: tex(), glow: tex(), soft: tex(), focus: { value: new Vector4() }, aspect: { value: 1 }, time: { value: 0 }, shimmer: { value: 0 }, strength: { value: 0.42 }, exposure: { value: 1.04 } })
 
   const size = new Vector2()
   let targets: { hdr: WebGLRenderTarget; mips: WebGLRenderTarget[]; ups: WebGLRenderTarget[]; soft: WebGLRenderTarget[] } | null = null
@@ -107,8 +107,10 @@ export function createPost() {
 
   return {
     release,
+    /** the kind of buffer the world is drawn into, for warming materials up */
+    probe: () => make(4, 4, 0),
     /** `focus`: centre (screen 0..1), how strongly to soften, and the clear radius (of height) */
-    render(gl: WebGLRenderer, world: Scene, view: Camera, time: number, shimmer: boolean, focus: [number, number, number, number]) {
+    render(gl: WebGLRenderer, world: Scene, view: Camera, time: number, shimmer: boolean, focus: [number, number, number, number], exposure: number) {
       gl.getDrawingBufferSize(size)
       if (!targets || targets.hdr.width !== size.x || targets.hdr.height !== size.y) {
         release()
@@ -145,6 +147,7 @@ export function createPost() {
       finishPass.uniforms.focus.value.set(...focus)
       finishPass.uniforms.aspect.value = size.x / size.y
       finishPass.uniforms.glow.value = ups[0].texture
+      finishPass.uniforms.exposure.value = exposure
       finishPass.uniforms.time.value = time
       finishPass.uniforms.shimmer.value = shimmer ? 1 : 0
       draw(gl, finishPass, null)

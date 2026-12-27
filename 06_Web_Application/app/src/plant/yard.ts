@@ -1,7 +1,7 @@
-// Everything that tells the eye how big the plant is: forklifts,
+// Everything that tells the eye how big the plant is:
 // spare rolls, cabins, cabinets, pallets, and the slab and coil stores at both ends.
 import { CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, RingGeometry, Vector3, Quaternion, Euler } from 'three'
-import { random } from '../campus/textures.ts'
+import { random } from './noise.ts'
 import { compose, Kit, type V3 } from './kit.ts'
 import { plate } from './materials.ts'
 
@@ -28,41 +28,6 @@ export function scatter(template: Group, places: Matrix4[]) {
 }
 
 const at = (x: number, y: number, z: number, yaw = 0) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(0, yaw, 0)), new Vector3(1, 1, 1))
-
-function forklift() {
-  const kit = new Kit()
-  kit.box('craneYellow', [0, 0.75, -0.15], [1.35, 0.7, 2.1])
-  kit.box('craneYellow', [0, 0.95, -1.25], [1.42, 1.1, 0.4])
-  kit.cyl('craneYellow', [0, 0.95, -1.4], 0.55, 1.42, 'x', 32)
-  kit.box('greenDark', [0, 1.12, -0.6], [1.2, 0.08, 0.9])
-  kit.box('rubber', [0, 1.38, -0.78], [0.5, 0.5, 0.12])
-  kit.box('rubber', [0, 1.2, -0.52], [0.5, 0.12, 0.46])
-  kit.rod('rubber', [0, 1.1, 0.45], [0, 1.6, 0.15], 0.03)
-  kit.ring('rubber', [0, 1.62, 0.14], 0.18, 0.022)
-  for (const x of [-0.62, 0.62]) {
-    kit.rod('steel', [x, 1.1, 0.75], [x, 2.35, 0.55], 0.035)
-    kit.rod('steel', [x, 1.1, -1.05], [x, 2.35, -0.95], 0.035)
-    kit.rod('steel', [x, 2.35, -0.95], [x, 2.35, 0.55], 0.035)
-    for (const [z, r, width] of [[0.72, 0.5, 0.42], [-0.98, 0.36, 0.3]]) {
-      kit.cyl('rubber', [x * 1.18, r, z], r, width, 'x', 32)
-      kit.cyl('galvanized', [x * 1.18 + Math.sign(x) * (width / 2 + 0.01), r, z], r * 0.46, 0.03, 'x', 20)
-      kit.cyl('castIron', [x * 1.18 + Math.sign(x) * (width / 2 + 0.03), r, z], r * 0.18, 0.05, 'x', 12)
-      kit.box('craneYellow', [x * 1.12, r * 2 + 0.05, z], [0.4, 0.08, r * 1.9])
-    }
-  }
-  for (let z = -0.9; z <= 0.5; z += 0.28) kit.box('steel', [0, 2.38, z], [1.28, 0.03, 0.05])
-  kit.cyl('lamp', [0, 2.46, -0.8], 0.08, 0.09)
-  // mast, carriage and forks
-  for (const x of [-0.45, 0.45]) {
-    kit.box('steel', [x, 1.55, 1.05], [0.11, 2.8, 0.13])
-    kit.box('steel', [x * 0.6, 0.12, 1.75], [0.14, 0.07, 1.2])
-    kit.box('steel', [x * 0.6, 0.45, 1.16], [0.14, 0.72, 0.07])
-  }
-  for (const y of [0.45, 0.95, 2.9]) kit.box('steel', [0, y, 1.1], [1, 0.12, 0.08])
-  kit.rod('chrome', [0, 0.4, 0.98], [0, 2.5, 0.98], 0.045)
-  kit.box('hazard', [0, 0.75, -1.635], [1.3, 0.45, 0.02])
-  return kit.build('forklift')
-}
 
 /** A steel coil lying on its side, axis along x. */
 function coil() {
@@ -108,7 +73,7 @@ function props() {
   const next = random(2024)
   const kit = new Kit()
   // spare work rolls on stands, and bearing rings on pallets
-  for (const [x0, z] of [[14, 30], [31, 30], [-108, 31]]) {
+  for (const [x0, z] of [[14, 29.4], [31, 29.4], [-108, 31]]) {
     for (let i = 0; i < 4; i++) {
       const zz = z + i * 1.5
       kit.cyl('brushed', [x0, 1.05, zz], 0.55, 5.2, 'x', 32)
@@ -121,7 +86,8 @@ function props() {
   for (let i = 0; i < 26; i++) {
     const x = -230 + next() * 470
     const z = 26.5 + next() * 11
-    if (x > -82 && x < 114) continue
+    // clear of the front bay, the entrance and the cranes' set-down places
+    if ((x > -82 && x < 136) || (x > 228 && z > 33)) continue
     const kind = next()
     if (kind < 0.3) {
       // pallet stack
@@ -130,15 +96,13 @@ function props() {
         for (const dx of [-0.52, 0, 0.52]) kit.box('oxidized', [x + dx, 0.06 + p * 0.16, z], [0.1, 0.1, 1.05])
       }
     } else if (kind < 0.55) {
-      // tool cabinet and maintenance trolley
+      // tool cabinet and a fixed work bench
       kit.box('redPaint', [x, 0.75, z], [1.1, 1.3, 0.6])
       for (let d = 0.3; d < 1.3; d += 0.22) kit.box('galvanized', [x, d, z + 0.31], [0.96, 0.025, 0.02])
       kit.box('bluePaint', [x + 1.8, 0.8, z], [1.3, 0.08, 0.75])
       kit.box('bluePaint', [x + 1.8, 0.35, z], [1.3, 0.06, 0.75])
-      for (const dx of [-0.6, 0.6]) {
-        kit.rod('steel', [x + 1.8 + dx, 0.12, z], [x + 1.8 + dx, 1.05, z], 0.025)
-        kit.cyl('rubber', [x + 1.8 + dx, 0.11, z], 0.11, 0.08, 'z')
-      }
+      for (const dx of [-0.6, 0.6]) for (const dz of [-0.32, 0.32]) kit.box('steel', [x + 1.8 + dx, 0.39, z + dz], [0.06, 0.78, 0.06])
+      kit.box('steel', [x + 2.1, 0.94, z - 0.1], [0.34, 0.2, 0.26])
     } else if (kind < 0.8) {
       // ribbed container
       const w = 3 + next() * 3
@@ -218,10 +182,11 @@ function services() {
   const kit = new Kit()
   const next = random(5150)
   // gallery along the front wall with its stairs
-  kit.box('drain', [15, 6.4, 39], [190, 0.1, 2.6])
-  kit.box('structure', [15, 6.15, 37.75], [190, 0.4, 0.2])
-  kit.rail([-80, 6.45, 37.75], [110, 6.45, 37.75])
-  for (let x = -80; x <= 110; x += 7.5) {
+  kit.box('drain', [4, 6.4, 39], [168, 0.1, 2.6])
+  kit.box('structure', [4, 6.15, 37.75], [168, 0.4, 0.2])
+  kit.rail([-80, 6.45, 37.75], [88, 6.45, 37.75])
+  kit.rail([88, 6.45, 37.75], [88, 6.45, 40.2])
+  for (let x = -80; x <= 88; x += 7) {
     kit.box('structure', [x, 3.1, 37.85], [0.26, 6.2, 0.26])
     kit.box('concrete', [x, 0.15, 37.85], [0.7, 0.3, 0.7])
     kit.beam('structure', [x, 4.6, 37.9], [x, 6.1, 40.2], 0.12)
@@ -230,12 +195,12 @@ function services() {
   for (const x of [-42, 46]) kit.platform(x + 10, x + 12, 6.45, 34.8, 37.7, 'se', null)
   // pipe and cable rack below it
   for (const [y, z, r, key] of [[5.2, 38.6, 0.3, 'duct'], [4.5, 38.3, 0.16, 'greenDark'], [4.5, 39, 0.16, 'redPaint'], [3.9, 38.6, 0.12, 'bluePaint'], [3.4, 38.9, 0.1, 'galvanized']] as const) {
-    kit.main(key, [-80, y, z], [110, y, z], r, 6)
+    kit.main(key, [-80, y, z], [88, y, z], r, 6)
     kit.rod(key, [-80, y, z], [-80, 0, z], r)
-    kit.rod(key, [110, y, z], [110, 0, z], r)
+    kit.rod(key, [88, y, z], [88, 0, z], r)
   }
-  kit.box('galvanized', [15, 2.7, 38.7], [190, 0.08, 0.8])
-  kit.box('rubber', [15, 2.82, 38.6], [190, 0.16, 0.55])
+  kit.box('galvanized', [4, 2.7, 38.7], [168, 0.08, 0.8])
+  kit.box('rubber', [4, 2.82, 38.6], [168, 0.16, 0.55])
   // hydraulic power units: tank, pumps with their motors, accumulators and manifold
   for (const x of [-66, -22, 4, 30, 72]) {
     kit.box('concrete', [x, 0.15, 31.5], [7.4, 0.3, 4])
@@ -252,7 +217,7 @@ function services() {
     kit.rail([x - 3.7, 0.3, 29.3], [x + 3.7, 0.3, 29.3])
   }
   // stock bays: plate packs and transfer bars
-  for (const x of [-52, -38, 58, 96, 108]) {
+  for (const x of [-52, -38, 58]) {
     for (const z of [29.5, 33]) {
       const layers = 2 + Math.floor(next() * 5)
       for (let i = 0; i < layers; i++) {
@@ -296,9 +261,6 @@ export function buildYard() {
   for (let x = 213; x <= 223; x += 2.5) coils.push(at(x, 1.6, 0, 0))
   cradles.box('greenDark', [218, 0.25, 0], [15, 0.5, 2.4])
   root.add(scatter(coil(), coils), cradles.build('cradles'))
-
-  const lifts = [at(62, 0, 17.4, -Math.PI / 2 - 0.12), at(-58, 0, 15.4, Math.PI / 2), at(-188, 0, 18.2, -Math.PI / 2), at(238, 0, 15.6, Math.PI / 2 + 0.2)]
-  root.add(scatter(forklift(), lifts))
 
   return root
 }

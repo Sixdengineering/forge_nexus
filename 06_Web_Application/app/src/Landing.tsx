@@ -1,19 +1,14 @@
-// Scroll-driven journey: steelworks, approach, campus, mill reveal. Page scroll stays native: scroll position
-// sets a progress value and every visual is a function of it (see campus/timeline.ts), so scrolling
-// back reverses exactly. Scroll never touches the simulation.
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
-import { CHAPTER_AT, ramp, timeline, toShot } from './campus/timeline.ts'
-import type { ScreenRect } from './campus/layout.ts'
-import { loadPlant } from './plant/PlantHost'
-import { drive, getStage, setStage, useStage } from './plant/stage.ts'
-import aerial from './daylight/aerial.webp'
-import approach from './daylight/approach.webp'
-import Flight from './daylight/Flight'
+// The guided journey: steelworks, approach, campus, mill reveal. Page scroll stays native: the
+// scroll position sets one value, and the camera (see world/journey.ts) and every caption are
+// functions of it, so scrolling back reverses exactly. Scroll never touches the simulation.
+import { useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
+import { loadInterior } from './plant/PlantHost'
+import { drive, mapLabel, setStage, useStage } from './plant/stage.ts'
 import { useSimClock } from './sim/useSim.ts'
-import { CanvasBoundary, hasWebGL, useReducedMotion } from './ui/webgl'
-
-const loadCampus = () => import('./campus/CampusCanvas')
-const CampusCanvas = lazy(loadCampus)
+import { hasWebGL, useReducedMotion } from './ui/webgl'
+import { CHAPTER_AT, HOLD, ramp, timeline } from './world/journey.ts'
+import aerial from './assets/aerial.webp'
+import approach from './assets/approach.webp'
 
 const CHAPTERS = ['Steelworks', 'Approach', 'Campus', 'Mill reveal']
 
@@ -24,32 +19,33 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
   const reduced = useReducedMotion()
   const section = useRef<HTMLElement>(null)
   const stage = useRef<HTMLDivElement>(null)
-  const progress = useRef(toShot(0))
-  const drawn = useRef(false)
+  const view = useRef<HTMLDivElement>(null)
+  // where the journey had got to when its loop is set up again
+  const drawnAt = useRef(-1)
   // Set to repaint the current position, for example when the scene becomes ready.
   const repaint = useRef(false)
-  const mapLabel = useRef<HTMLButtonElement>(null)
-  const door = useRef<ScreenRect | null>(null)
-  const plant = useRef<HTMLDivElement>(null)
-  const frameRef = useRef<HTMLDivElement>(null)
-  const plantReady = useStage((s) => s.ready && !s.failed)
+  const siteReady = useStage((s) => s.siteReady)
+  const plantReady = useStage((s) => s.ready)
+  const lost = useStage((s) => s.failed)
+  const [unsupported] = useState(() => !hasWebGL())
+  const failed = unsupported || lost
   const [chapter, setChapter] = useState(0)
   const [moved, setMoved] = useState(false)
-  const redraw = useRef<(() => void) | null>(null)
-  const [ready, setReady] = useState(false)
-  const [failed, setFailed] = useState(() => !hasWebGL())
-  const fail = useCallback(() => setFailed(true), [])
-  const markReady = useCallback(() => {
-    drawn.current = true
-    repaint.current = true
-    setReady(true)
-  }, [])
   useSimClock()
   useEffect(() => {
     repaint.current = true
-  }, [plantReady])
-  // leaving the page gives up its place before the next page takes one
-  useLayoutEffect(() => () => setStage({ owner: null, slot: null, visible: false }), [])
+  }, [siteReady, plantReady])
+  // the world takes its place here, and gives it up before the next page offers one
+  useLayoutEffect(() => {
+    if (!unsupported) setStage({ owner: 'journey', slot: view.current, wanted: true })
+    return () => setStage({ owner: null, slot: null })
+  }, [unsupported])
+  // the inside of the mill follows once the outside is up, or as soon as the visitor sets off
+  useEffect(() => {
+    if (!siteReady || failed) return
+    const timer = window.setTimeout(() => setStage({ inner: true }), 2500)
+    return () => window.clearTimeout(timer)
+  }, [siteReady, failed])
   const scrollRange = () => section.current!.offsetHeight - window.innerHeight
   const goTo = (index: number) =>
     window.scrollTo({ top: CHAPTER_AT[index] * scrollRange(), behavior: reduced ? 'auto' : 'smooth' })
@@ -65,7 +61,7 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
     let shown = -1
     let frame = 0
     let last = performance.now()
-    let value = -1
+    let value = resumeAt === null && drawnAt.current > 0 ? drawnAt.current : -1
 
     const show = (selector: string, opacity: number, shift = 0) => {
       const element = find(selector)
@@ -75,63 +71,47 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
       element.inert = opacity < 0.6
     }
 
+    const has3d = siteReady && !failed
     const tick = (now: number) => {
       const range = section.current!.offsetHeight - window.innerHeight
       let target = Math.min(1, Math.max(0, window.scrollY / range))
+      if (target > 0.05 && has3d) {
+        void loadInterior()
+        setStage({ inner: true })
+      }
       // Reduced motion: four composed stills with cuts between them.
       if (reduced) target = CHAPTER_AT.reduce((a, b) => (Math.abs(b - target) < Math.abs(a - target) ? b : a))
-      const blend = reduced || value < 0 ? 1 : 1 - Math.exp(-Math.min(now - last, 100) / 60)
+      // until the mill is ready the camera waits in front of its closed doors
+      if (has3d && !plantReady) target = Math.min(target, reduced ? CHAPTER_AT[2] : HOLD)
+      const step = Math.min(now - last, 100)
       last = now
-      let next = value + (target - value) * blend
-      if (Math.abs(target - next) < 0.0005) next = target
+      let next = target
+      if (!reduced && value >= 0) {
+        // follows the scroll closely, but a jump across chapters is flown, not cut
+        const most = (step / 1000) * 0.62
+        next = value + Math.min(most, Math.max(-most, (target - value) * (1 - Math.exp(-step / 75))))
+        if (Math.abs(target - next) < 0.0004) next = target
+      }
       if (next !== value || repaint.current) {
         repaint.current = false
         value = next
-        const p = toShot(value)
-        progress.current = p
-        const shot = timeline(p)
-
-        redraw.current?.()
-        const has3d = !failed && drawn.current
-        // the plant: fetched on the approach, shown through the doorway, driven by the same scroll
-        const slot = plant.current
-        if (has3d && p > 0.2 && slot?.isConnected) {
-          void loadPlant()
-          setStage({ owner: 'journey', slot, wanted: true })
-        }
-        drive.journey = shot.inside
-        const open = has3d && getStage().ready && !getStage().failed ? shot.portal : 0
-        if (slot) {
-          const rect = door.current
-          const [w, h] = [window.innerWidth, window.innerHeight]
-          const k = 1 - open
-          slot.style.visibility = open > 0.001 ? 'visible' : 'hidden'
-          slot.style.clipPath = open >= 1 || !rect ? 'none'
-            : `inset(${Math.max(0, rect.top) * k}px ${Math.max(0, w - rect.left - rect.width) * k}px ${Math.max(0, h - rect.top - rect.height) * k}px ${Math.max(0, rect.left) * k}px)`
-          const jamb = frameRef.current!
-          jamb.style.visibility = open > 0.001 && open < 0.999 && rect ? 'visible' : 'hidden'
-          if (rect) Object.assign(jamb.style, { left: `${Math.max(0, rect.left) * k}px`, top: `${Math.max(0, rect.top) * k}px`, width: `${w - (Math.max(0, rect.left) + Math.max(0, w - rect.left - rect.width)) * k}px`, height: `${h - (Math.max(0, rect.top) + Math.max(0, h - rect.top - rect.height)) * k}px` })
-        }
-        setStage({ visible: open > 0.001 })
-        const leave = ramp(.04, .17, value)
-        show('.chapter--heat', 1 - leave, reduced ? 0 : -34 * leave)
-        const fade = ramp(.105, .19, value)
-        show('.journey__campus', has3d && open < 1 ? 1 : 0)
-        show('.film--aerial', has3d ? 0 : 1 - fade)
-        show('.film--approach', has3d || !fade ? 0 : 1)
-        show('.hero__scrim', (has3d ? .44 : 1) * (1 - ramp(.1, .31, p)))
-        const siteText = ramp(.16, .222, value) * (1 - ramp(.08, .2, p))
-        show('.chapter--site', siteText, reduced ? 0 : 24 * (1 - shot.arrival))
-        const campusText = ramp(0.22, 0.29, p) * (1 - ramp(0.47, 0.53, p))
-        show('.chapter--mill', failed || has3d ? campusText : 0)
-        show('.map-label', has3d ? campusText : 0)
-        show('.chapter--line', failed ? ramp(0.8, 0.95, p) : has3d ? ramp(0.9, 0.98, p) : 0)
-        show('.art-note', 1 - ramp(0.09, 0.15, p))
-        root.style.setProperty('--scrim', (1 - open).toFixed(3))
+        const shot = timeline(value)
+        drive.journey = value
+        drive.redraw?.()
+        show('.journey__world', has3d ? 1 : 0)
+        show('.film--aerial', has3d ? 0 : 1 - ramp(0.08, 0.17, value))
+        show('.film--approach', has3d || value < 0.08 ? 0 : 1)
+        show('.chapter--heat', shot.heat, reduced ? 0 : -34 * (1 - shot.heat))
+        show('.chapter--site', shot.site, reduced ? 0 : 20 * (1 - shot.site))
+        show('.chapter--mill', shot.mill)
+        show('.map-label', has3d ? shot.mill : 0)
+        show('.chapter--line', shot.line)
+        show('.art-note', shot.heat)
+        // the shade behind each title, only while that title is up
+        root.style.setProperty('--shade', Math.max(shot.heat, shot.site, shot.mill).toFixed(3))
         root.dataset.progress = value.toFixed(3)
         setMoved(value > 0.02)
-        const index = value < 0.16 ? 0 : p < 0.16 ? 1 : p < 0.52 ? 2 : 3
-        if (index !== shown) setChapter((shown = index))
+        if (shot.chapter !== shown) setChapter((shown = shot.chapter))
       }
       frame = requestAnimationFrame(tick)
     }
@@ -142,11 +122,12 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
     tick(performance.now())
     window.addEventListener('resize', resize)
     return () => {
+      drawnAt.current = value
       cancelAnimationFrame(resume)
       cancelAnimationFrame(frame)
       window.removeEventListener('resize', resize)
     }
-  }, [reduced, failed])
+  }, [reduced, failed, siteReady, plantReady])
 
   const remember = () => {
     resumeAt = window.scrollY
@@ -159,29 +140,10 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
     <main className="journey" ref={section}>
       <div className="hero" ref={stage}>
         <div className="film film--approach"><img className="yard__image" src={approach} alt="" /></div>
-        <div className="film film--aerial"><img className="hero__image" src={aerial} alt="" fetchPriority="high" onError={e => { e.currentTarget.hidden = true }} /></div>
+        <div className="film film--aerial"><img className="hero__image" src={aerial} alt="" fetchPriority="high" onError={(e) => { e.currentTarget.hidden = true }} /></div>
+        <div className="journey__world" ref={view} data-ready={siteReady && !failed} data-plant={plantReady && !failed} />
         <div className="hero__scrim" aria-hidden="true" />
-        <div className="journey__campus" aria-hidden="true" data-ready={ready}>
-          <Flight motion={!reduced && ready && !failed} progress={progress} />
-          {!failed && (
-            <CanvasBoundary onError={fail}>
-              <Suspense fallback={null}>
-                <CampusCanvas
-                  progress={progress}
-                  redraw={redraw}
-                  reducedMotion={reduced}
-                  label={mapLabel}
-                  door={door}
-                  onReady={markReady}
-                  onContextLost={fail}
-                />
-              </Suspense>
-            </CanvasBoundary>
-          )}
-        </div>
-        <div className="journey__plant" ref={plant} aria-hidden="true" />
-        <div className="journey__jamb" ref={frameRef} aria-hidden="true" />
-        <button type="button" ref={mapLabel} className="map-label" onClick={() => goTo(3)}>
+        <button type="button" ref={(element) => void (mapLabel.current = element)} className="map-label" onClick={() => goTo(3)}>
           <span className="map-label__box">
             Hot Strip Mill <span aria-hidden="true">↗</span>
           </span>

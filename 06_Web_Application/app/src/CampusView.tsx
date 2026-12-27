@@ -1,33 +1,45 @@
 // Free view of the campus: limited orbit and zoom, reset, minimap and the way into the mill.
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type Ref } from 'react'
-import Minimap from './campus/Minimap'
-import { drive } from './plant/stage.ts'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
+import { loadInterior } from './plant/PlantHost'
+import { getStage, setStage, useStage } from './plant/stage.ts'
 import { useSimClock } from './sim/useSim.ts'
-import { CanvasBoundary, hasWebGL, useReducedMotion } from './ui/webgl'
-
-const CampusCanvas = lazy(() => import('./campus/CampusCanvas'))
+import { hasWebGL } from './ui/webgl'
+import Minimap from './world/Minimap'
 
 export default function CampusView({ headingRef, onBack }: { headingRef: Ref<HTMLHeadingElement>; onBack: () => void }) {
-  const reducedMotion = useReducedMotion()
-  const [failed, setFailed] = useState(() => !hasWebGL())
-  const [ready, setReady] = useState(false)
+  const [unsupported] = useState(() => !hasWebGL())
+  const lost = useStage((s) => s.failed)
+  const failed = unsupported || lost
+  const ready = useStage((s) => s.siteReady)
+  const plantReady = useStage((s) => s.ready)
   const [entering, setEntering] = useState(false)
   const [resetCount, setResetCount] = useState(0)
+  const view = useRef<HTMLDivElement>(null)
   const label = useRef<HTMLButtonElement>(null)
   const heading = useRef<SVGGElement>(null)
-  const fail = useCallback(() => setFailed(true), [])
-  const markReady = useCallback(() => setReady(true), [])
   useSimClock()
 
-  // A short push towards the mill, then the production line.
+  const onEntered = useCallback(() => {
+    // the visitor may have left in the meantime
+    if (getStage().owner === 'campus') window.location.hash = '#/line'
+  }, [])
+  // The camera flies in through the entrance and the line view takes over where it lands.
+  const enter = () => {
+    if (failed) return onEntered(), void (window.location.hash = '#/line')
+    setEntering(true)
+  }
+
+  useLayoutEffect(() => {
+    if (unsupported) return
+    setStage({ owner: 'campus', slot: view.current, wanted: true, campus: { resetCount, entering, label, heading, onEntered } })
+  }, [unsupported, resetCount, entering, onEntered])
+  useLayoutEffect(() => () => setStage({ owner: null, slot: null, campus: null }), [])
   useEffect(() => {
-    if (!entering) return
-    const timer = window.setTimeout(() => {
-      drive.fromDoor = true
-      window.location.hash = '#/line'
-    }, reducedMotion || failed ? 0 : 1100)
+    if (!ready || failed) return
+    void loadInterior()
+    const timer = window.setTimeout(() => setStage({ inner: true }), entering ? 0 : 1200)
     return () => window.clearTimeout(timer)
-  }, [entering, reducedMotion, failed])
+  }, [ready, failed, entering])
 
   return (
     <main className={entering ? 'campus campus--entering' : 'campus'} data-ready={ready && !failed}>
@@ -36,23 +48,13 @@ export default function CampusView({ headingRef, onBack }: { headingRef: Ref<HTM
           <p>The 3D campus is unavailable on this device. The production line is still reachable.</p>
         </div>
       ) : (
-        <CanvasBoundary onError={fail}>
-          <Suspense fallback={<p className="campus__loading">Loading the campus…</p>}>
-            <CampusCanvas
-              reducedMotion={reducedMotion}
-              resetCount={resetCount}
-              entering={entering}
-              label={label}
-              heading={heading}
-              onReady={markReady}
-              onContextLost={fail}
-            />
-          </Suspense>
-        </CanvasBoundary>
+        <div className="campus__world" ref={view}>
+          {!ready && <p className="campus__loading">Loading the campus…</p>}
+        </div>
       )}
 
       {!failed && (
-        <button type="button" ref={label} className="map-label" onClick={() => setEntering(true)}>
+        <button type="button" ref={label} className="map-label" onClick={enter}>
           <span className="map-label__box">Hot Strip Mill</span>
         </button>
       )}
@@ -71,8 +73,8 @@ export default function CampusView({ headingRef, onBack }: { headingRef: Ref<HTM
         <button type="button" className="control campus__reset" onClick={() => setResetCount((n) => n + 1)} disabled={failed}>
           Reset view
         </button>
-        <button type="button" className="button campus__enter" onClick={() => setEntering(true)}>
-          Enter Mill
+        <button type="button" className="button campus__enter" onClick={enter}>
+          {entering && !plantReady ? 'Opening the mill…' : 'Enter Mill'}
         </button>
       </div>
 

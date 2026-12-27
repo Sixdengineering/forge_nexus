@@ -27,20 +27,6 @@ export function viewPose(view: View, width: number, height: number): Pose {
   return pose([80, 15.5, 31], [2, 6.4, -1], aspect < 0.8 ? 60 : aspect < 1.25 ? 52 : 43)
 }
 
-/** The journey's way in: just inside a side door, rising to the hand-over view (k = 1 is
- * exactly the line view's opening overview). */
-export function journeyShot(k: number, width: number, height: number): Pose {
-  const end = viewPose('overview', width, height)
-  if (k >= 1) return end
-  const s = k * k * (3 - 2 * k)
-  return {
-    // beyond the end of the foreground gallery and above the floor services
-    position: new Vector3(121, 5.4, 27).lerp(end.position, s),
-    target: new Vector3(56, 5.6, -2).lerp(end.target, s),
-    fov: MathUtils.lerp(end.fov + 8, end.fov, s),
-  }
-}
-
 /** Camera pose that fits a box in the frustum from a given azimuth and elevation. */
 function fit(min: Vector3, max: Vector3, azimuth: number, elevation: number, aspect: number, headroom: number, fov: number): Pose {
   const az = MathUtils.degToRad(azimuth)

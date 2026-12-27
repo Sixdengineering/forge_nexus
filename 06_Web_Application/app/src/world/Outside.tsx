@@ -1,0 +1,100 @@
+// The outside: land, sheds, plant, trees, sky, moving air and the entrance doors. Built once.
+import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { MathUtils, Vector3, type PerspectiveCamera } from 'three'
+import { QUALITY, type Quality } from '../plant/quality.ts'
+import { simStore } from '../sim/store.ts'
+import { buildMotion, buildPlumes, buildSky } from './air.ts'
+import { buildBuildings } from './buildings.ts'
+import { buildGround, shadeMap } from './ground.ts'
+import type { SceneProps } from './props.ts'
+import { world } from './shared.ts'
+import { ENTRANCE } from './site.ts'
+import { buildSkin } from './skin.ts'
+import { ground } from './surfaces.ts'
+import { buildTrees } from './trees.ts'
+import { buildWorks } from './works.ts'
+
+let made: ReturnType<typeof make> | undefined
+function make() {
+  const land = buildGround()
+  ground.shade.value = shadeMap()
+  return { land, skin: buildSkin(), buildings: buildBuildings(), works: buildWorks(), trees: buildTrees(), sky: buildSky(), motion: buildMotion() }
+}
+export const site = () => (made ??= make())
+
+export function Site({ quality, animate, onSiteReady }: { quality: Quality; animate: boolean; onSiteReady: () => void }) {
+  const s = useMemo(site, [])
+  const invalidate = useThree((state) => state.invalidate)
+  const plumes = useMemo(() => buildPlumes(QUALITY[quality].particles), [quality])
+  useEffect(() => () => (plumes.mesh.geometry.dispose(), plumes.material.dispose()), [plumes])
+  const frames = useRef(0)
+
+  useLayoutEffect(() => {
+    const { sight } = world
+    // the doors slide, and the air and the fans never stop
+    s.skin.root.getObjectByName('entrance-doors')!.userData.free = true
+    const drop = [s.land.land, s.land.roads, s.land.marks, s.skin.root, s.buildings, s.works].map((root) => sight.add(root, false))
+    drop.push(sight.group(s.trees.root, false), sight.group(s.motion.root, false), sight.group(s.sky.mesh, false))
+    s.trees.leaves.envMap = world.skyLight
+    world.stale.near = world.stale.far = true
+    invalidate()
+    return () => drop.forEach((f) => f())
+  }, [s, invalidate])
+  useLayoutEffect(() => world.sight.group(plumes.mesh, false), [plumes])
+
+  useFrame(({ camera }, delta) => {
+    if (animate && !simStore.getState().paused) world.time += Math.min(delta, 0.05)
+    const t = world.time
+    ground.time.value = t
+    s.sky.material.uniforms.drift.value = t
+    plumes.material.uniforms.time.value = 40 + t
+    if (world.inside < 1 || world.cut) s.motion.update(t)
+    s.trees.detail(camera.position, 340 * QUALITY[quality].reach)
+    if (s.skin.open(MathUtils.smoothstep(world.doors, 0, 1))) world.stale.near = true
+    // roof and front wall come off for the full-line view
+    s.skin.roof.visible = s.skin.front.visible = !world.cut
+    if (frames.current < 4) {
+      if (++frames.current === 4) onSiteReady()
+      else invalidate()
+    }
+  })
+
+  return (
+    <>
+      <primitive object={s.sky.mesh} dispose={null} />
+      <primitive object={s.land.land} dispose={null} />
+      <primitive object={s.land.roads} dispose={null} />
+      <primitive object={s.land.marks} dispose={null} />
+      <primitive object={s.skin.root} dispose={null} />
+      <primitive object={s.buildings} dispose={null} />
+      <primitive object={s.works} dispose={null} />
+      <primitive object={s.trees.root} dispose={null} />
+      <primitive object={s.motion.root} dispose={null} />
+      <primitive object={plumes.mesh} dispose={null} />
+    </>
+  )
+}
+
+/** Keeps the HTML label over the mill and turns the site plan's view marker. */
+export function Anchors({ campus, label }: { campus: SceneProps['campus']; label: { current: HTMLElement | null } | null }) {
+  const point = useMemo(() => new Vector3(), [])
+  const get = useThree((state) => state.get)
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    const target = window as unknown as { __campus?: object }
+    target.__campus = { camera: () => [...get().camera.position.toArray(), (get().camera as PerspectiveCamera).fov] }
+    return () => void delete target.__campus
+  }, [get])
+  useFrame(({ camera, size }) => {
+    const element = (campus?.label ?? label)?.current
+    if (element) {
+      camera.updateMatrixWorld()
+      point.set(campus ? 40 : ENTRANCE.x - 34, campus ? 36 : 30, campus ? 6 : 42).project(camera)
+      element.style.transform = `translate(${(((point.x + 1) / 2) * size.width).toFixed(1)}px, ${(((1 - point.y) / 2) * size.height).toFixed(1)}px)`
+    }
+    const azimuth = Math.atan2(camera.position.x - 38, camera.position.z)
+    campus?.heading.current?.setAttribute('transform', `rotate(${(-MathUtils.radToDeg(azimuth)).toFixed(1)} 38 0)`)
+  })
+  return null
+}

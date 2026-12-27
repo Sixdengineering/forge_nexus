@@ -278,7 +278,6 @@ h1 {
   position: fixed;
 }
 
-.journey__campus {
   opacity: 0;
   visibility: hidden;
 }
@@ -368,16 +367,8 @@ button.button {
   }
 }
 
-/* Campus: shared by the introduction and the free view */
-.journey__campus {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-
-/* the line view's own plant, seen through the mill door (sized to the window like the line view) */
-.journey__plant {
+/* The one 3D world, sized to the window on every page so that moving it changes nothing */
+.journey__world {
   position: absolute;
   top: 0;
   left: 0;
@@ -385,23 +376,13 @@ button.button {
   height: 100vh;
   height: 100dvh;
   z-index: 0;
+  opacity: 0;
   visibility: hidden;
   pointer-events: none;
 }
 
-.journey__plant * {
+.journey__world * {
   pointer-events: none !important;
-}
-
-.journey__jamb {
-  position: absolute;
-  z-index: 0;
-  box-sizing: border-box;
-  visibility: hidden;
-  pointer-events: none;
-  border: 10px solid #1a222c;
-  border-bottom: 0;
-  box-shadow: 0 0 0 3px #b8901f, inset 0 0 60px rgb(0 0 0 / 0.55);
 }
 
 .plant-host {
@@ -409,11 +390,6 @@ button.button {
   inset: 0;
 }
 
-.journey__campus * {
-  pointer-events: none !important;
-}
-
-.journey__campus::after,
 .campus::after {
   content: '';
   position: absolute;
@@ -508,31 +484,35 @@ button.button {
 
 .minimap__rail {
   stroke: var(--steel);
-  stroke-width: 0.8;
-  stroke-dasharray: 2 1;
+  stroke-width: 7;
+  stroke-dasharray: 18 9;
 }
 
 .minimap__pipe {
   stroke: rgb(255 133 36 / 0.7);
-  stroke-width: 0.9;
+  stroke-width: 8;
 }
 
 .minimap__block {
   fill: rgb(130 145 163 / 0.28);
   stroke: var(--steel);
-  stroke-width: 0.5;
+  stroke-width: 4;
 }
 
 .minimap__hsm {
   fill: rgb(71 215 255 / 0.22);
   stroke: var(--cyan);
-  stroke-width: 1.2;
+  stroke-width: 9;
 }
 
 .minimap__name {
   fill: var(--ivory);
-  font-size: 7px;
+  font-size: 62px;
   font-weight: 700;
+}
+
+.minimap__door {
+  fill: #ff9a35;
 }
 
 .minimap__view {
@@ -611,12 +591,17 @@ button.button {
   color: #c3ccd8;
 }
 
-.campus canvas {
-  transition: opacity 0.5s 0.55s;
+.campus__world {
+  position: absolute;
+  inset: 0;
 }
 
-.campus--entering canvas {
+/* on the way in the page steps back and leaves the view to the camera */
+.campus--entering > :is(.campus__title, .minimap, .campus__reset),
+.campus--entering .map-label {
   opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s, visibility 0.4s;
 }
 
 @media (max-width: 900px) {
@@ -692,13 +677,6 @@ button.button {
     padding-inline: 0.7rem;
     font-size: 0.8rem;
   }
-}
-
-/* M2C: one continuous reveal. The stage carries the line view's background, so the dissolving
-   campus leaves exactly what Take control shows next. */
-
-.journey__campus::after {
-  opacity: var(--scrim, 1);
 }
 
 .handover {
@@ -935,7 +913,6 @@ button.button {
 .chapter--mill,
 .chapter--line,
 .roofmark,
-.journey__campus,
 .journey .map-label {
   opacity: 0;
   visibility: hidden;
@@ -1192,7 +1169,6 @@ button.button {
 
 /* Daylight flight */
 .hero .hero__image{object-position:50% 50%}
-.hero .hero__scrim{z-index:1;pointer-events:none;background:linear-gradient(90deg,#060e18ad,#0000 54%),linear-gradient(#0000 75%,#050a11a6)}
 .hero .chapter--heat,.hero .chapter--site{align-self:start;padding-top:clamp(6rem,16vh,12rem);padding-bottom:0}
 .hero .chapter--heat h1{font:400 clamp(3.8rem, min(7.8vw, 12vh), 9rem)/.99 var(--serif);letter-spacing:-.035em;text-transform:none;text-shadow:0 2px 28px #04070ca6}
 .journey__kicker{color:#dfe5eb;letter-spacing:.21em;text-transform:uppercase;align-items:center;gap:.9em;margin:0 0 1.3rem;font-size:.76rem;display:flex}
@@ -1201,7 +1177,6 @@ button.button {
 .yard__intro{color:#d5dee6;max-width:29ch;margin:1rem 0 0;line-height:1.52}
 @media (width<=900px){.hero .chapter--heat,.hero .chapter--site{padding-top:max(5.25rem,12svh)}
 .hero .chapter--site h2{font-size:clamp(2.2rem,6vh,3.5rem)}
-.hero .hero__scrim{background:linear-gradient(#060c15dc,#060c1544 44%,#0000 67%,#050a11cc)}
 .yard__intro{display:none}
 }
 .film,.film img,.film video{pointer-events:none;object-fit:cover;width:100%;height:100%;position:absolute;inset:0}
@@ -1209,13 +1184,34 @@ button.button {
 .film--approach{visibility:hidden}
 .hero .film--aerial .hero__image,.film--aerial video{object-position:62% 50%}
 .film--approach img,.film--approach video{object-position:76% 50%}
-.hero .hero__scrim{background:linear-gradient(90deg,#040a11cf,#0000 53%),linear-gradient(#0000 79%,#040910bd)}
-@media (width<=800px){.hero .film--aerial .hero__image,.film--aerial video{object-position:60% 50%}
-.hero .hero__scrim{background:linear-gradient(#030910eb,#040a1170 40%,#0000 65%,#040a11d4)}
-}
+
 .hero .film img{object-position:50% 50%}
-.journey__campus:after,.campus:after{background:linear-gradient(90deg,#071521ac,#0000 47%),linear-gradient(#071320a3,#0000 18% 75%,#04111dbd)}
-@media (width<=800px){.journey__campus:after,.campus:after{background:linear-gradient(#04101dcc,#04101d54 37%,#0000 61%,#04101dcd)}
+
+/* M4A.7: the picture is left clear. Only the corner behind a title is shaded, and only while it is up. */
+.hero .hero__scrim {
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 62vw 78vh at 0% 34%, rgb(9 16 26 / 0.72), rgb(9 16 26 / 0.36) 48%, transparent 76%) no-repeat;
+  opacity: var(--shade, 1);
 }
-.journey__campus .flight{object-fit:cover;opacity:0;z-index:1;pointer-events:none;width:100%;height:100%;position:absolute;inset:0}
-.journey__campus:after{z-index:2}
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 7.5rem;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(transparent, rgb(6 11 18 / 0.62));
+}
+.hero .hero__copy :is(h1, h2, p) { text-shadow: 0 1px 22px rgb(4 8 14 / 0.6), 0 0 3px rgb(4 8 14 / 0.4); }
+.hero .chapter--mill h2, .hero .chapter--site h2 { font-family: var(--serif); font-weight: 400; letter-spacing: -0.028em; }
+.campus::after {
+  background:
+    radial-gradient(ellipse 44vw 46vh at 0% 12%, rgb(9 16 26 / 0.62), transparent 74%) no-repeat,
+    linear-gradient(transparent 80%, rgb(6 11 18 / 0.6));
+}
+@media (width <= 800px) {
+  .hero .hero__scrim { background: linear-gradient(rgb(9 16 26 / 0.78), rgb(9 16 26 / 0.3) 40%, transparent 58%); }
+  .campus::after { background: linear-gradient(rgb(9 16 26 / 0.7), transparent 34% 76%, rgb(6 11 18 / 0.66)); }
+}

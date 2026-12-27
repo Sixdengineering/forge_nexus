@@ -1,29 +1,40 @@
-// The one plant view shared by the journey's Chapter 04 and the line view. Whichever page is up
-// offers a place for it and says how to drive it; the canvas itself (see PlantHost) is only moved,
-// so camera, lighting, clock, people and effects carry straight across. No three.js here.
-import { useSyncExternalStore } from 'react'
-import type { ComponentProps } from 'react'
-import type MillCanvas from '../mill/MillCanvas'
+// The one world shared by the journey, the campus view and the line view. Whichever page is up
+// offers a place for its canvas and says how to drive it; the canvas itself (see PlantHost) is
+// only moved, so camera, light, clock, people and production carry straight across. No three.js.
+import { useSyncExternalStore, type RefObject } from 'react'
+import type { LineProps } from '../world/props.ts'
 import type { Quality } from './quality.ts'
 
-export type LineProps = Omit<ComponentProps<typeof MillCanvas>, 'journey' | 'idle' | 'onReady' | 'onContextLost' | 'quality'>
-
-export type Stage = {
-  /** which page is showing the plant */
-  owner: 'journey' | 'line' | null
-  slot: HTMLElement | null
-  /** how the line view wants it driven */
-  line: LineProps | null
-  /** the journey's doorway is open (the plant is on screen there) */
-  visible: boolean
-  quality: Quality
-  ready: boolean
-  failed: boolean
-  /** loaded once, then kept until the visitor goes to the campus */
-  wanted: boolean
+export type CampusProps = {
+  resetCount: number
+  /** set once the visitor asks to go in: the camera flies through the door */
+  entering: boolean
+  label: RefObject<HTMLElement | null>
+  heading: RefObject<SVGGElement | null>
+  onEntered: () => void
 }
 
-let state: Stage = { owner: null, slot: null, line: null, visible: false, quality: 'balanced', ready: false, failed: false, wanted: false }
+export type Stage = {
+  owner: 'journey' | 'campus' | 'line' | null
+  slot: HTMLElement | null
+  /** how the line view and the campus view want it driven */
+  line: LineProps | null
+  campus: CampusProps | null
+  quality: Quality
+  /** the canvas is wanted: set by the first page that shows it, then kept */
+  wanted: boolean
+  /** the inside of the mill is wanted; fetched on the way down to it */
+  inner: boolean
+  /** the outside is on screen */
+  siteReady: boolean
+  /** the inside is built, uploaded and ready to be seen */
+  ready: boolean
+  failed: boolean
+}
+
+let state: Stage = {
+  owner: null, slot: null, line: null, campus: null, quality: 'balanced', wanted: false, inner: false, siteReady: false, ready: false, failed: false,
+}
 const listeners = new Set<() => void>()
 
 export function setStage(patch: Partial<Stage>) {
@@ -43,8 +54,11 @@ export function useStage<T>(select: (s: Stage) => T) {
 
 /** Values that change every frame, read inside the render loop. */
 export const drive = {
-  /** journey: 0 just inside the doorway, 1 at the hand-over viewpoint */
-  journey: 1,
-  /** set when arriving through the mill door from the campus view */
-  fromDoor: false,
+  /** where the journey's camera is along its route, 0 to 1 */
+  journey: 0,
+  /** asks for a frame when nothing is animating (reduced motion) */
+  redraw: null as (() => void) | null,
 }
+
+/** The journey's label over the mill, positioned by the world. */
+export const mapLabel: { current: HTMLButtonElement | null } = { current: null }
