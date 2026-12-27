@@ -132,7 +132,8 @@ try {
     const pace = async (codes) => { const a = await camera(); for (const c of codes) await key(c, 'keyDown'); await sleep(450); const b = await camera(); const t0 = await js('performance.now()'); await sleep(350); const c = await camera(); const t1 = await js('performance.now()'); for (const k of codes) await key(k, 'keyUp'); await sleep(350); await tap('KeyR'); await sleep(200); return [gap(b, c) / ((t1 - t0) / 1000), a] }
     const [walk] = await pace(['KeyD'])
     const [diagonal] = await pace(['KeyS', 'KeyD'])
-    const [run] = await pace(['ShiftLeft', 'KeyD'])
+    // hurrying covers more ground, so it goes away from the line fence
+    const [run] = await pace(['ShiftLeft', 'KeyA'])
     check(walk > 3 && walk < 5 && Math.abs(diagonal - walk) < 0.8 && run > walk * 1.7, `walk ${walk.toFixed(1)}, diagonal ${diagonal.toFixed(1)}, hurry ${run.toFixed(1)} m/s`)
     await key('KeyD', 'keyDown')
     await sleep(250)

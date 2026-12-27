@@ -7,6 +7,7 @@ import { ROUNDS } from '../src/plant/rounds.ts'
 import { moment, schedule } from '../src/plant/gait.ts'
 import { viewPose } from '../src/plant/camera.ts'
 import { floorAt, pace, solid, stride } from '../src/plant/walk.ts'
+import { FENCE, OPENINGS, PULPIT } from '../src/plant/safety.ts'
 
 /** Holds the keys for some seconds at a frame rate; returns the speed reached and the feet. */
 const go = (feet, ahead, side, yaw, seconds, fps, fast = false) => {
@@ -148,4 +149,13 @@ test('people who are on their way keep to the paint', () => {
     const plan = schedule(r.start, r.steps, r.speed)
     for (let t = 0; t < plan.period; t += 0.5) { const m = moment(plan, t); assert.ok(offPath(m.x, m.z) < 0.3, `off the paint at ${m.x.toFixed(1)}, ${m.z.toFixed(1)}`) }
   }
+})
+
+test('floor workers stay on the walking side of the line fence', () => {
+  for (const r of ROUNDS.filter((r) => r.y === undefined)) {
+    const plan = schedule(r.start, r.steps, r.speed)
+    for (let t = 0; t < plan.period; t += 0.25) { const m = moment(plan, t); assert.ok(m.z > FENCE.z + 1.5, `inside the fence at ${m.x.toFixed(1)}, ${m.z.toFixed(1)}`) }
+  }
+  assert.ok(ROUNDS.filter((r) => r.y === PULPIT.floor).length === 2, 'two operators in the pulpit')
+  for (const [a, b] of OPENINGS) assert.ok(b - a < 2.5)
 })

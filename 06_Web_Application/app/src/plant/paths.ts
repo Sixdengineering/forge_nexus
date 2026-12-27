@@ -20,8 +20,8 @@ export const PATHS: Path[] = [
   { width: 3, points: [[-240, MAIN], ...round(-93), ...round(128), [292, MAIN]] },
   // in from the entrance
   { width: 4.2, points: [[ENTRANCE.x, 41.6], [ENTRANCE.x, MAIN]] },
-  // to the F4 control panel
-  { width: 2.2, points: [[42, MAIN], [38.5, 16.5], [34, 14], [34, 8.6]] },
+  // to the guarded observation point before F4
+  { width: 2.2, points: [[34, MAIN], [34, 14]] },
   // to the gallery stairs, between the stock and the pump sets
   { width: 2.2, points: [[43.6, MAIN], [43.6, 33.6], [45.4, 35.4], [46.6, 35.4]] },
   { width: 2.2, points: [[-45, MAIN], [-45, 33.6], [-43.2, 35.4], [-42.2, 35.4]] },
@@ -29,9 +29,9 @@ export const PATHS: Path[] = [
   { width: 2.2, points: [[-14.4, MAIN], [-14.4, 33], [-12, 35.4], [-1.5, 35.4], [-1.5, 34.4]] },
   { width: 2.2, points: [[-79, MAIN], [-79, 30], [-81.4, 32.4], [-88.5, 32.4], [-88.5, 31.4]] },
   { width: 2.2, points: [[142, MAIN], [142, 30], [139.6, 32.4], [132.5, 32.4], [132.5, 31.4]] },
-  // to the crossing and to the downcoiler desk
+  // to the crossing and to the downcoiler's observation point
   { width: 2.2, points: [[CROSSING.x, MAIN], [CROSSING.x, CROSSING.foot + 0.4]] },
-  { width: 2.2, points: [[187, MAIN], [187, 10.6]] },
+  { width: 2.2, points: [[187, MAIN], [187, 14.6]] },
 ]
 
 /** Distance from a point to the middle of the nearest path, less half its width: below 0 is on it. */

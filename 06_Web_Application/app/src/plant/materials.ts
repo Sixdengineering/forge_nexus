@@ -430,6 +430,8 @@ function build() {
     ...separate,
     paint: surface(noise),
     glass: new MeshStandardMaterial({ color: '#8fb4c6', roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.45 }),
+    // clear enough to see who and what is behind it
+    pane: new MeshStandardMaterial({ color: '#a9c6d4', roughness: 0.06, metalness: 0.5, transparent: true, opacity: 0.17, depthWrite: false }),
     floor,
     damp: decal({ map: patchTexture(), opacity: 0.6, roughness: 0.14, metalness: 0.3 }),
     // lit things

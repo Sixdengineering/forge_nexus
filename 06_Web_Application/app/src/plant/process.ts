@@ -628,8 +628,6 @@ function coilers() {
   for (const [i, key] of (['galvanized', 'redPaint', 'galvanized'] as const).entries()) {
     kit.pipe(key, [[COILER.x + 4 + i * 0.4, 2.4, -8], [COILER.x + 3 + i * 0.4, 5.6 + i * 0.2, -5.5], [COILER.x + 1.5 + i * 0.3, 6, -3]], 0.08, 0.05)
   }
-  kit.box('galvanized', [COILER.x - 7.5, 0.55, 8.6], [1.6, 1.1, 0.7])
-  kit.box('screen', [COILER.x - 7.5, 1.15, 8.96], [1.2, 0.34, 0.04])
   for (let dx = -5; dx <= 17; dx += 2.2) {
     kit.box('yellow', [COILER.x + dx, 0.75, -10.8], [0.12, 1.5, 0.12])
     for (const y of [0.55, 1.05, 1.45]) kit.box('yellow', [COILER.x + dx + 1.1, y, -10.8], [2.2, 0.04, 0.04])

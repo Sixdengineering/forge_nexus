@@ -178,3 +178,6 @@ Unit 81/81, walk 32/32, journey, interface, simulation UI 123/123, line 75/75, i
 
 ## M4A.9 — 2026-12-27
 Free camera (hold right mouse, WASD flies along the view), sound green walkways, saddle cradles, deeper sky, stationary opening with vapour on the way down, rebuilt trucks and train with turning wheels, leaf wind, less uniform hot steel. Unit 84/84, build, journey route and control, interface panels and views, walk look and inspect passed; pointer lock checked in a visible Edge window. Not rerun: smoke, line, inspection, simulation UI, frame timings. Local only. Restore point checkpoint/pre-m4a9.
+
+## M4A.9.1 — 2026-12-27
+Enclosed finishing control pulpit with two operators replaces the exposed F4 desk; line fence with gates, heat shields, descaler and cooling screens, warning boards and two guarded observation points; floor workers and walking routes moved to the walking side. Fictional arrangements, no compliance claim. Unit 85/85, build, walk, views, people, free camera and F4 selection/inspection passed. Not rerun: journey, smoke, line, simulation UI, frame timings. Local only. Restore point checkpoint/pre-m4a9.1.
