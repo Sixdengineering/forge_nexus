@@ -12,6 +12,9 @@ import approach from './assets/approach.webp'
 
 const CHAPTERS = ['Steelworks', 'Approach', 'Campus', 'Mill reveal']
 
+/** Shares of the whole way a second: top speed, speeding up and braking. */
+const CRUISE = { most: 0.125, gain: 0.26, brake: 0.1 }
+
 /** Where the visitor was when they took control, so that Back returns them there. */
 let resumeAt: number | null = null
 
@@ -47,8 +50,19 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
     return () => window.clearTimeout(timer)
   }, [siteReady, failed])
   const scrollRange = () => section.current!.offsetHeight - window.innerHeight
-  const goTo = (index: number) =>
-    window.scrollTo({ top: CHAPTER_AT[index] * scrollRange(), behavior: reduced ? 'auto' : 'smooth' })
+  // a chapter asked for by name is flown to at a steady pace, with a gentle start and stop
+  const cruise = useRef<{ to: number; speed: number } | null>(null)
+  const goTo = (index: number) => {
+    window.scrollTo({ top: CHAPTER_AT[index] * scrollRange(), behavior: 'instant' })
+    cruise.current = reduced ? null : { to: CHAPTER_AT[index], speed: 0 }
+  }
+  useEffect(() => {
+    // scrolling by hand takes over at once
+    const release = () => void (cruise.current = null)
+    const kinds = ['wheel', 'touchmove', 'keydown'] as const
+    for (const kind of kinds) window.addEventListener(kind, release, { passive: true })
+    return () => kinds.forEach((kind) => window.removeEventListener(kind, release))
+  }, [])
 
   useEffect(() => {
     // Deferred: the app scrolls to the top after this effect when the view changes.
@@ -88,8 +102,15 @@ export default function Landing({ headingRef }: { headingRef: Ref<HTMLHeadingEle
       let next = target
       if (!reduced && value >= 0) {
         // follows the scroll closely, but a jump across chapters is flown, not cut
-        const most = (step / 1000) * 0.62
-        next = value + Math.min(most, Math.max(-most, (target - value) * (1 - Math.exp(-step / 75))))
+        const c = cruise.current
+        const dt = step / 1000
+        if (c) {
+          const away = target - value
+          const wish = Math.sign(away) * Math.min(CRUISE.most, Math.sqrt(2 * CRUISE.brake * Math.abs(away)))
+          c.speed += Math.min(CRUISE.gain * dt, Math.max(-CRUISE.gain * dt, wish - c.speed))
+          next = value + c.speed * dt
+          if (Math.abs(target - next) < 0.0015 && target === c.to) cruise.current = null
+        } else next = value + Math.min(0.62 * dt, Math.max(-0.62 * dt, (target - value) * (1 - Math.exp(-step / 75))))
         if (Math.abs(target - next) < 0.0004) next = target
       }
       if (next !== value || repaint.current) {

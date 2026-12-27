@@ -2,13 +2,14 @@
 // mill is a separate download that is fetched on the way there and joins the same scene.
 import { Canvas, useThree } from '@react-three/fiber'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { QUALITY } from '../plant/quality.ts'
 import { drive } from '../plant/stage.ts'
 import { Light } from './Light'
 import type { SceneProps } from './props.ts'
+import { Pace } from './Pace'
 import { Probe, Render } from './Render'
 import { CameraRig } from './Rig'
 import { installShade } from './shade.ts'
+import { pixelRatio } from './resolution.ts'
 import { underRoof } from './shared.ts'
 import { Anchors, Site, Skin } from './Outside'
 
@@ -17,9 +18,10 @@ installShade()
 export const loadInterior = () => import('../plant/PlantScene')
 const PlantScene = lazy(loadInterior)
 
+type Pacing = { step: number; onStep: (step: number) => void }
 type Props = SceneProps & { label: { current: HTMLElement | null } | null; onContextLost: () => void }
 
-function World(props: Props) {
+function World(props: Props & Pacing) {
   const { mode, inner, quality, reducedMotion, onReady, onSiteReady } = props
   const animate = !reducedMotion
   // Counted so QA can show that telemetry ticks do not re-render the scene.
@@ -66,6 +68,7 @@ function World(props: Props) {
       )}
       <Anchors campus={mode === 'campus' ? props.campus : null} label={mode === 'journey' ? props.label : null} />
       <Render quality={quality} animate={animate} warm={warming && built} onWarm={warmed} />
+      <Pace quality={quality} step={props.step} onStep={props.onStep} />
       <Probe renders={renders} />
     </>
   )
@@ -73,13 +76,15 @@ function World(props: Props) {
 
 export default function WorldCanvas(props: Props) {
   const { onContextLost, quality, reducedMotion, mode } = props
+  const [step, setStep] = useState(0)
+  useEffect(() => setStep(0), [quality])
   return (
     <Canvas
       aria-label={mode === 'line' ? 'Interactive 3D view of the production line. Use the section buttons below to select equipment.' : 'Interactive 3D view of the steelworks.'}
       aria-hidden={mode === 'journey' || undefined}
       role="img"
       camera={{ fov: 42, near: 0.4, far: 9000 }}
-      dpr={QUALITY[quality].dpr}
+      dpr={pixelRatio(quality, step)}
       shadows="soft"
       // no waiting for scrolling to stop before measuring: the canvas is moved between pages
       resize={{ scroll: false, debounce: 0 }}
@@ -91,7 +96,7 @@ export default function WorldCanvas(props: Props) {
         gl.domElement.addEventListener('webglcontextlost', () => gl.domElement.isConnected && onContextLost())
       }}
     >
-      <World {...props} />
+      <World {...props} step={step} onStep={setStep} />
     </Canvas>
   )
 }

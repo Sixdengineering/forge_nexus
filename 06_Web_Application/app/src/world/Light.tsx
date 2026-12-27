@@ -85,15 +85,17 @@ export function Light({ quality }: { quality: Quality }) {
     world.stale.near = world.stale.far = true
   }, [sizes.shadow, sizes.siteShadow])
 
-  useFrame(({ camera: any, controls }, delta) => {
+  useFrame(({ camera: any, controls, frameloop, invalidate }, delta) => {
     const camera = any as PerspectiveCamera
     const eye = camera.position
     // ---- adaptation ----
     const goal = world.cut ? 0 : adaptation(eye)
-    const k = first.current ? 1 : 1 - Math.exp(-Math.min(delta, 0.1) * 5)
+    // stills have no frames to adapt over
+    const k = first.current || frameloop === 'demand' ? 1 : 1 - Math.exp(-Math.min(delta, 0.1) * 5)
     first.current = false
     world.inside += (goal - world.inside) * k
     if (Math.abs(goal - world.inside) < 0.002) world.inside = goal
+    else invalidate()
     const w = world.inside
     fog.density = Math.exp(MathUtils.lerp(Math.log(HAZE.outside), Math.log(HAZE.inside), w))
     fog.color.copy(INDOOR_FOG)

@@ -1,7 +1,7 @@
 // The expanded plant's layout: dimensions, order, continuity and walking limits.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { HALL, OBSTACLES, PASS_LINE, PLACES, SECTIONS, STAND_X, STRIP_RUNS, TABLE_RUNS, bearingAnchor, step, walkable, clampInside } from '../src/plant/layout.ts'
+import { HALL, OBSTACLES, PASS_LINE, PLACES, SECTIONS, STAND_X, TABLE_RUNS, bearingAnchor, step, walkable, clampInside } from '../src/plant/layout.ts'
 
 test('production allocation is contiguous and 600 m long inside the hall', () => {
   for (let i = 1; i < SECTIONS.length; i++) assert.equal(SECTIONS[i].from, SECTIONS[i - 1].to)
@@ -24,15 +24,6 @@ test('five stands 9 m apart, in order, within the finishing mill', () => {
   assert.deepEqual(STAND_X.slice(1).map((x, i) => x - STAND_X[i]), [9, 9, 9, 9])
   const mill = PLACES['HSM-FM-01']
   for (const x of STAND_X) assert.ok(Math.abs(x - mill.x) <= mill.length / 2)
-})
-
-test('material runs unbroken from the hearth to the coiler', () => {
-  for (let i = 1; i < STRIP_RUNS.length; i++) {
-    assert.equal(STRIP_RUNS[i][0], STRIP_RUNS[i - 1][1])
-    assert.ok(STRIP_RUNS[i][2] < STRIP_RUNS[i - 1][2], 'thickness only ever falls')
-  }
-  const fur = PLACES['HSM-FUR-01']
-  assert.ok(STRIP_RUNS[0][0] < fur.x && STRIP_RUNS.at(-1)[1] > PLACES['HSM-COIL-01'].x - 8)
 })
 
 test('roller tables leave gaps only where a machine carries the material', () => {

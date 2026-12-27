@@ -14,7 +14,7 @@
     "qa:journey": "node scripts/journey.mjs",
     "qa:twin": "node scripts/twin.mjs",
     "qa:ui": "node scripts/ui.mjs",
-    "test": "node --test tests/sim.test.mjs tests/timeline.test.mjs tests/district.test.mjs tests/layout.test.mjs tests/gait.test.mjs"
+    "test": "node --test tests/sim.test.mjs tests/layout.test.mjs tests/tracking.test.mjs tests/lifting.test.mjs tests/gait.test.mjs tests/world.test.mjs"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",

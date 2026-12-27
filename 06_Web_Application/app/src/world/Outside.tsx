@@ -112,7 +112,11 @@ export function Anchors({ campus, label }: { campus: SceneProps['campus']; label
     const element = (campus?.label ?? label)?.current
     if (element) {
       camera.updateMatrixWorld()
-      point.set(campus ? 40 : ENTRANCE.x - 34, campus ? 36 : 30, campus ? 6 : 42).project(camera)
+      // over the roof beside the way in; on a phone nearer the door, clear of the title
+      if (campus) point.set(40, 36, 6)
+      else if (size.width < size.height) point.set(ENTRANCE.x + 11, 15, ENTRANCE.z)
+      else point.set(ENTRANCE.x - 34, 30, ENTRANCE.z)
+      point.project(camera)
       element.style.transform = `translate(${(((point.x + 1) / 2) * size.width).toFixed(1)}px, ${(((1 - point.y) / 2) * size.height).toFixed(1)}px)`
     }
     const azimuth = Math.atan2(camera.position.x - 38, camera.position.z)

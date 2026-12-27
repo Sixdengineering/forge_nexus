@@ -57,18 +57,18 @@ export const BUILDINGS: Building[] = [
   { id: 'CC-01', name: 'Continuous caster', x: -432, z: -6, w: 190, d: 128, h: 36, roof: 'monitor', wall: SLATE, glazed: 0.5 },
   { id: 'SMS-01', name: 'Steelmaking shop', x: -622, z: -44, w: 170, d: 150, h: 58, roof: 'monitor', wall: CHARCOAL, glazed: 0.3 },
   { id: 'SMS-02', name: 'Converter tower', x: -636, z: -66, w: 74, d: 60, h: 84, roof: 'flat', wall: CHARCOAL, glazed: 0.2 },
-  { id: 'SCR-01', name: 'Scrap bay', x: -640, z: 78, w: 150, d: 52, h: 24, roof: 'gable', wall: RUSTY },
+  { id: 'SCR-01', name: 'Scrap bay', x: -640, z: 54, w: 150, d: 38, h: 24, roof: 'gable', wall: RUSTY },
   // behind the hall: drives, water and power
   { id: 'MTR-01', name: 'Main drive house', x: 25, z: -41.5, w: 112, d: 22, h: 15, roof: 'flat', wall: PALE, glazed: 0.35 },
   { id: 'PMP-01', name: 'Descaling pump house', x: -172, z: -40.5, w: 46, d: 20, h: 10, roof: 'flat', wall: SAGE, glazed: 0.2 },
   { id: 'WTP-01', name: 'Water treatment', x: -232, z: -92, w: 38, d: 24, h: 10, roof: 'gable', wall: PALE, glazed: 0.2 },
   { id: 'SUB-01', name: 'Switch house', x: 196, z: -52, w: 52, d: 16, h: 9, roof: 'flat', wall: PALE, glazed: 0.1 },
   // cold side
-  { id: 'CRM-01', name: 'Cold rolling mill', x: 208, z: -196, w: 236, d: 112, h: 25, roof: 'saw', wall: SILVER, glazed: 0.4 },
+  { id: 'CRM-01', name: 'Cold rolling mill', x: 188, z: -196, w: 228, d: 112, h: 25, roof: 'saw', wall: SILVER, glazed: 0.4 },
   { id: 'FIN-01', name: 'Coil finishing', x: 446, z: -12, w: 206, d: 108, h: 21, roof: 'multi', spans: 3, wall: SILVER, glazed: 0.35, along: 'x' },
   { id: 'GAL-01', name: 'Galvanising line', x: 486, z: -178, w: 196, d: 66, h: 27, roof: 'monitor', wall: PALE, glazed: 0.3 },
   { id: 'GAL-02', name: 'Annealing tower', x: 540, z: -178, w: 34, d: 44, h: 58, roof: 'flat', wall: SAGE, glazed: 0.25 },
-  { id: 'SHP-01', name: 'Coil dispatch', x: 672, z: -60, w: 190, d: 130, h: 18, roof: 'multi', spans: 4, wall: SLATE, glazed: 0.2, along: 'x' },
+  { id: 'SHP-01', name: 'Coil dispatch', x: 706, z: -60, w: 184, d: 130, h: 18, roof: 'multi', spans: 4, wall: SLATE, glazed: 0.2, along: 'x' },
   // front of the works: shops, stores and offices
   { id: 'RSH-01', name: 'Roll shop', x: -186, z: 136, w: 132, d: 46, h: 17, roof: 'gable', wall: SAGE, glazed: 0.45 },
   { id: 'STO-01', name: 'Central stores', x: -46, z: 134, w: 96, d: 40, h: 12, roof: 'gable', wall: SILVER, glazed: 0.15 },
@@ -77,22 +77,22 @@ export const BUILDINGS: Building[] = [
   { id: 'LAB-01', name: 'Laboratory', x: 40, z: 150, w: 34, d: 14, h: 8, roof: 'flat', wall: PALE, glazed: 0.6 },
   // plate and slab side, further back
   { id: 'PLT-01', name: 'Plate mill', x: -470, z: -262, w: 330, d: 84, h: 26, roof: 'monitor', wall: SILVER, glazed: 0.4 },
-  { id: 'BAR-01', name: 'Bar and section mill', x: -560, z: -372, w: 380, d: 62, h: 21, roof: 'gable', wall: SAGE, glazed: 0.3 },
+  { id: 'BAR-01', name: 'Bar and section mill', x: -540, z: -356, w: 340, d: 62, h: 21, roof: 'gable', wall: SAGE, glazed: 0.3 },
   { id: 'OXY-01', name: 'Air separation', x: 146, z: -330, w: 42, d: 24, h: 14, roof: 'flat', wall: PALE, glazed: 0.1 },
   // iron and power, on the skyline
   { id: 'CST-01', name: 'Cast house A', x: -196, z: -486, w: 74, d: 46, h: 24, roof: 'monitor', wall: RUSTY },
   { id: 'CST-02', name: 'Cast house B', x: -20, z: -520, w: 74, d: 46, h: 24, roof: 'monitor', wall: RUSTY },
   { id: 'STK-01', name: 'Stock house', x: -108, z: -640, w: 210, d: 28, h: 26, roof: 'gable', wall: SLATE },
   { id: 'SIN-01', name: 'Sinter plant', x: -430, z: -640, w: 180, d: 44, h: 38, roof: 'monitor', wall: RUSTY },
-  { id: 'PWR-01', name: 'Power station', x: 470, z: -470, w: 126, d: 62, h: 46, roof: 'flat', wall: SLATE, glazed: 0.3 },
-  { id: 'PWR-02', name: 'Turbine hall', x: 470, z: -420, w: 126, d: 38, h: 27, roof: 'gable', wall: SILVER, glazed: 0.4 },
+  { id: 'PWR-01', name: 'Power station', x: 470, z: -478, w: 126, d: 62, h: 46, roof: 'flat', wall: SLATE, glazed: 0.3 },
+  { id: 'PWR-02', name: 'Turbine hall', x: 470, z: -428, w: 126, d: 36, h: 27, roof: 'gable', wall: SILVER, glazed: 0.4 },
   // outer works, partly beyond the frame
   { id: 'TUB-01', name: 'Tube works', x: 790, z: -300, w: 230, d: 96, h: 20, roof: 'multi', spans: 3, wall: SILVER, along: 'x', glazed: 0.2 },
-  { id: 'WHS-01', name: 'East warehouse', x: 830, z: 90, w: 210, d: 84, h: 16, roof: 'multi', spans: 3, wall: PALE, along: 'x' },
+  { id: 'WHS-01', name: 'East warehouse', x: 830, z: 134, w: 210, d: 78, h: 16, roof: 'multi', spans: 3, wall: PALE, along: 'x' },
   { id: 'WHS-02', name: 'South warehouse', x: 820, z: 210, w: 180, d: 60, h: 14, roof: 'gable', wall: SLATE },
   { id: 'WHS-03', name: 'West store', x: -560, z: 178, w: 170, d: 60, h: 15, roof: 'gable', wall: SILVER },
-  { id: 'WHS-04', name: 'Refractory store', x: -780, z: 160, w: 130, d: 60, h: 18, roof: 'multi', spans: 2, wall: RUSTY, along: 'x' },
-  { id: 'FRG-01', name: 'Forge', x: -880, z: -120, w: 150, d: 90, h: 28, roof: 'monitor', wall: CHARCOAL, glazed: 0.3 },
+  { id: 'WHS-04', name: 'Refractory store', x: -820, z: 160, w: 130, d: 60, h: 18, roof: 'multi', spans: 2, wall: RUSTY, along: 'x' },
+  { id: 'FRG-01', name: 'Forge', x: -880, z: -72, w: 150, d: 88, h: 28, roof: 'monitor', wall: CHARCOAL, glazed: 0.3 },
   { id: 'FRG-02', name: 'Heavy plate finishing', x: -900, z: -300, w: 210, d: 80, h: 22, roof: 'monitor', wall: SLATE, glazed: 0.25 },
 ]
 
@@ -117,13 +117,13 @@ export const FURNACES = [
   { x: -20, z: -578, h: 86 },
 ]
 export const GAS_HOLDERS: Round[] = [
-  { x: 330, z: -352, r: 29, h: 62 },
-  { x: 404, z: -330, r: 20, h: 44 },
+  { x: 366, z: -345, r: 29, h: 62 },
+  { x: 424, z: -330, r: 20, h: 44 },
 ]
 export const TANKS: Round[] = [
   { x: -300, z: -90, r: 9, h: 12 }, { x: -278, z: -90, r: 9, h: 12 },
   { x: 102, z: -330, r: 7, h: 18 }, { x: 84, z: -330, r: 7, h: 18 }, { x: 66, z: -330, r: 7, h: 18 },
-  { x: 600, z: 74, r: 11, h: 11 }, { x: 628, z: 74, r: 11, h: 11 }, { x: 656, z: 74, r: 11, h: 11 },
+  { x: 626, z: 42, r: 11, h: 11 }, { x: 654, z: 42, r: 11, h: 11 }, { x: 682, z: 42, r: 11, h: 11 },
 ]
 export const CLARIFIERS: Round[] = [
   { x: -118, z: -96, r: 19, h: 3.2 }, { x: -72, z: -96, r: 19, h: 3.2 },
@@ -141,7 +141,7 @@ export const ROADS: Strip[] = [
   { x: 0, z: -132, length: 1900, width: 9, along: 'x' },
   { x: 0, z: -400, length: 1900, width: 9, along: 'x' },
   { x: 321, z: -60, length: 720, width: 9, along: 'z' },
-  { x: -334, z: 132, length: 100, width: 8, along: 'z' },
+  { x: -277, z: 132, length: 100, width: 8, along: 'z' },
   { x: 600, z: 50, length: 520, width: 8, along: 'z' },
   { x: -742, z: -40, length: 760, width: 9, along: 'z' },
 ]
