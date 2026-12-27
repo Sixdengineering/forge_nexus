@@ -20,7 +20,7 @@ export const AIR = `
   }`
 
 /** Fog density out of doors and inside the hall; the shader reads which one applies from it. */
-export const HAZE = { outside: 0.00021, inside: 0.0031 }
+export const HAZE = { outside: 0.00021, inside: 0.0033 }
 
 let done = false
 export function installShade() {
@@ -84,9 +84,11 @@ export const SKY = `
   uniform sampler2D grain; uniform float drift;
   ${AIR}
   float cloudAt(vec2 p) {
-    vec4 a = texture2D(grain, p * .16 + drift * vec2(.0004, .00016));
-    vec4 b = texture2D(grain, p * .53 + .37);
-    vec4 c = texture2D(grain, p * 1.9 + .11);
+    // the whole layer moves with the wind while its edges slowly change
+    p -= drift * vec2(.0125, .005);
+    vec4 a = texture2D(grain, p * .16);
+    vec4 b = texture2D(grain, p * .53 + .37 + drift * vec2(.0009, -.0005));
+    vec4 c = texture2D(grain, p * 1.9 + .11 - drift * .0013);
     return a.r * .58 + b.a * .27 + c.r * .15;
   }
   vec3 skyAt(vec3 d) {

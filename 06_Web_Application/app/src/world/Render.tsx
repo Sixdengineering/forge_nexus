@@ -154,7 +154,7 @@ export function Probe({ renders }: { renders: RefObject<number> }) {
       },
       sceneRenders: () => renders.current,
       /** doors, adaptation and how many parts of each side are drawn */
-      world: () => ({ inside: +world.inside.toFixed(3), doors: +world.doors.toFixed(3), time: +world.time.toFixed(2), inner: world.sight.count.inner, outer: world.sight.count.outer }),
+      world: () => ({ inside: +world.inside.toFixed(3), doors: +world.doors.toFixed(3), time: +world.time.toFixed(2), air: +world.air.toFixed(2), inner: world.sight.count.inner, outer: world.sight.count.outer }),
       // local tooling only
       ...(import.meta.env.DEV && {
         scene,

@@ -2,6 +2,7 @@
 // offers a place for its canvas and says how to drive it; the canvas itself (see PlantHost) is
 // only moved, so camera, light, clock, people and production carry straight across. No three.js.
 import { useSyncExternalStore, type RefObject } from 'react'
+import type { EquipmentId } from '../sim/config.ts'
 import type { LineProps } from '../world/props.ts'
 import type { Quality } from './quality.ts'
 
@@ -30,10 +31,12 @@ export type Stage = {
   /** the inside is built, uploaded and ready to be seen */
   ready: boolean
   failed: boolean
+  /** the machine a visitor on foot is standing at and looking towards */
+  near: EquipmentId | null
 }
 
 let state: Stage = {
-  owner: null, slot: null, line: null, campus: null, quality: 'balanced', wanted: false, inner: false, siteReady: false, ready: false, failed: false,
+  owner: null, slot: null, line: null, campus: null, quality: 'balanced', wanted: false, inner: false, siteReady: false, ready: false, failed: false, near: null,
 }
 const listeners = new Set<() => void>()
 

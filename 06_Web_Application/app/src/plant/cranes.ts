@@ -1,10 +1,11 @@
 // The overhead cranes: bridge, trolley, ropes and hook block are separate parts, moved by the
 // plan in lifting.ts. Loads hang from the hook or stand in their place, never in between.
 import { CylinderGeometry, Group, Mesh, Vector3, type Camera } from 'three'
-import { compose, Kit } from './kit.ts'
+import { Kit } from './kit.ts'
 import { HALL } from './layout.ts'
 import { BRIDGE_Y, craneAt, HIGH, JOBS, round, type Job } from './lifting.ts'
 import { materials, plate } from './materials.ts'
+import { coil } from './stores.ts'
 import { PlaneGeometry } from 'three'
 
 const { back: Z0, front: Z1, railY: RAIL } = HALL
@@ -44,10 +45,19 @@ function bridge({ label }: Job) {
   kit.box('craneYellow', [1.7, RAIL - 1.1, a + 3.2], [2.2, 2, 2.2])
   kit.box('glass', [1.7, RAIL - 0.85, a + 4.33], [1.9, 1.1, 0.05])
   kit.box('structure', [1.7, RAIL + 0.3, a + 3.2], [0.4, 0.9, 1.8])
-  for (const z of [mid - 12, mid + 12]) {
+  for (const z of [mid - 24, mid - 12, mid, mid + 12, mid + 24]) {
     kit.box('structure', [0, y - 1.05, z], [0.5, 0.3, 0.5])
     kit.box('lamp', [0, y - 1.23, z], [0.42, 0.05, 0.42])
   }
+  // travel lights at both ends: green while the bridge is free to move
+  for (const z of [a + 1.2, b - 1.2]) for (const s of [-1, 1]) {
+    kit.box('structure', [s * 2.25, y - 0.75, z], [0.16, 0.5, 0.3])
+    kit.box('signal', [s * 2.35, y - 0.62, z], [0.06, 0.18, 0.18])
+  }
+  // ladder and landing at the driver's cab
+  kit.platform(0.2, 0.62, RAIL - 2.1, a + 2.1, a + 4.3, 'w', null)
+  for (const dz of [-0.22, 0.22]) kit.rod('yellow', [0.35, RAIL - 2.1, a + 2.4 + dz], [0.35, RAIL + 1.6, a + 2.4 + dz], 0.03)
+  for (let r = RAIL - 1.8; r < RAIL + 1.5; r += 0.3) kit.rod('yellow', [0.35, r, a + 2.18], [0.35, r, a + 2.62], 0.02)
   for (const s of [-1, 1]) {
     const sign = new Mesh(new PlaneGeometry(5, 1.25), plate(label, '#15181b', '#f2cf4a', 4))
     sign.position.set(s * 2.14, y - 0.05, 4)
@@ -110,17 +120,19 @@ function cargo(load: NonNullable<Job['load']>) {
   const kit = new Kit()
   if (load === 'slab') kit.box('oxidized', [0, -2.42, 0], [8.6, 0.25, 2.1])
   else if (load === 'roll') {
-    kit.cyl('brushed', [0, -2.25, 0], 0.55, 5.2, 'x', 32)
+    // the same bright barrel between dark square blocks as the sets on the floor
+    kit.cyl('brushed', [0, -2.25, 0], 0.55, 3.3, 'x', 40)
     for (const s of [-1, 1]) {
+      kit.box('castIron', [s * 2.2, -2.25, 0], [1.02, 1.06, 1.16])
+      for (const c of [-1, 1]) kit.box('yellow', [s * 2.2, -2.2, c * 0.59], [0.3, 0.22, 0.02])
       kit.cyl('steel', [s * 3.1, -2.25, 0], 0.3, 1, 'x', 20)
-      kit.cyl('steel', [s * 2.75, -2.25, 0], 0.42, 0.3, 'x', 20)
     }
   } else {
-    const turn = () => compose([0, -2.75, 0], undefined)
-    const lie = (r: number, l: number, open: boolean) => new CylinderGeometry(r, r, l, 28, 1, open).toNonIndexed().rotateZ(Math.PI / 2)
-    kit.add('steel', lie(1, 1.7, true), turn())
-    kit.add('castIron', lie(0.4, 1.7, true), turn())
-    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) kit.ring(i % 2 ? 'oxidized' : 'steel', [s * 0.83, -2.75, 0], 0.45 + i * 0.1, 0.05, 'x')
+    const load = new Group()
+    const body = coil('crane-load')
+    body.position.y = -2.75
+    load.add(body)
+    return load
   }
   return kit.build('crane-load')
 }
@@ -135,7 +147,7 @@ function cradles() {
         kit.box('oxidized', [s.x, y, s.z], [8.6, 0.25, 2.1])
         for (const dx of [-3, 3]) kit.box('castIron', [s.x + dx, y + 0.15, s.z], [0.2, 0.05, 2.1])
       }
-    } else if (job.load === 'roll') for (const e of [-1, 1]) kit.box('yellow', [s.x + e * 3.05, 0.38, s.z], [0.55, 0.76, 0.9])
+    } else if (job.load === 'roll') for (const e of [-1, 1]) kit.box('castIron', [s.x + e * 3.25, 0.37, s.z], [0.4, 0.74, 0.9])
     else for (const e of [-1, 1]) kit.box('greenDark', [s.x, 0.12, s.z + e * 0.62], [1.9, 0.34, 0.5])
   }
   return kit.build('crane-cradles')

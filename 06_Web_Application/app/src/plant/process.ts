@@ -17,7 +17,7 @@ import { COILERS, CONVEYOR, CORE, EXIT, SLAB, type Line } from './tracking.ts'
 const ROLLER = { radius: 0.22, width: 2.5, pitch: 1.25 }
 
 function sign(text: string, at: V3, size: [number, number], ratio = 2) {
-  const mesh = new Mesh(new PlaneGeometry(...size), plate(text, '#1f2724', '#e6e2d0', ratio))
+  const mesh = new Mesh(new PlaneGeometry(...size), plate(text, '#1c4f9c', '#f4f6f8', ratio))
   mesh.position.set(...at)
   return mesh
 }

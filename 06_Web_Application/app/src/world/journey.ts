@@ -22,7 +22,7 @@ export type Shot = { position: V; target: V; fov: number }
 type Key = { s: number; p: V; at: V; fov: [number, number]; pace?: number }
 
 const KEYS: Key[] = [
-  { s: 0, p: [612, 236, 572], at: [-140, 6, -196], fov: [40, 54], pace: 0.25 },
+  { s: 0, p: [648, 286, 612], at: [-150, 30, -232], fov: [40, 54], pace: 0.25 },
   { s: 0.236, p: [428, 69, 343], at: [112, 14, 22], fov: [42, 56], pace: 0.45 },
   { s: 0.4, p: [286, 25, 207], at: [108, 9, 36], fov: [42, 58] },
   { s: 0.536, p: [181, 8.2, 117], at: [107, 7.2, 34], fov: [42, 60], pace: 0.4 },
@@ -31,6 +31,14 @@ const KEYS: Key[] = [
   { s: 0.83, p: [105.5, 7.6, 30], at: [40, 6.8, -2], fov: [43, 61] },
   { s: 0.92, p: [92, 12.2, 29.6], at: [18, 6.6, -1.4], fov: [43, 60] },
 ]
+
+/** The slow reveal when the page opens: how far back and up the camera starts from the first view.
+ * It settles by itself in REVEAL seconds, and sooner if the visitor sets off. */
+export const REVEAL = 9
+export const revealOffset = (seconds: number, s: number): V => {
+  const left = (1 - ramp(0, REVEAL, seconds)) * (1 - ramp(0, 0.13, s))
+  return [150 * left, 74 * left, 128 * left]
+}
 
 const minus = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const length = (a: V) => Math.hypot(a[0], a[1], a[2])

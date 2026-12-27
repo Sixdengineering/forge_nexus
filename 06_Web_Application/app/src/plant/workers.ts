@@ -344,10 +344,18 @@ export function buildCrew(model: Model, rounds: Round[], open: boolean, sky: Tex
     })
   }
 
+  /** Where everyone stands, for a visitor to walk round. */
+  const people = rigs.map(() => ({ x: 0, z: 0, y: 0 }))
+  const places = () => {
+    rigs.forEach((rig, i) => Object.assign(people[i], { x: rig.now.x, z: rig.now.z, y: rig.round.y ?? 0 }))
+    return people
+  }
+
   return {
     root,
     update,
     report,
+    places,
     dispose() {
       for (const rig of rigs) rig.skeleton.dispose()
       for (const item of [...materials, tablet, ...glass, disc, shade, shade.map!, shadows]) item.dispose()

@@ -6,7 +6,7 @@ import { BufferGeometry, Float32BufferAttribute, Group, Mesh, PlaneGeometry } fr
 import { random } from './noise.ts'
 import { compose, Kit, type V3 } from './kit.ts'
 import { bayNumber, ENTRANCE, PORTS } from '../world/site.ts'
-import { backBays, CHUNK, chunks, frontBays, type Bay } from './facade.ts'
+import { backBays, CHUNK, chunks, frontBays, SILL, type Bay } from './facade.ts'
 import { HALL } from './layout.ts'
 import { materials, type MaterialKey } from './materials.ts'
 import { numberBoards } from '../world/signs.ts'
@@ -59,12 +59,16 @@ function wall(kit: Kit, list: Bay[], z: number, inward: number) {
       kit.box('cladding', [centre, 4.5, z - inward * thin], [BAY, 9, thin])
       kit.box('concrete', [centre, 0.6, z - inward * 0.02], [BAY, 1.2, 0.22])
     }
-    const [y0, y1] = way ? [13.4, 20.6] : [9.2, 20.6]
+    const [y0, y1] = [glazed ? SILL : way ? 13.4 : 9.2, 20.6]
+    // sheeting up to the glass, on its rails
+    const base = way ? 13.4 : 9
+    if (glazed) kit.box('cladding', [centre, (base + SILL) / 2, z - inward * thin], [BAY, SILL - base, thin])
+    for (let y = base + 1.6; y < y0 - 0.5; y += 1.9) kit.box('structure', [centre, y, z + inward * 0.02], [BAY - 0.6, 0.16, 0.2])
     // tall window, divided by mullions and transoms; a few bays are sheeted over
     if (glazed) {
       kit.box(dim ? 'windowDim' : 'window', [centre, (y0 + y1) / 2, z - inward * 0.2], [BAY - 1.2, y1 - y0, 0.04])
       for (let i = 1; i < 6; i++) kit.box('structure', [x + 0.6 + ((BAY - 1.2) * i) / 6, (y0 + y1) / 2, z - inward * 0.1], [0.12, y1 - y0, 0.1])
-      for (const y of [9.2, 12.1, 15, 17.9, 20.6]) if (y >= y0) kit.box('structure', [centre, y, z - inward * 0.06], [BAY - 1.2, 0.18, 0.14])
+      for (const y of [SILL, 17.65, 20.6]) kit.box('structure', [centre, y, z - inward * 0.06], [BAY - 1.2, 0.18, 0.14])
     } else kit.box('cladding', [centre, (y0 + y1) / 2, z - inward * 0.2], [BAY - 1.2, y1 - y0, 0.1])
     for (const edge of [x + 0.3, x + BAY - 0.3]) kit.box('cladding', [edge, (y0 + y1) / 2, z - inward * thin], [0.6, y1 - y0 + 0.4, thin])
     // clerestory
@@ -72,7 +76,7 @@ function wall(kit: Kit, list: Bay[], z: number, inward: number) {
     for (let i = 1; i < 8; i++) kit.box('structure', [x + 0.8 + ((BAY - 1.6) * i) / 8, 23.9, z - inward * 0.1], [0.09, 2.6, 0.08])
     if (way) continue
     // ribs of the lower sheeting
-    for (let dx = 1.25; dx < BAY; dx += 1.25) kit.box('cladding', [x + dx, 5.1, z - inward * 0.06], [0.14, 7.8, 0.1])
+    for (let dx = 1.25; dx < BAY; dx += 1.25) kit.box('cladding', [x + dx, (1.2 + y0) / 2, z - inward * 0.06], [0.14, y0 - 1.2, 0.1])
     if (door === 'roller') {
       kit.box('steel', [centre, 3.6, z + inward * 0.02], [7.4, 7.2, 0.16])
       for (let y = 0.5; y < 7; y += 0.45) kit.box('galvanized', [centre, y, z + inward * 0.11], [7, 0.32, 0.05])
@@ -126,25 +130,14 @@ function floorMarks(kit: Kit, a: number, b: number, seed: number) {
   const next = random(seed + 900)
   const mid = (a + b) / 2
   const span = b - a
-  // clear zone under the cranes, and the pedestrian way on the operator side
-  for (const z of [13.2, 20.2]) kit.box('lane', [mid, 0.012, z], [span, 0.004, 0.14])
-  for (const z of [22, 23.4]) kit.box('lane', [mid, 0.012, z], [span, 0.004, 0.1])
-  for (let x = a + 1; x < b; x += 3) kit.box('lane', [x, 0.012, 22.7], [0.7, 0.004, 1.1])
-  kit.box('lane', [mid, 0.012, -21.5], [span, 0.004, 0.16])
   // drainage channel with cross bars beside the line
   kit.box('drain', [mid, 0.016, 6.9], [span, 0.012, 0.55])
   for (let x = a; x < b; x += 0.5) kit.box('steel', [x, 0.028, 6.9], [0.07, 0.012, 0.55])
-  // the way in from the entrance joins the pedestrian way
-  if (ENTRANCE.x >= a && ENTRANCE.x < b) {
-    for (const s of [-1, 1]) kit.box('lane', [ENTRANCE.x + s * (ENTRANCE.width / 2 - 0.4), 0.012, 32.7], [0.14, 0.004, 18.4])
-    for (let i = -4; i <= 4; i++) kit.box('lane', [ENTRANCE.x + i * 1.15, 0.012, 38.6], [0.55, 0.004, 1.9])
-  }
   for (let i = 0; i < 4; i++) {
     // damp patches, mostly near the line where water and scale collect
     const at: V3 = [a + next() * span, 0.014, i < 2 ? 5 + next() * 3 : 9 + next() * 26]
     kit.repeat('damp', blot(), [compose(at, undefined, [1.2 + next() * 2.6, 1, 0.6 + next() * 1.4])])
   }
-  for (let i = 0; i < 5; i++) kit.box('steel', [a + next() * span, 0.015, -8 + next() * 36], [1.2, 0.01, 0.9])
 }
 
 let disc: BufferGeometry | undefined
@@ -196,14 +189,17 @@ function roof() {
   // ridge ventilator
   kit.box('cladding', [0, RIDGE + 1.6, MID], [X1 - X0, 0.2, 7])
   for (let x = X0 + 5; x < X1; x += 10) for (const z of [-3, 3]) kit.box('structure', [x, RIDGE + 0.9, MID + z], [0.2, 1.4, 0.2])
-  // high-bay lamps hung from the bottom chords
-  for (let x = X0 + BAY; x < X1; x += BAY) {
+  // high-bay lamps in four long rows, one under every truss and one between, warm and cool in turn
+  for (let x = X0 + BAY / 2, i = 0; x < X1; x += BAY / 2, i++) {
+    const hung = i % 2 === 1
     for (const z of [-17, 1, 19, 33]) {
-      kit.rod('structure', [x, EAVE - 0.9, z], [x, EAVE - 2.1, z], 0.04)
-      kit.cyl('galvanized', [x, EAVE - 2.25, z], 0.42, 0.3)
-      kit.cyl('lamp', [x, EAVE - 2.42, z], 0.34, 0.06)
+      if (hung) kit.rod('structure', [x, EAVE - 0.9, z], [x, EAVE - 2.1, z], 0.04)
+      kit.cyl('castIron', [x, EAVE - 2.2, z], 0.36, 0.34, 'y', 10)
+      kit.cyl(i % 2 ? 'lamp' : 'lampCool', [x, EAVE - 2.41, z], 0.33, 0.08, 'y', 10)
     }
   }
+  // the rails that carry the lamps between the trusses, with their cable
+  for (const z of [-17, 1, 19, 33]) kit.box('structure', [0, EAVE - 1.98, z], [X1 - X0 - BAY, 0.09, 0.14])
   return kit.build('roof')
 }
 
@@ -244,6 +240,9 @@ export function buildHall() {
     for (const s of [-1, 1]) ends.box('hazard', [x + way * 0.1, port.height / 2, port.z + s * (port.width / 2 + 0.3)], [0.4, port.height + 0.6, 0.6])
     ends.box('structure', [x + way * 0.1, port.height + 0.4, port.z], [0.5, 0.8, port.width + 1.2])
     ends.box('window', [x - way * 0.1, 17.5, MID], [0.05, 9, Z1 - Z0 - 8])
+    // sheeting beside the glass, and up into the gable
+    for (const z of [Z0 + 2, Z1 - 2]) ends.box('cladding', [x - way * 0.2, 17.5, z], [0.3, 9.4, 4.2])
+    for (let i = 0; i < 6; i++) ends.box('cladding', [x - way * 0.2, 29.2 + i * 0.5, MID], [0.3, 0.52, Math.max(4, ((RIDGE + 1.2 - (28.9 + i * 0.5)) / (RIDGE - EAVE)) * (Z1 - Z0))])
     for (let z = Z0 + 4; z < Z1 - 3; z += 4) ends.box('structure', [x + way * 0.05, 17.5, z], [0.12, 9, 0.2])
   }
   shell.add(ends.build('ends'))

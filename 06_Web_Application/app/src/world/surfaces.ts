@@ -206,7 +206,7 @@ function build(): SiteMaterials {
           reflectedLight.indirectSpecular *= mix(gOpen, 1., .35);
           totalEmissiveRadiance += gGlow;
           // broad shadows of the scattered cloud, drifting with the wind
-          float veil = smoothstep(.42, .60, texture2D(detail, vAt.xz * .00052 + siteTime * vec2(.00022, .00009)).r);
+          float veil = smoothstep(.42, .60, texture2D(detail, vAt.xz * .00052 + siteTime * vec2(-.0031, -.0012)).r);
           reflectedLight.directDiffuse *= mix(1., .58, veil);
           reflectedLight.directSpecular *= mix(1., .5, veil);`)
     }

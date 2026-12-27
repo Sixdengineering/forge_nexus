@@ -7,10 +7,11 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three'
 import type { EquipmentId } from '../mill/assets.ts'
 import { bearingPose, elevatedPose, focusPose, inspectPose, viewPose, type Pose } from '../plant/camera.ts'
-import { clampInside, step, WALK, walkable } from '../plant/layout.ts'
-import { drive } from '../plant/stage.ts'
+import { clampInside, PLACES, WALK } from '../plant/layout.ts'
+import { drive, getStage, setStage } from '../plant/stage.ts'
+import { floorAt, pace, stride, type Feet } from '../plant/walk.ts'
 import type { Rect } from '../ui/useFrameInsets'
-import { doorAt, HOLD, journeyPose, type V } from './journey.ts'
+import { doorAt, HOLD, journeyPose, REVEAL, revealOffset, type V } from './journey.ts'
 import { canWalk, type SceneProps } from './props.ts'
 import { underRoof, world } from './shared.ts'
 
@@ -19,6 +20,8 @@ const SHOTS: Pose[] = [
   { position: new Vector3(118, 23.5, 37), target: new Vector3(8, 2, -6), fov: 46 },
   { position: new Vector3(214, 5.4, 19), target: new Vector3(194, 2.6, -1), fov: 38 },
 ]
+
+const typing = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('input, select, textarea, [contenteditable="true"]')
 
 /** Draw the fitted view into the free part of the canvas; the factory continues around it. */
 function frameCamera(camera: PerspectiveCamera, frame: Rect, width: number, height: number) {
@@ -29,6 +32,26 @@ function frameCamera(camera: PerspectiveCamera, frame: Rect, width: number, heig
 
 const WALK_KEYS: Record<string, [number, number]> = {
   KeyW: [1, 0], KeyS: [-1, 0], KeyA: [0, -1], KeyD: [0, 1],
+}
+const HURRY = ['ShiftLeft', 'ShiftRight']
+
+/** The machine someone here is looking towards, if one is close enough to inspect. */
+function machineAhead(x: number, z: number, yaw: number): EquipmentId | null {
+  let best: EquipmentId | null = null
+  let least = Infinity
+  for (const [id, p] of Object.entries(PLACES) as [EquipmentId, (typeof PLACES)[EquipmentId]][]) {
+    // the mill as a whole is seen from further back; up close its stands are offered one by one
+    if (id === 'HSM-FM-01') continue
+    const dx = MathUtils.clamp(x, p.x - p.length / 2, p.x + p.length / 2) - x
+    const dz = MathUtils.clamp(z, p.z - p.width / 2, p.z + p.width / 2) - z
+    const away = Math.hypot(dx, dz)
+    if (away > 15) continue
+    const turn = away < 0.5 ? 0 : Math.abs(Math.atan2(Math.sin(Math.atan2(-dx, -dz) - yaw), Math.cos(Math.atan2(-dx, -dz) - yaw)))
+    if (turn > 0.75) continue
+    const score = away + turn * 14
+    if (score < least) [least, best] = [score, id]
+  }
+  return best
 }
 
 /** The guided route at a scroll position, for this shape of screen. */
@@ -45,6 +68,9 @@ export function campusPose(width: number, height: number): Pose {
   return { position: new Vector3(430, 205, 480).multiplyScalar(tall ? 1.35 : 1), target: new Vector3(38, 4, 0), fov: tall ? 50 : 40 }
 }
 const CAMPUS = { near: 190, far: 960, low: 1.32 }
+
+// seconds since the works first came into view: the opening is shown once
+let opened = 0
 
 type Flight = { path: Pose[]; t: number; duration: number }
 
@@ -80,6 +106,11 @@ export function CameraRig(props: SceneProps) {
   const walking = canWalk(props)
   const keys = useRef(new Set<string>())
   const heading = useRef({ yaw: 0, pitch: 0 })
+  // where the visitor stands, how fast they move, and where they last stood on foot
+  const feet = useRef<Feet>({ x: 0, z: 0, y: 0 })
+  const velocity = useRef<[number, number]>([0, 0])
+  const stood = useRef<{ pose: Pose; feet: Feet } | null>(null)
+  const looks = useRef(0)
   const way = useMemo(() => new Vector3(), [])
 
   const readHeading = () => {
@@ -168,10 +199,21 @@ export function CameraRig(props: SceneProps) {
       to = saved.current.pose
       saved.current = null
     }
+    // back from a machine to the very spot and view it was seen from
+    const resumed = walking && before.view === 'floor' && !!before.selected && before.resetCount === resetCount && !!stood.current
+    if (resumed) to = stood.current!.pose
+    if (walking && moved) {
+      velocity.current = [0, 0]
+      feet.current = resumed ? { ...stood.current!.feet } : { x: to.position.x, z: to.position.z, y: 0 }
+    }
+    // panels put away or the window resized: a visitor on foot stays where they are
+    if (walking && !moved && !flight.current) return
     if (moved) touched.current = false
+    // starting again on foot is a cut: a flight would pass through the machines
+    const again = walking && before.view === 'floor' && !before.selected && before.resetCount !== resetCount
     // a move that would pass through the walls is a cut
     const through = started.current && underRoof(camera.position) !== underRoof(to.position) && view !== 'line' && before.view !== 'line'
-    if (reducedMotion || !started.current || through) {
+    if (reducedMotion || !started.current || through || again) {
       started.current = true
       flight.current = null
       lens(to.fov)
@@ -210,25 +252,39 @@ export function CameraRig(props: SceneProps) {
     readHeading()
     const held = keys.current
     const down = (event: KeyboardEvent) => {
-      if (!WALK_KEYS[event.code] || event.ctrlKey || event.metaKey || event.altKey) return
-      if (event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return
+      if (!(WALK_KEYS[event.code] || HURRY.includes(event.code)) || event.ctrlKey || event.metaKey || event.altKey) return
+      if (typing(event.target)) return
       event.preventDefault()
       held.add(event.code)
       invalidate()
     }
     const up = (event: KeyboardEvent) => void held.delete(event.code)
-    const drop = () => held.clear()
+    const drop = () => {
+      held.clear()
+      pad.current.clear()
+    }
+    // nothing keeps walking while someone types, or after the window is left
+    const focus = (event: FocusEvent) => typing(event.target) && drop()
+    const hide = () => document.hidden && drop()
+    const turn = (event: MouseEvent) => {
+      if (!document.pointerLockElement || flight.current) return
+      // now and then a browser reports one wild jump
+      const [dx, dy] = [event.movementX, event.movementY].map((d) => MathUtils.clamp(d, -140, 140))
+      heading.current.yaw -= dx * 0.0021
+      heading.current.pitch = MathUtils.clamp(heading.current.pitch - dy * 0.0021, WALK.pitch[0], WALK.pitch[1])
+      touched.current = true
+      invalidate()
+    }
     const element = gl.domElement
     let grip: { x: number; y: number; id: number } | null = null
     const press = (event: PointerEvent) => {
       grip = { x: event.clientX, y: event.clientY, id: event.pointerId }
     }
     const drag = (event: PointerEvent) => {
-      if (!grip || event.pointerId !== grip.id || !event.buttons) return
+      if (!grip || event.pointerId !== grip.id || !event.buttons || flight.current) return
       heading.current.yaw += (event.clientX - grip.x) * 0.0035
-      heading.current.pitch = MathUtils.clamp(heading.current.pitch + (event.clientY - grip.y) * 0.003, -0.5, 1)
+      heading.current.pitch = MathUtils.clamp(heading.current.pitch + (event.clientY - grip.y) * 0.003, WALK.pitch[0], WALK.pitch[1])
       grip = { x: event.clientX, y: event.clientY, id: event.pointerId }
-      flight.current = null
       touched.current = true
       invalidate()
     }
@@ -236,11 +292,20 @@ export function CameraRig(props: SceneProps) {
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', drop)
+    window.addEventListener('focusin', focus)
+    document.addEventListener('visibilitychange', hide)
+    document.addEventListener('pointerlockchange', drop)
+    document.addEventListener('mousemove', turn)
     element.addEventListener('pointerdown', press)
     element.addEventListener('pointermove', drag)
     window.addEventListener('pointerup', release)
     return () => {
-      held.clear()
+      drop()
+      setStage({ near: null })
+      window.removeEventListener('focusin', focus)
+      document.removeEventListener('visibilitychange', hide)
+      document.removeEventListener('pointerlockchange', drop)
+      document.removeEventListener('mousemove', turn)
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', drop)
@@ -248,7 +313,7 @@ export function CameraRig(props: SceneProps) {
       element.removeEventListener('pointermove', drag)
       window.removeEventListener('pointerup', release)
     }
-  }, [walking, gl, invalidate])
+  }, [walking, gl, invalidate, pad])
 
   useFrame((_, delta) => {
     const orbit = controls.current
@@ -294,6 +359,14 @@ export function CameraRig(props: SceneProps) {
     }
     if (journey) {
       const pose = routePose(open ? drive.journey : Math.min(drive.journey, HOLD), size.width, size.height)
+      if (opened < REVEAL) {
+        // timed, not scrolled: it only ever goes forward
+        if (reducedMotion) opened = REVEAL
+        else if (getStage().siteReady) opened += Math.min(delta, 0.05)
+        const [x, y, z] = revealOffset(opened, drive.journey)
+        pose.position.set(pose.position.x + x, pose.position.y + y, pose.position.z + z)
+        pose.target.y += y * 0.75
+      }
       const blend = back.current
       let k = 1
       if (blend) {
@@ -351,27 +424,37 @@ export function CameraRig(props: SceneProps) {
       return
     }
     if (walking) {
+      const dt = Math.min(delta, 0.05)
       let [ahead, side] = [0, 0]
       for (const code of [...keys.current, ...pad.current]) {
         ahead += WALK_KEYS[code]?.[0] ?? 0
         side += WALK_KEYS[code]?.[1] ?? 0
       }
       const { yaw, pitch } = heading.current
-      if (ahead || side) {
-        const pace = (WALK.speed * Math.min(delta, 0.05)) / Math.hypot(ahead, side)
-        const dx = (-Math.sin(yaw) * ahead + Math.cos(yaw) * side) * pace
-        const dz = (-Math.cos(yaw) * ahead - Math.sin(yaw) * side) * pace
-        // someone arriving from a raised view first comes down to standing height
-        if (walkable(camera.position.x, camera.position.z)) {
-          const [x, z] = step(camera.position.x, camera.position.z, dx, dz)
-          camera.position.set(x, WALK.eye, z)
+      const f = feet.current
+      const v = (velocity.current = pace(velocity.current, ahead, side, yaw, HURRY.some((key) => keys.current.has(key)), dt, !reducedMotion))
+      if (v[0] || v[1]) {
+        // never left standing inside something: back to the clear place the walk starts from
+        if (floorAt(f.x, f.z, f.y) === null) {
+          const start = viewPose('floor', size.width, size.height).position
+          Object.assign(f, { x: start.x, z: start.z, y: 0 })
         }
+        const stopped = stride(f, v[0] * dt, v[1] * dt, world.people?.())
+        if (stopped.x) v[0] = 0
+        if (stopped.z) v[1] = 0
         touched.current = true
         invalidate()
       }
+      // the eyes rise and fall smoothly over the steps of a stair
+      const eyes = f.y + WALK.eye
+      const rise = eyes - camera.position.y
+      camera.position.set(f.x, Math.abs(rise) < 0.002 || reducedMotion ? eyes : camera.position.y + rise * (1 - Math.exp(-dt * 13)), f.z)
+      if (camera.position.y !== eyes) invalidate()
+      if (looks.current++ % 6 === 0) setStage({ near: f.y < 1 ? machineAhead(f.x, f.z, yaw) : null })
       way.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
       orbit.target.copy(camera.position).addScaledVector(way, 20)
       camera.lookAt(orbit.target)
+      stood.current = { pose: { position: camera.position.clone(), target: orbit.target.clone(), fov: camera.fov }, feet: { ...f } }
       return
     }
   }, -0.9)

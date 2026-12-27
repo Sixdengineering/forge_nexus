@@ -7,6 +7,9 @@ import { simStore } from '../sim/store.ts'
 import { OUTSIDE } from '../plant/rounds.ts'
 import { useCrew } from '../plant/useCrew.ts'
 import { buildMotion, buildPlumes, buildSky } from './air.ts'
+import { buildBirds } from './birds.ts'
+import { buildClouds } from './clouds.ts'
+import { buildTraffic } from './traffic.ts'
 import { buildBuildings } from './buildings.ts'
 import { buildGround, shadeMap } from './ground.ts'
 import type { SceneProps } from './props.ts'
@@ -22,7 +25,7 @@ let made: ReturnType<typeof make> | undefined
 function make() {
   const land = buildGround()
   ground.shade.value = shadeMap()
-  return { land, buildings: buildBuildings(), works: buildWorks(), trees: buildTrees(), sky: buildSky(), motion: buildMotion() }
+  return { land, buildings: buildBuildings(), works: buildWorks(), trees: buildTrees(), sky: buildSky(), motion: buildMotion(), birds: buildBirds(), clouds: buildClouds(), traffic: buildTraffic(world.skyLight) }
 }
 export const site = () => (made ??= make())
 let shell: ReturnType<typeof buildSkin> | undefined
@@ -66,8 +69,8 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
     // the air and the fans never stop
     const drop = [s.land.land, s.land.roads, s.land.marks, s.buildings, s.works].map((root) => sight.add(root, false))
     s.trees.root.userData.still = true
-    drop.push(sight.group(s.trees.root, false), sight.group(s.motion.root, false), sight.group(s.sky.mesh, false))
-    s.trees.leaves.envMap = world.skyLight
+    drop.push(sight.group(s.trees.root, false), sight.group(s.motion.root, false), sight.group(s.sky.mesh, false), sight.group(s.birds.mesh, false), sight.group(s.clouds.mesh, false), sight.group(s.traffic.root, false))
+    s.trees.leaves.envMap = s.traffic.paint.envMap = world.skyLight
     world.stale.near = world.stale.far = true
     invalidate()
     return () => drop.forEach((f) => f())
@@ -80,12 +83,18 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
   useFrame(({ camera }, delta) => {
     if (animate && !simStore.getState().paused) world.time += Math.min(delta, 0.05)
     const t = world.time
-    ground.time.value = t
-    s.sky.material.uniforms.drift.value = t
-    plumes.material.uniforms.time.value = 40 + t
+    // the weather and everything alive or on the move has its own time, which nothing holds up
+    if (animate) world.air += Math.min(delta, 0.05)
+    const air = world.air
+    ground.time.value = air
+    s.sky.material.uniforms.drift.value = air
+    s.birds.material.uniforms.time.value = air
+    s.clouds.material.uniforms.time.value = air
+    plumes.material.uniforms.time.value = 40 + air
+    if (world.inside < 1 || world.cut) s.traffic.update(air)
     if (world.inside < 1 || world.cut) s.motion.update(t)
     if (world.inside < 1) crew?.update(t, camera, QUALITY[quality].reach)
-    s.trees.detail(camera.position, 340 * QUALITY[quality].reach)
+    s.trees.detail(camera.position, 780 * QUALITY[quality].reach)
     if (ready && frames.current < 4) {
       if (++frames.current === 4) onSiteReady()
       else invalidate()
@@ -102,6 +111,9 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
       <primitive object={s.works} dispose={null} />
       <primitive object={s.trees.root} dispose={null} />
       <primitive object={s.motion.root} dispose={null} />
+      <primitive object={s.traffic.root} dispose={null} />
+      <primitive object={s.clouds.mesh} dispose={null} />
+      <primitive object={s.birds.mesh} dispose={null} />
       <primitive object={plumes.mesh} dispose={null} />
       {crew && <group visible={peopled}><primitive object={crew.root} dispose={null} /></group>}
     </group>

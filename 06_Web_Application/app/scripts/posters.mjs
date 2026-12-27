@@ -27,13 +27,15 @@ const js = async (expression) => (await send('Runtime.evaluate', { expression, r
 try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, mobile: false, deviceScaleFactor: 1 })
   await send('Page.navigate', { url: 'http://127.0.0.1:5173/' })
-  for (let i = 0; i < 400 && !(await js(`document.querySelector('.journey__world')?.dataset.plant === 'true'`)); i++) await sleep(50)
+  const until = async (what) => { for (let i = 0; i < 1200 && !(await js(`document.querySelector('.journey__world')?.dataset.${what} === 'true'`)); i++) await sleep(20) }
+  await until('ready')
   await js(`document.head.insertAdjacentHTML('beforeend', '<style>body *:not(canvas):not(:has(canvas)){visibility:hidden!important} ::-webkit-scrollbar{display:none}</style>')`)
   // written together at the end: the dev server reloads the page when an image changes
   const made = []
   for (const [name, at] of [['aerial', 0], ['approach', 0.236]]) {
     await js(`window.scrollTo({ top: ${at} * (document.querySelector('.journey').offsetHeight - innerHeight), behavior: 'instant' })`)
-    await sleep(3500)
+    // the first still is the very start of the opening, so that the live view takes over from it unseen
+    if (at) await until('plant'), await sleep(3500)
     const png = (await send('Page.captureScreenshot', { format: 'png' })).data
     const webp = await js(`(async () => { const i = new Image(); i.src = 'data:image/png;base64,${png}'; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); return c.toDataURL('image/webp', 0.8).split(',')[1] })()`)
     made.push([name, Buffer.from(webp, 'base64')])

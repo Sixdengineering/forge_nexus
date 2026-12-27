@@ -13,19 +13,19 @@ export const ROUNDS: Round[] = [
   { start: [24, 10.8], speed: 1.25, offset: 0, outfit: 0, steps: [{ to: [39.5, 10.8] }, { wait: 4.5, act: 'look', face: NORTH }, { to: [46, 11.4] }, { wait: 3.6, act: 'point', face: NORTH - 0.5 }, { to: [24, 10.8] }, { wait: 5, act: 'stand' }] },
   // the F4 control panel
   { start: [33.6, 8.15], speed: 1.1, offset: 2, outfit: 2, steps: [{ wait: 11, act: 'panel', face: NORTH }, { wait: 5, act: 'look', face: NORTH + 0.9 }, { wait: 9, act: 'panel', face: NORTH }] },
-  { start: [46, 22.7], speed: 1.35, offset: 3, outfit: 1, steps: [{ to: [66, 22.7] }, { wait: 3, act: 'look' }, { to: [46, 22.7] }, { wait: 2.5, act: 'stand' }] },
+  { start: [48, 21.4], speed: 1.35, offset: 3, outfit: 1, steps: [{ to: [84, 21.4] }, { wait: 3, act: 'look' }, { to: [48, 21.4] }, { wait: 2.5, act: 'stand' }] },
   // signaller for the roll crane, well out of the way of the load
-  { start: [12, 21.4], speed: 1.1, offset: 7, outfit: 3, steps: [{ wait: 9, act: 'signal', face: 0.35 }, { to: [30, 21.4] }, { wait: 9, act: 'signal', face: -0.2 }, { to: [12, 21.4] }] },
+  { start: [12, 22.4], speed: 1.1, offset: 7, outfit: 3, steps: [{ wait: 9, act: 'signal', face: 0.35 }, { to: [30, 22.4] }, { wait: 9, act: 'signal', face: -0.2 }, { to: [12, 22.4] }] },
   { start: [56, 11.6], speed: 1.15, offset: 11, outfit: 4, tablet: true, steps: [{ wait: 8, act: 'tablet', face: NORTH + 0.6 }, { to: [68, 11.6] }, { wait: 6, act: 'tablet', face: NORTH }, { to: [56, 11.6] }] },
-  { start: [-96, 22.6], speed: 1.3, offset: 5, outfit: 0, steps: [{ to: [-72, 22.6] }, { wait: 4, act: 'look', face: NORTH }, { to: [-96, 22.6] }, { wait: 3, act: 'stand' }] },
+  { start: [-101.5, 17], speed: 1.3, offset: 5, outfit: 0, steps: [{ to: [-84.5, 17] }, { to: [-80, 21.4] }, { to: [-60, 21.4] }, { wait: 4, act: 'look', face: NORTH }, { to: [-80, 21.4] }, { to: [-84.5, 17] }, { to: [-101.5, 17] }, { wait: 3, act: 'stand' }] },
   { start: [-122, 11.2], speed: 1.15, offset: 8.5, outfit: 5, tablet: true, steps: [{ wait: 7, act: 'tablet', face: NORTH }, { to: [-106, 11.2] }, { wait: 5, act: 'look', face: NORTH }, { to: [-122, 11.2] }] },
-  { start: [100, 22.6], speed: 1.2, offset: 13, outfit: 2, steps: [{ to: [126, 22.6] }, { wait: 5, act: 'point', face: NORTH }, { to: [100, 22.6] }] },
-  { start: [-196, 22.8], speed: 1.2, offset: 4, outfit: 3, steps: [{ to: [-180, 22.8] }, { wait: 6, act: 'look', face: NORTH }, { to: [-196, 22.8] }] },
-  { start: [190, 13.4], speed: 1.2, offset: 9, outfit: 1, steps: [{ wait: 6, act: 'look', face: NORTH + 0.3 }, { to: [208, 13.4] }, { wait: 5, act: 'look', face: NORTH }, { to: [190, 13.4] }] },
+  { start: [96, 21.4], speed: 1.2, offset: 13, outfit: 2, steps: [{ to: [115, 21.4] }, { to: [119.5, 17] }, { to: [134, 17] }, { wait: 5, act: 'point', face: NORTH }, { to: [119.5, 17] }, { to: [115, 21.4] }, { to: [96, 21.4] }] },
+  { start: [-196, 21.4], speed: 1.2, offset: 4, outfit: 3, steps: [{ to: [-176, 21.4] }, { wait: 6, act: 'look', face: NORTH }, { to: [-196, 21.4] }] },
+  { start: [187, 11.6], speed: 1.2, offset: 9, outfit: 1, steps: [{ wait: 6, act: 'look', face: NORTH + 0.3 }, { to: [187, 21.4] }, { to: [206, 21.4] }, { wait: 5, act: 'look', face: NORTH }, { to: [187, 21.4] }, { to: [187, 11.6] }] },
   // on the service gallery behind the line
   { start: [32, -27.4], y: GALLERY, speed: 1.1, offset: 6, outfit: 5, steps: [{ to: [52, -27.4] }, { wait: 6, act: 'look', face: 0 }, { to: [32, -27.4] }, { wait: 3, act: 'stand' }] },
   { start: [-120, -27.4], y: GALLERY, speed: 1.2, offset: 15, outfit: 2, steps: [{ to: [-104, -27.4] }, { wait: 5, act: 'tablet' }, { to: [-120, -27.4] }], tablet: true },
-  { start: [-4.6, 23.1], speed: 1, offset: 1, outfit: 4, tablet: true, steps: [{ wait: 12, act: 'tablet', face: NORTH - 0.7 }, { wait: 5, act: 'look', face: NORTH }] },
+  { start: [-4.6, 22.2], speed: 1, offset: 1, outfit: 4, tablet: true, steps: [{ wait: 12, act: 'tablet', face: NORTH - 0.7 }, { wait: 5, act: 'look', face: NORTH }] },
 ]
 
 const PATH = 0.055

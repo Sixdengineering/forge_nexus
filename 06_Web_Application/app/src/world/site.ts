@@ -149,9 +149,9 @@ export const ROADS: Strip[] = [
 export const APRON = { x0: 88, x1: 137, z0: HALL.front, z1: 77 }
 export const FOOTWAY = { z: 57, width: 2.4, x0: -290, x1: 290 }
 
-/** Track centre lines (no rolling stock). */
+/** Track centre lines. The four through tracks run on into the hills at both ends. */
 export const TRACKS: Strip[] = [
-  ...[268, 273.5, 281, 286.5].map((z): Strip => ({ x: 0, z, length: 2200, width: 1.435, along: 'x' })),
+  ...[268, 273.5, 281, 286.5].map((z): Strip => ({ x: 0, z, length: 4340, width: 1.435, along: 'x' })),
   ...[-150, -154.8].map((z): Strip => ({ x: -520, z, length: 800, width: 1.435, along: 'x' })),
 ]
 

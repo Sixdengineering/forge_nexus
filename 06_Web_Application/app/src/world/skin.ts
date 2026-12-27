@@ -1,7 +1,7 @@
 // The outside of the mill hall, on the same columns, windows, skylights and ridge as the inside,
 // and the real opening in its front wall with the doors that close it.
 import { BoxGeometry, Group, Mesh, PlaneGeometry } from 'three'
-import { backBays, chunks, frontBays } from '../plant/facade.ts'
+import { backBays, chunks, frontBays, SILL } from '../plant/facade.ts'
 import { HALL } from '../plant/layout.ts'
 import { Batch, type P } from './batch.ts'
 import { bayNumber, ENTRANCE, PORTS } from './site.ts'
@@ -33,13 +33,16 @@ function longWall(mass: Batch, fine: Batch, list: typeof frontBays, z: number, o
     }
     const low = way ? 13.3 : 9.05
     if (way) slab(mass, 'sheet', a, b, 12.6, low, 0.28, 0.5, LOOK.wall)
-    if (bay.glazed) mass.box('glass', c, low, at(0.36), BAY - 0.7, 20.6 - low, 0.08, '#ffffff')
+    if (bay.glazed) {
+      slab(mass, 'sheet', a, b, low, SILL, 0.28, 0.5, LOOK.wall)
+      mass.box('glass', c, SILL, at(0.36), BAY - 0.7, 20.6 - SILL, 0.08, '#ffffff')
+    }
     else slab(mass, 'sheet', a, b, low, 20.6, 0.28, 0.5, LOOK.wall)
     slab(mass, 'sheet', a, b, 20.6, 22.5, 0.28, 0.55, LOOK.wall)
     mass.box('glass', c, 22.5, at(0.36), BAY - 0.7, 2.8, 0.08, '#ffffff')
     slab(mass, 'sheet', a, b, 25.3, EAVE + 0.75, 0.28, 0.6, LOOK.wall)
     // string courses that throw the grazing light into relief
-    for (const y of [9.02, 20.55, 22.45, 25.25]) if (!(way && y < 12)) slab(mass, 'steel', a, b, y, y + 0.2, 0.3, 0.78, LOOK.frame)
+    for (const y of [9.02, SILL - 0.1, 20.55, 22.45, 25.25]) if (!(way && y < 12)) slab(mass, 'steel', a, b, y, y + 0.2, 0.3, 0.78, LOOK.frame)
     if (!way && bay.door === 'roller') {
       slab(mass, 'steel', c - 4.3, c + 4.3, 0, 7.8, 0.5, 0.86, LOOK.frame)
       slab(mass, 'sheet', c - 3.7, c + 3.7, 0.1, 7.2, 0.6, 0.94, '#7e8a90')
@@ -54,8 +57,8 @@ function longWall(mass: Batch, fine: Batch, list: typeof frontBays, z: number, o
     }
     // window frames, seen from close by
     if (bay.glazed) {
-      for (const y of [low, 12.1, 15, 17.9]) if (y >= low) slab(fine, 'steel', a + 0.3, b - 0.3, y - 0.08, y + 0.1, 0.38, 0.56, LOOK.frame)
-      for (let i = 1; i < 6; i++) slab(fine, 'steel', a + 0.6 + ((BAY - 1.2) * i) / 6 - 0.06, a + 0.6 + ((BAY - 1.2) * i) / 6 + 0.06, low, 20.5, 0.38, 0.52, LOOK.frame)
+      for (const y of [SILL, 17.65]) slab(fine, 'steel', a + 0.3, b - 0.3, y - 0.08, y + 0.1, 0.38, 0.56, LOOK.frame)
+      for (let i = 1; i < 6; i++) slab(fine, 'steel', a + 0.6 + ((BAY - 1.2) * i) / 6 - 0.06, a + 0.6 + ((BAY - 1.2) * i) / 6 + 0.06, SILL, 20.5, 0.38, 0.52, LOOK.frame)
     }
     // rainwater pipe every other column, cable run and a lamp to each bay
     if (bayNumber(c) % 2 === 0 && !way) fine.pipe('metal', [[a + 0.75, EAVE + 0.4, at(1.05)], [a + 0.75, 0.4, at(1.05)]], 0.13, LOOK.galv, 8)

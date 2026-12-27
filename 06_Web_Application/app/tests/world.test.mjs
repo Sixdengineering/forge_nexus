@@ -5,8 +5,10 @@ import test from 'node:test'
 import { HALL } from '../src/plant/layout.ts'
 import { OUTSIDE } from '../src/plant/rounds.ts'
 import { moment, schedule } from '../src/plant/gait.ts'
-import { APRON, BUILDINGS, CLARIFIERS, COOLING_TOWERS, ENTRANCE, GAS_HOLDERS, STACKS, TANKS, FOOTWAY, insideBuilding, OVER_ENTRANCE, ROADS, bayNumber } from '../src/world/site.ts'
-import { CHAPTER_AT, doorAt, HOLD, journeyPose, THRESHOLD, timeline } from '../src/world/journey.ts'
+import { APRON, BUILDINGS, CLARIFIERS, COOLING_TOWERS, ENTRANCE, GAS_HOLDERS, STACKS, TANKS, FOOTWAY, insideBuilding, OVER_ENTRANCE, ROADS, TRACKS, TREES, bayNumber } from '../src/world/site.ts'
+import { CHAPTER_AT, doorAt, HOLD, journeyPose, REVEAL, revealOffset, THRESHOLD, timeline } from '../src/world/journey.ts'
+import { circuitLength, CIRCUITS, DRIVERS, onCircuit, RAIL, TRAIN_LENGTH, trainAt } from '../src/world/routes.ts'
+import { underRoof } from '../src/world/shared.ts'
 import { FAST, lastStep, nextStep, pixelRatio, SLOW, STEPS } from '../src/world/resolution.ts'
 
 // as plant/camera.ts frames the overview, with its wider lens for a phone
@@ -100,14 +102,16 @@ test('people outside keep to the footway and the entrance, off the road', () => 
   }
 })
 
-test('there are no vehicles, and no cut-open or inset view of the mill, anywhere in the source', () => {
+// The owner lifted the earlier ban on vehicles for the outdoors only (M4A.8).
+const OUTDOORS = new Set(['world/traffic.ts', 'world/routes.ts'])
+test('vehicles exist out of doors only, and there is no cut-open or inset view of the mill', () => {
   const root = new URL('../src/', import.meta.url)
   const files = readdirSync(root, { recursive: true }).filter((f) => /\.(tsx?|css)$/.test(f))
   assert.ok(files.length > 60)
   for (const file of files) {
     // comments may say what is left out
     const code = readFileSync(new URL(file.replaceAll('\\', '/'), root), 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '')
-    assert.ok(!/forklift|\btrucks?\b|lorry|\bwagons?\b|locomotive|rail ?cars?\b|\btrailers?\b|vehicle/i.test(code), `a vehicle in ${file}`)
+    if (!OUTDOORS.has(file.replaceAll('\\', '/'))) assert.ok(!/forklift|\btrucks?\b|lorry|\bwagons?\b|locomotive|rail ?cars?\b|\btrailers?\b|vehicle/i.test(code), `a vehicle in ${file}`)
     assert.ok(!/clip-path(?!: inset\(50%\))|journey__plant|journey__campus|portal-plant/i.test(code), `an inset view in ${file}`)
   }
 })
@@ -136,4 +140,49 @@ test('the worker model is self-contained and within its budget', () => {
   const triangles = (name) => { const mesh = gltf.meshes[gltf.nodes.find((n) => n.name === name).mesh]; return mesh.primitives.reduce((sum, p) => sum + gltf.accessors[p.indices].count / 3, 0) }
   assert.ok(triangles('Worker_Near') < 30000 && triangles('Worker_Far') < 5000)
   assert.ok(bytes.length < 1.1e6)
+})
+
+test('road vehicles keep to their lane on the works roads, clear of buildings, people and the hall', () => {
+  const box = (b) => [b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2]
+  const on = (r, x, z) => (r.along === 'x' ? Math.abs(z - r.z) < r.width / 2 - 1.2 && Math.abs(x - r.x) < r.length / 2 : Math.abs(x - r.x) < r.width / 2 - 1.2 && Math.abs(z - r.z) < r.length / 2)
+  for (const c of CIRCUITS) {
+    const all = circuitLength(c)
+    let last = onCircuit(c, all - 1)
+    for (let d = 0; d < all; d += 1) {
+      const p = onCircuit(c, d)
+      assert.ok(Math.abs(Math.hypot(p.x - last.x, p.z - last.z) - 1) < 0.03, 'never jumps, the end of a round included')
+      // it faces the way it goes
+      assert.ok(Math.cos(p.heading) * (p.x - last.x) - Math.sin(p.heading) * (p.z - last.z) > 0.97)
+      const corner = Math.min(Math.abs(p.x - c.x0), Math.abs(p.x - c.x1)) < 14 && Math.min(Math.abs(p.z - c.z0), Math.abs(p.z - c.z1)) < 14
+      assert.ok(corner || ROADS.some((r) => on(r, p.x, p.z)), `off the road at ${p.x}, ${p.z}`)
+      assert.ok(!insideBuilding(p.x, 1, p.z, 2.5) && !underRoof({ x: p.x, y: 1, z: p.z }, 3))
+      assert.ok(Math.abs(p.x) > FOOTWAY.x1 + 5 || Math.abs(p.z - FOOTWAY.z) > 8)
+      last = p
+    }
+  }
+  assert.equal(DRIVERS.length <= 6, true, 'occasional')
+})
+
+test('the freight train runs on a real track, clear of everything, and turns round out of sight', () => {
+  const track = TRACKS.find((t) => t.z === RAIL.z)
+  assert.ok(track && track.length / 2 > RAIL.tunnel)
+  for (const b of BUILDINGS) assert.ok(Math.abs(b.z - RAIL.z) > b.d / 2 + 4)
+  for (const [, z, , d] of TREES) assert.ok(Math.abs(z - RAIL.z) > d / 2 + 5 || d > 200, `trees at ${z}`)
+  let wrapped = 0
+  for (let t = 0; t < 1400; t += 0.5) {
+    const [a, b] = [trainAt(t), trainAt(t + 0.5)]
+    if (b > a) assert.ok(Math.abs(b - a - RAIL.speed * 0.5) < 1e-6)
+    else {
+      wrapped++
+      assert.ok(a - TRAIN_LENGTH > RAIL.tunnel && b <= -RAIL.tunnel + RAIL.speed, 'the last wagon is in the tunnel first')
+    }
+  }
+  assert.ok(wrapped >= 1)
+})
+
+test('the opening settles by itself, never turns back, and is over before the approach', () => {
+  let last = Infinity
+  for (let t = 0; t <= REVEAL; t += 0.1) { const [x] = revealOffset(t, 0); assert.ok(x <= last + 1e-9); last = x }
+  assert.deepEqual(revealOffset(REVEAL, 0).map(Math.abs), [0, 0, 0])
+  assert.deepEqual(revealOffset(0, 0.13).map(Math.abs), [0, 0, 0])
 })

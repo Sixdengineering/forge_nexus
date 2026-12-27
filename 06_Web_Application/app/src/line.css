@@ -127,6 +127,148 @@
   display: none;
 }
 
+/* ---------- on foot ---------- */
+
+.mill button.walkhud__start {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 188px;
+  translate: -50% 0;
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.7rem 1.6rem;
+  border: 1px solid var(--cyan);
+  border-radius: 8px;
+  background: var(--glass);
+  cursor: pointer;
+}
+
+.walkhud__start strong {
+  color: var(--cyan);
+  font-weight: 600;
+}
+
+.walkhud__start span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.mill button.walkhud__start:hover {
+  background: rgb(12 38 52 / 0.94);
+}
+
+.mill button.walkhud__near {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 60%;
+  translate: -50% 0;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--glass);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mill kbd {
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  margin-right: 0.25rem;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  color: var(--cyan);
+}
+
+.walkhud__dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.75);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4);
+  pointer-events: none;
+}
+
+.walkhud__bar {
+  position: absolute;
+  z-index: 3;
+  top: 1rem;
+  right: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.walkhud__bar .badge {
+  padding: 0.4rem 0.7rem;
+  border-radius: 8px;
+  background: var(--glass);
+}
+
+.mill .walkhud__bar button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--glass);
+  cursor: pointer;
+}
+
+.walkhud__keys {
+  position: absolute;
+  left: 50%;
+  bottom: 1.1rem;
+  translate: -50% 0;
+  margin: 0;
+  padding: 0.35rem 0.9rem;
+  border-radius: 8px;
+  background: rgb(5 13 24 / 0.6);
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.walkhud__keys kbd:not(:first-child) {
+  margin-left: 0.8rem;
+}
+
+.mill .walkhud__keys button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cyan);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* nothing but the mill: the panels wait until the visitor stops at a machine or leaves */
+.mill--walk > :not(.stage),
+.mill--walk :is(.pin, .callouts, .f4card, .inspect--stage) {
+  display: none;
+}
+
+.mill--walk .walkpad {
+  bottom: 1.1rem;
+}
+
+.mill--walk canvas {
+  cursor: grab !important;
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .walkhud__keys {
+    display: none;
+  }
+}
+
 /* ---------- top bar ---------- */
 
 .mill__bar {

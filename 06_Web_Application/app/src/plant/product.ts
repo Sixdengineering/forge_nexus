@@ -67,10 +67,10 @@ function steel(kind: 'bar' | 'coil') {
         // the ends show the wound edges as fine rings, a little uneven
         float rings = texture2D(detail, vec2(vSteel.z * 3.1, .37)).g * .6 + texture2D(detail, vec2(vSteel.z * 11., .71)).b * .4;
         float cool = (rings - .5) * (vEdge < .995 ? 2.2 : 0.) + (scale.r - .5) * .8;
-        diffuseColor.rgb *= vEdge < .995 ? .55 + rings * .9 : .75 + scale.r * .5;`)
+        diffuseColor.rgb *= vEdge < .02 ? .3 : vEdge < .995 ? .55 + rings * .9 : .75 + scale.r * .5;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness + (scale.g - .5) * .5, .16, 1.);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        ${kind === 'bar' ? 'totalEmissiveRadiance += glowAt((vHeat - cool) * mix(.62, 1., hallHeat));' : 'totalEmissiveRadiance += glowAt(vHeat - cool);'}`)
+        ${kind === 'bar' ? 'totalEmissiveRadiance += glowAt((vHeat - cool) * mix(.62, 1., hallHeat));' : 'totalEmissiveRadiance += glowAt(vHeat - cool) * (vEdge < .995 ? .16 + .5 * smoothstep(.35, .8, rings) : 1.) * step(.02, vEdge);'}`)
   }
   hallLight(material)
   return material
@@ -90,7 +90,7 @@ function coilShape() {
     return at
   }
   const quad = (a: number, b: number) => {
-    for (let i = 0; i < n; i++) index.push(a + i, a + i + 1, b + i, a + i + 1, b + i + 1, b + i)
+    for (let i = 0; i < n; i++) index.push(a + i, b + i, a + i + 1, a + i + 1, b + i, b + i + 1)
   }
   quad(ring(0.5, 1, 1, 0), ring(-0.5, 1, 1, 0))
   quad(ring(0.5, 0, 0, 1), ring(0.5, 1, 0, 1))

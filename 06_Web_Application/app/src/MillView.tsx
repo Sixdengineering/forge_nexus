@@ -8,7 +8,7 @@ import { BackToLine, BearingPanel, Callout, WarningCard } from './ui/F4'
 import Pins from './ui/Pins'
 import ProcessNav from './ui/ProcessNav'
 import SimDock from './ui/SimDock'
-import WalkPad from './ui/WalkPad'
+import WalkHud, { takeMouse } from './ui/WalkHud'
 import Toolbar, { PRESETS, type Layers } from './ui/Toolbar'
 import TopBar, { type Mode } from './ui/TopBar'
 import { useFrameInsets } from './ui/useFrameInsets'
@@ -48,17 +48,23 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
   const inspecting = mode === 'inspect' && !!selected
   const presenting = !!shot && !failed && !selected
   const walking = view === 'floor' && !presenting && !selected && !failed
+  // the panels are put away while someone walks, and come back at a machine they inspect
+  const [engaged, setEngaged] = useState(false)
+  const strolling = walking && engaged && ready
   // Escape leaves a camera view for the overview before it steps back through the site.
   useEffect(() => {
-    if (view === 'overview' || selected || presenting) return
+    if (view === 'overview' || presenting || (selected && view !== 'floor')) return
     const exit = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       event.stopPropagation()
+      // from a machine back to the walk, from the walk to the overview
+      if (selected) return onSelect(null)
+      setEngaged(false)
       setView('overview')
     }
     window.addEventListener('keydown', exit, true)
     return () => window.removeEventListener('keydown', exit, true)
-  }, [view, selected, presenting])
+  }, [view, selected, presenting, onSelect])
   useEffect(() => {
     if (!presenting) return
     const exit = (event: KeyboardEvent) => {
@@ -90,8 +96,18 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
     setView('overview')
     reset()
   }
+  const leaveWalk = useCallback(() => {
+    setEngaged(false)
+    setView('overview')
+  }, [])
+  const startAgain = useCallback(() => setResetCount((n) => n + 1), [])
+  const inspectNear = useCallback((id: EquipmentId) => {
+    onSelect(id)
+    onMode('inspect')
+  }, [onSelect, onMode])
   const look = (next: View) => {
     onSelect(null)
+    setEngaged(false)
     setShot(0)
     setView(next)
     setResetCount((n) => n + 1)
@@ -102,7 +118,7 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
   }
 
   const panelShown = !hidden && mode !== 'explore' && closedFor !== panelKey && (mode === 'monitor' || inspecting)
-  const classes = ['mill', `mill--${mode}`, hidden && 'mill--clean', presenting && 'mill--show', arriving && 'mill--arriving', bearing && 'mill--bearing']
+  const classes = ['mill', `mill--${mode}`, hidden && 'mill--clean', presenting && 'mill--show', arriving && 'mill--arriving', bearing && 'mill--bearing', strolling && 'mill--walk']
 
   // offer the shared canvas this page's place and say how to drive it
   useLayoutEffect(() => {
@@ -134,8 +150,13 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
               <Callout anchor={callout} onInspect={() => onMode('inspect')} />
             </div>
             {!ready && <p className="stage__loading">Loading 3D view…</p>}
-            {ready && !hidden && !presenting && (walking ? <p className="stage__hint">W A S D walk · drag to look · Esc leaves</p> : mode === 'explore' && <p className="stage__hint">Drag to orbit · scroll or pinch to zoom</p>)}
-            {ready && walking && <WalkPad keys={pad} />}
+            {ready && !hidden && !presenting && !strolling && (walking ? <p className="stage__hint">W A S D walk · Shift hurries · drag to look · E inspects · Esc leaves</p> : mode === 'explore' && <p className="stage__hint">Drag to orbit · scroll or pinch to zoom</p>)}
+            {ready && walking && !hidden && <WalkHud stage={stage} engaged={engaged} onEngaged={setEngaged} onExit={leaveWalk} onReset={startAgain} onInspect={inspectNear} keys={pad} />}
+            {ready && view === 'floor' && selected && !presenting && (
+              <button type="button" className="control backline backline--walk" data-keepout onClick={() => (onSelect(null), engaged && takeMouse(stage.current))}>
+                <span aria-hidden="true">← </span>Back to the walk
+              </button>
+            )}
           </>
         )}
         {presenting ? (
@@ -152,7 +173,7 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
               </nav>
             </footer>
           </div>
-        ) : bearing ? (
+        ) : bearing && view !== 'floor' ? (
           <BackToLine onBack={() => onSelect(null)} />
         ) : (
           selected !== 'HSM-FM-F4' && !hidden && <WarningCard onInspect={() => onSelect('HSM-FM-F4')} />

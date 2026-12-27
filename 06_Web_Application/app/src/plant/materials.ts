@@ -5,6 +5,7 @@ import {
   Vector4, CanvasTexture, Color, DataTexture, DoubleSide, MeshBasicMaterial,
   MeshStandardMaterial, RepeatWrapping, SRGBColorSpace,
 } from 'three'
+import { floorMaterial } from './floor.ts'
 import { random, surfaceDetail } from './noise.ts'
 
 /** Shared by every plant surface: the contact-shade map and how hot the strip is. */
@@ -52,25 +53,36 @@ export function hallLight(material: MeshStandardMaterial) {
         vec2 st = (p.xz + n.xz * .7 - hallBounds.xy) / hallBounds.zw;
         float open = texture2D(hallAO, st).r;
         float shade = mix(open, 1., smoothstep(.2, 7., p.y));
-        float roof = smoothstep(11., 27., p.y);
+        float roof = smoothstep(9., 25., p.y);
         // skylight strips every 15 m throw slanting pools down the hall
         float panel = abs(mod(p.x + .42 * p.y - .2 * p.z + 3., 15.) - 7.5);
         float pool = (1. - smoothstep(1.4, 4.6, panel)) * (1. - roof) * max(.25, n.y * .5 + .75);
         vec3 body = max(vec3(0.), outgoingLight - totalEmissiveRadiance);
-        body *= shade * mix(1., .68, roof);
-        body *= mix(vec3(.90, .92, .96), vec3(1.2, 1.17, 1.1), pool);
+        body *= shade * mix(1., .40, roof);
+        body *= mix(vec3(.90, .92, .96), vec3(1.1, 1.08, 1.04), pool);
+        // the high-bay lamps: four rows, a lamp every 7.5 m, alternately warm and cool
+        {
+          float along = .5 + .5 * cos(p.x * 0.83776);
+          float hue = .5 + .5 * cos(p.x * 0.41888);
+          vec4 row = p.zzzz - vec4(-17., 1., 19., 33.);
+          vec4 fall = exp(-row * row * .017);
+          float lit = (fall.x + fall.y + fall.z + fall.w) * (.62 + .38 * along) * smoothstep(24., 19., p.y);
+          body += diffuseColor.rgb * mix(vec3(.30, .335, .37), vec3(.40, .345, .265), hue) * lit * (.30 + .70 * clamp(n.y, 0., 1.)) * mix(.55, 1., shade);
+        }
         // warm light thrown by the hot material, strongest beside and under it
         // it follows the pieces that are really there, dulling along the run-out
         float run = 0.;
         for (int i = 0; i < 4; i++) run = max(run, hallHot[i].z * smoothstep(-4.5, 1.5, p.x - hallHot[i].x) * smoothstep(-4.5, 1.5, hallHot[i].y - p.x));
         run *= 1. - .92 * smoothstep(60., 150., p.x);
         run = max(run, .5 * smoothstep(-198., -191., p.x) * (1. - smoothstep(-189., -181., p.x)));
-        float spill = exp(-max(abs(p.z) - 1., 0.) * .34 - abs(p.y - 2.4) * .34) * run * hallHeat;
-        body += diffuseColor.rgb * vec3(1.55, .46, .07) * spill * (.5 + .5 * clamp(.6 - n.z * sign(p.z) + n.y * .4, 0., 1.)) * shade;
+        float spill = exp(-max(abs(p.z) - 1., 0.) * .27 - abs(p.y - 2.4) * .27) * run * hallHeat;
+        // some of it climbs to the cranes and the roof steel over the line
+        body += diffuseColor.rgb * vec3(.62, .135, .022) * run * hallHeat * smoothstep(8., 18., p.y) * exp(-p.z * p.z * .006) * clamp(.55 - n.y * .6, 0., 1.);
+        body += diffuseColor.rgb * vec3(2.05, .56, .08) * spill * (.5 + .5 * clamp(.6 - n.z * sign(p.z) + n.y * .4, 0., 1.)) * shade;
         // cool daylight from the tall windows behind the line
-        body += diffuseColor.rgb * vec3(.08, .11, .16) * max(-n.z, 0.) * smoothstep(2., 14., p.y) * (1. - roof);
+        body += diffuseColor.rgb * vec3(.05, .07, .10) * max(-n.z, 0.) * smoothstep(2., 14., p.y) * (1. - roof);
         // a floor under the darkest tones keeps the roof steel and undersides readable
-        body += diffuseColor.rgb * vec3(.044, .048, .055) * mix(1., 1.9, roof);
+        body += diffuseColor.rgb * vec3(.044, .048, .055) * mix(1., 1.35, roof);
         outgoingLight = body + totalEmissiveRadiance;
       }
       #include <opaque_fragment>`,
@@ -120,6 +132,8 @@ const SURFACES = {
   panel: { color: '#a7aca9', roughness: 0.5, metalness: 0.12, tile: 1.4, tone: 0.1, wear: ['#4c4f50', 0.4], grime: 0.22 },
   white: { color: '#dedcd2', roughness: 0.5, metalness: 0.05, tile: 1.5, tone: 0.08, grime: 0.05 },
   drain: { color: '#17181a', roughness: 0.6, metalness: 0.7, tile: 1, grime: 0 },
+  // hot rolled strip after cooling: blue-grey scale
+  coilWrap: { color: '#3b3d42', roughness: 0.5, metalness: 0.6, tile: 3.2, tone: 0.34, rough: 0.34, bump: 0.3, wear: ['#4a3227', 0.35], grime: 0.15 },
   // black and yellow warning bars
   hazard: { color: '#c6940f', roughness: 0.62, metalness: 0.05, tile: 2, tone: 0.2, wear: ['#3a352c', 0.8], grime: 0.4, bars: true },
 } satisfies Record<string, Surface>
@@ -407,7 +421,7 @@ function build() {
   }
   const floorMap = floorTexture()
   floorMap.repeat.set(600 / 12, 72 / 12)
-  const floor = new MeshStandardMaterial({ map: floorMap, color: '#7b7a76', roughness: 0.72, metalness: 0.1, bumpMap: floorMap, bumpScale: 1.2 })
+  const floor = floorMaterial(floorMap, noise)
   const decal = (options: ConstructorParameters<typeof MeshStandardMaterial>[0]) =>
     new MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.8, ...options })
   hallLight(floor)
@@ -417,13 +431,14 @@ function build() {
     paint: surface(noise),
     glass: new MeshStandardMaterial({ color: '#8fb4c6', roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.45 }),
     floor,
-    lane: decal({ color: '#bd9223', opacity: 0.82, roughness: 0.7 }),
     damp: decal({ map: patchTexture(), opacity: 0.6, roughness: 0.14, metalness: 0.3 }),
     // lit things
-    window: glazing('#9dbcda', 0.92),
-    windowDim: glazing('#6e8aa6', 0.7),
-    skylight: glow('#c8dcef', 1.05),
-    lamp: glow('#ffe9bd', 3.4),
+    window: glazing('#9dbcda', 0.52),
+    windowDim: glazing('#6e8aa6', 0.38),
+    skylight: glow('#b9cfe4', 0.44),
+    lamp: glow('#ffe0ae', 5.2),
+    lampCool: glow('#dcebff', 5.2),
+    signal: glow('#2dff86', 2.4),
     ember: glow('#ff8a1e', 2.6),
     emberDim: glow('#c23c07', 1.2),
     screen: display(),

@@ -1,9 +1,11 @@
 // Everything that tells the eye how big the plant is:
 // spare rolls, cabins, cabinets, pallets, and the slab and coil stores at both ends.
-import { CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, RingGeometry, Vector3, Quaternion, Euler } from 'three'
+import { Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Vector3, Quaternion, Euler } from 'three'
 import { random } from './noise.ts'
-import { compose, Kit, type V3 } from './kit.ts'
+import { Kit, type V3 } from './kit.ts'
 import { plate } from './materials.ts'
+import { CABINS, CROSSING, offPath } from './paths.ts'
+import { coil, ROLL_SETS, rollSet } from './stores.ts'
 
 /** Repeats a built template at many places (position and heading). */
 export function scatter(template: Group, places: Matrix4[]) {
@@ -28,23 +30,6 @@ export function scatter(template: Group, places: Matrix4[]) {
 }
 
 const at = (x: number, y: number, z: number, yaw = 0) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(0, yaw, 0)), new Vector3(1, 1, 1))
-
-/** A steel coil lying on its side, axis along x. */
-function coil() {
-  const kit = new Kit()
-  // stored by the hundred, so kept light: banded wrap and flat wound end faces
-  const turn = compose([0, 0, 0], undefined).makeRotationZ(Math.PI / 2)
-  kit.add('steel', new CylinderGeometry(1, 1, 1.7, 24, 1, true).toNonIndexed(), turn)
-  kit.add('castIron', new CylinderGeometry(0.4, 0.4, 1.7, 14, 1, true).toNonIndexed(), turn)
-  for (const s of [-1, 1]) {
-    for (const [i, [inner, outer]] of [[0.4, 0.62], [0.62, 0.9], [0.9, 1]].entries()) {
-      const face = new RingGeometry(inner, outer, 24).toNonIndexed()
-      kit.add(i === 2 ? 'brushed' : i % 2 ? 'oxidized' : 'steel', face, compose([s * 0.85, 0, 0], undefined).makeRotationY((s * Math.PI) / 2).setPosition(s * 0.85, 0, 0))
-    }
-  }
-  for (const x of [-0.45, 0.45]) kit.add('galvanized', new CylinderGeometry(1.012, 1.012, 0.05, 24, 1, true).toNonIndexed(), compose([x, 0, 0], undefined).makeRotationZ(Math.PI / 2).setPosition(x, 0, 0))
-  return kit.build('coil')
-}
 
 function cabin(x: number, z: number) {
   const kit = new Kit()
@@ -71,23 +56,15 @@ function cabin(x: number, z: number) {
 function props() {
   const next = random(2024)
   const kit = new Kit()
-  // spare work rolls on stands, and bearing rings on pallets
-  for (const [x0, z] of [[14, 29.4], [31, 29.4], [-108, 31]]) {
-    for (let i = 0; i < 4; i++) {
-      const zz = z + i * 1.5
-      kit.cyl('brushed', [x0, 1.05, zz], 0.55, 5.2, 'x', 32)
-      for (const s of [-1, 1]) {
-        kit.cyl('steel', [x0 + s * 3.1, 1.05, zz], 0.3, 1, 'x', 20)
-        kit.box('yellow', [x0 + s * 3.05, 0.4, zz], [0.55, 0.8, 0.9])
-      }
-    }
-  }
+  for (const set of ROLL_SETS) rollSet(kit, set)
   for (let i = 0; i < 26; i++) {
     const x = -230 + next() * 470
     const z = 26.5 + next() * 11
     // clear of the front bay, the entrance and the cranes' set-down places
     if ((x > -82 && x < 136) || (x > 228 && z > 33)) continue
     const kind = next()
+    // and clear of the painted ways and the roll store
+    if (offPath(x, z) < 3 || Math.abs(x + 108) < 9) continue
     if (kind < 0.3) {
       // pallet stack
       for (let p = 0; p < 1 + next() * 3; p++) {
@@ -96,10 +73,10 @@ function props() {
       }
     } else if (kind < 0.55) {
       // tool cabinet and a fixed work bench
-      kit.box('redPaint', [x, 0.75, z], [1.1, 1.3, 0.6])
+      kit.box('greenDark', [x, 0.75, z], [1.1, 1.3, 0.6])
       for (let d = 0.3; d < 1.3; d += 0.22) kit.box('galvanized', [x, d, z + 0.31], [0.96, 0.025, 0.02])
-      kit.box('bluePaint', [x + 1.8, 0.8, z], [1.3, 0.08, 0.75])
-      kit.box('bluePaint', [x + 1.8, 0.35, z], [1.3, 0.06, 0.75])
+      kit.box('oxidized', [x + 1.8, 0.8, z], [1.3, 0.08, 0.75])
+      kit.box('steel', [x + 1.8, 0.35, z], [1.3, 0.06, 0.75])
       for (const dx of [-0.6, 0.6]) for (const dz of [-0.32, 0.32]) kit.box('steel', [x + 1.8 + dx, 0.39, z + dz], [0.06, 0.78, 0.06])
       kit.box('steel', [x + 2.1, 0.94, z - 0.1], [0.34, 0.2, 0.26])
     } else if (kind < 0.8) {
@@ -108,13 +85,13 @@ function props() {
       kit.box(next() < 0.5 ? 'bluePaint' : 'greenDark', [x, 1.3, z], [w, 2.6, 2.2])
       for (let dx = -w / 2 + 0.25; dx < w / 2; dx += 0.34) kit.box('steel', [x + dx, 1.3, z + 1.12], [0.08, 2.4, 0.05])
     } else {
-      for (let k = 0; k < 6; k++) {
-        const r = 0.5 + next() * 0.2
-        const bx = x + (k % 3) * 1.5
-        const bz = z + Math.floor(k / 3) * 1.5
-        kit.box('oxidized', [bx, 0.09, bz], [1.3, 0.16, 1.3])
-        kit.ring('steel', [bx, 0.36, bz], r, 0.17)
-        kit.ring('brushed', [bx, 0.53, bz], r, 0.06)
+      // bearing blocks waiting for their rolls, on timbers
+      for (let k = 0; k < 4; k++) {
+        const bx = x + (k % 2) * 1.7
+        const bz = z + Math.floor(k / 2) * 1.6
+        kit.box('oxidized', [bx, 0.09, bz], [1.4, 0.16, 1.3])
+        kit.box('castIron', [bx, 0.62, bz], [0.94, 0.9, 1.04])
+        kit.cyl('steel', [bx + 0.48, 0.62, bz], 0.3, 0.06, 'x', 20)
       }
     }
   }
@@ -155,7 +132,7 @@ function slabStore() {
 function zoneSigns() {
   const kit = new Kit()
   const group = new Group()
-  for (const [text, x] of [['01  REHEAT', -205], ['02  ROUGHING', -112], ['03  FINISHING', -17], ['04  COOLING', 92], ['05  COILING', 186], ['06  DISPATCH', 262]] as [string, number][]) {
+  for (const [text, x] of [['01  FURNACE', -205], ['02  DESCALER', -166], ['03  ROUGHER', -112], ['04  FINISHING MILL', -17], ['05  COOLING TABLE', 92], ['06  DOWNCOILER', 186], ['COIL DISPATCH', 262]] as [string, number][]) {
     const at: V3 = [x, 17.2, -9]
     const board = new Mesh(new PlaneGeometry(10, 2.2), plate(text, '#141b24', '#e9edf2', 5))
     board.position.set(at[0], at[1], at[2])
@@ -183,7 +160,8 @@ function services() {
   // gallery along the front wall with its stairs
   kit.box('drain', [4, 6.4, 39], [168, 0.1, 2.6])
   kit.box('structure', [4, 6.15, 37.75], [168, 0.4, 0.2])
-  kit.rail([-80, 6.45, 37.75], [88, 6.45, 37.75])
+  // open where the two stairs arrive
+  for (const [a, b] of [[-80, -32], [-30, 56], [58, 88]]) kit.rail([a, 6.45, 37.75], [b, 6.45, 37.75])
   kit.rail([88, 6.45, 37.75], [88, 6.45, 40.2])
   for (let x = -80; x <= 88; x += 7) {
     kit.box('structure', [x, 3.1, 37.85], [0.26, 6.2, 0.26])
@@ -191,7 +169,7 @@ function services() {
     kit.beam('structure', [x, 4.6, 37.9], [x, 6.1, 40.2], 0.12)
   }
   for (const x of [-42, 46]) kit.stair([x, 0, 35.4], [x + 10, 6.45, 35.4], 1.2)
-  for (const x of [-42, 46]) kit.platform(x + 10, x + 12, 6.45, 34.8, 37.7, 'se', null)
+  for (const x of [-42, 46]) kit.platform(x + 10, x + 12, 6.45, 34.8, 37.7, 'ne', null)
   // pipe and cable rack below it
   for (const [y, z, r, key] of [[5.2, 38.6, 0.3, 'duct'], [4.5, 38.3, 0.16, 'greenDark'], [4.5, 39, 0.16, 'redPaint'], [3.9, 38.6, 0.12, 'bluePaint'], [3.4, 38.9, 0.1, 'galvanized']] as const) {
     kit.main(key, [-80, y, z], [88, y, z], r, 6)
@@ -265,21 +243,42 @@ function controlPanel() {
   return kit.build('control-panel')
 }
 
+/** The bridge over the transfer table: the one way to the drive side for people on foot. */
+function crossing() {
+  const kit = new Kit()
+  const { x, y, half, foot, width } = CROSSING
+  kit.platform(x - width / 2, x + width / 2, y, -half, half, 'we', null)
+  for (const s of [-1, 1]) {
+    kit.stair([x, 0, s * foot], [x, y, s * half], width)
+    for (const dx of [-1, 1]) {
+      kit.box('structure', [x + (dx * width) / 2, y / 2 - 0.1, s * (half - 0.25)], [0.2, y - 0.2, 0.2])
+      kit.box('concrete', [x + (dx * width) / 2, 0.12, s * (half - 0.25)], [0.5, 0.24, 0.5])
+      kit.beam('structure', [x + (dx * width) / 2, y - 1.4, s * (half - 0.25)], [x + (dx * width) / 2, y - 0.3, s * (half - 1.5)], 0.1)
+    }
+    // heat shield over the hot bar
+    kit.box('galvanized', [x, y - 0.42, s * 1.1], [width + 0.7, 0.05, 2.1])
+    kit.box('hazard', [x, y + 0.18, s * (half - 0.02)], [width - 0.1, 0.05, 0.12])
+  }
+  return kit.build('crossing')
+}
+
 export function buildYard() {
   const root = new Group()
   root.name = 'yard'
   root.add(controlPanel())
-  root.add(props(), slabStore(), cabin(-6, 25), cabin(-93, 22), cabin(128, 22), zoneSigns(), services())
+  root.add(props(), slabStore(), ...CABINS.map(({ x, z }) => cabin(x, z)), zoneSigns(), services(), crossing())
 
   // coil store: rows in cradles beyond the downcoiler, both sides of the aisle
   const next = random(63)
   const coils: Matrix4[] = []
   const cradles = new Kit()
-  for (const z of [-24, -20.6, -17.2, -10, -6.6, 0.4, 3.8, 26, 29.4, 32.8]) {
+  for (const z of [-24, -20.6, -17.2, -10, -6.6, 0.4, 3.8, 26.4, 29.6, 32.8]) {
     for (let x = z > 0 && z < 12 ? 232 : 224; x < 296; x += 2.5) {
       if (next() < 0.14) continue
       coils.push(at(x, 1.15, z, 0))
-      cradles.box('greenDark', [x, 0.12, z], [1.9, 0.24, 1.9])
+      // two sloping chocks under each coil
+      for (const s of [-1, 1]) cradles.box('oxidized', [x, 0.2, z + s * 0.62], [1.5, 0.2, 0.62], [s * -0.5, 0, 0])
+      cradles.box('castIron', [x, 0.06, z], [1.7, 0.12, 1.9])
     }
   }
   // the two sides of the aisle are left out of the picture separately

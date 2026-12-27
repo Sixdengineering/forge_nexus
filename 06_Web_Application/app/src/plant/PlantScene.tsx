@@ -29,6 +29,8 @@ import { lighting, materials } from './materials.ts'
 import { occlusionMap } from './occlusionMap.ts'
 import { plantClock } from './clock.ts'
 import { ROUNDS } from './rounds.ts'
+import { fillSolids } from './solids.ts'
+import { floorAt, solid } from './walk.ts'
 import { useCrew, type Crew } from './useCrew.ts'
 import { buildProcess } from './process.ts'
 import { QUALITY, type Quality } from './quality.ts'
@@ -124,6 +126,13 @@ function Plant({ animate, quality, cutaway, crew, onReady }: { animate: boolean;
     return () => drop.forEach((f) => f())
   }, [hall, yard, process, cranes, effects])
   useLayoutEffect(() => (crew ? world.sight.group(crew.root, true) : undefined), [crew])
+  useEffect(() => {
+    if (!crew) return
+    world.people = crew.places
+    return () => void (world.people = null)
+  }, [crew])
+  // what a visitor on foot cannot walk through
+  useEffect(() => (bank && ready ? fillSolids([hall.shell, hall.front, yard, process.root, bank.root, cranes.root.getObjectByName('crane-cradles')!]) : undefined), [bank, ready, hall, yard, process, cranes])
   useLayoutEffect(() => {
     if (!bank) return
     const drop = world.sight.add(bank.root, true)
@@ -135,7 +144,7 @@ function Plant({ animate, quality, cutaway, crew, onReady }: { animate: boolean;
   useEffect(() => {
     if (!import.meta.env.DEV) return
     const qa = window as unknown as Record<string, unknown>
-    const hooks: Record<string, unknown> = { ...process.hooks, __workers: () => crew?.report() ?? [], __clock: () => plantClock.time, __cranes: cranes.report }
+    const hooks: Record<string, unknown> = { ...process.hooks, __workers: () => crew?.report() ?? [], __clock: () => plantClock.time, __walk: { solid, floorAt }, __cranes: cranes.report }
     if (bank) Object.assign(hooks, { __bank: bank.angles, __f4: () => bank.angles()[3].slice(0, 4) })
     Object.assign(qa, hooks)
     return () => {

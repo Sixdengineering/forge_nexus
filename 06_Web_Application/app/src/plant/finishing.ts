@@ -215,11 +215,24 @@ export function buildFinishing(model: Group): Bank {
       return { roll, speed: (turn * STAND_SPEED[index]) / (radius * STAND_MODEL.scale) }
     })
     stand.add(machine)
-    const badge = plate(`F${index + 1}`, '#53613d', '#eceada')
+    const badge = plate(`F${index + 1}`, '#1c4f9c', '#f4f6f8')
     owned.push(badge.map!, badge)
     const sign = new Mesh(numbers, badge)
-    sign.position.set(0, 10.45, 3.05)
+    // between the brackets of the walkway above
+    sign.position.set(1.45, 10.45, 3.1)
     sign.raycast = () => {}
+    // the same number again at eye level, on the guard rail
+    const low = new Mesh(numbers, badge)
+    low.scale.setScalar(0.46)
+    low.position.set(STAND_X[index] - 2, 0.72, 5.76)
+    low.raycast = () => {}
+    root.add(low)
+    // and on the housing, over the F4 stencilled into the paint that all five share
+    const own = new Mesh(numbers, badge)
+    own.scale.setScalar(0.5)
+    own.position.set(STAND_X[index] - 1.02, 9.02, 3.13)
+    own.raycast = () => {}
+    root.add(own)
     machine.traverse((node) => {
       const mesh = node as Mesh
       if (!mesh.isMesh) return

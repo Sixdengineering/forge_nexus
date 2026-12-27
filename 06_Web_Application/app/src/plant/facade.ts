@@ -4,6 +4,8 @@ import { random } from './noise.ts'
 import { HALL } from './layout.ts'
 
 export type Bay = { x: number; glazed: boolean; dim: boolean; door: 'roller' | 'cabinets' | null; bracing: boolean }
+/** Glass starts above tall sheeting: high window strips, at the same height on both faces of the wall. */
+export const SILL = 14.7
 export const CHUNK = 60
 export const chunks = Array.from({ length: (HALL.to - HALL.from) / CHUNK }, (_, i): [number, number] => [HALL.from + i * CHUNK, HALL.from + (i + 1) * CHUNK])
 

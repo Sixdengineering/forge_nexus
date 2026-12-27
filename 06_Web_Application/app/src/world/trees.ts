@@ -1,10 +1,12 @@
-// Tree belts. Each tree is a trunk with clumps of leaf cards; far belts switch to a plain
-// low-polygon crown. Leaves are drawn in code from a seeded pattern.
+// Trees: belts and copses round the works, woods on the hills. Close ones are clumps of leaf
+// cards in four habits, broad, spreading, tall and conifer; distant ones switch to a light, uneven
+// crown. Leaves are drawn in code from a seeded pattern.
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial,
   Quaternion, SRGBColorSpace, Vector3,
 } from 'three'
 import { random } from '../plant/noise.ts'
+import { landHeight, riverAt, RIVER, woods } from './ground.ts'
 import { TREES } from './site.ts'
 import { outdoors, siteMaterials, tone } from './surfaces.ts'
 
@@ -43,18 +45,30 @@ function leafCard() {
   return t
 }
 
-/** One tree about 1 unit tall: `detail` gives leaf cards, otherwise a faceted crown. */
-function crown(seed: number) {
+type Habit = 'broad' | 'wide' | 'tall' | 'cone'
+/** Height of a leaf clump (0 at the foot of the crown, 1 at its top) to how far out it may stand. */
+const OUTLINE: Record<Habit, { from: number; reach: number; at: (k: number) => number }> = {
+  broad: { from: 0.26, reach: 0.33, at: (k) => Math.sqrt(Math.max(0, 1 - ((k - 0.42) / 0.62) ** 2)) },
+  wide: { from: 0.36, reach: 0.46, at: (k) => Math.sqrt(Math.max(0, 1 - ((k - 0.35) / 0.68) ** 2)) },
+  tall: { from: 0.14, reach: 0.17, at: (k) => Math.sqrt(Math.max(0, 1 - ((k - 0.45) / 0.58) ** 2)) },
+  cone: { from: 0.1, reach: 0.24, at: (k) => (1 - k) * 0.95 + 0.06 },
+}
+
+/** One tree about 1 unit tall, in leaf cards. */
+function crown(seed: number, habit: Habit) {
+  const shape = OUTLINE[habit]
   const next = random(seed)
   const [position, normal, uv, index]: number[][] = [[], [], [], []]
   const cards = 44
   for (let i = 0; i < cards; i++) {
     const a = next() * Math.PI * 2
-    const y = 0.34 + next() * 0.58
-    const spread = 0.3 * Math.sqrt(Math.max(0.05, 1 - ((y - 0.6) / 0.42) ** 2)) * (0.45 + next() * 0.6)
+    const k0 = next() ** (habit === 'cone' ? 1.35 : 1)
+    const y = shape.from + k0 * (0.96 - shape.from)
+    // a few boughs reach out further than the rest
+    const spread = shape.reach * shape.at(k0) * (0.45 + next() * 0.6) * (next() < 0.14 ? 1.25 : 1)
     const centre = new Vector3(Math.cos(a) * spread, y, Math.sin(a) * spread)
     const turn = new Quaternion().setFromAxisAngle(new Vector3(next() - 0.5, next() * 2, next() - 0.5).normalize(), next() * 6.3)
-    const size = 0.11 + next() * 0.09
+    const size = (0.1 + next() * 0.09) * (habit === 'tall' || habit === 'cone' ? 0.78 : 1)
     const k = position.length / 3
     for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const p = new Vector3(u * size, v * size, 0).applyQuaternion(turn).add(centre)
@@ -74,34 +88,52 @@ function crown(seed: number) {
   return g
 }
 
-function blob() {
-  const next = random(5)
-  const lobes = Array.from({ length: 6 }, (_, i) => {
-    const r = i ? 0.17 + next() * 0.08 : 0.3
-    const a = i * 1.3
-    const g = new IcosahedronGeometry(r, i ? 1 : 2)
-    g.translate(i ? Math.cos(a) * 0.2 : 0, 0.55 + (i ? (next() - 0.4) * 0.38 : 0), i ? Math.sin(a) * 0.2 : 0)
-    return g
-  })
+/** The distant crown: a few lobes pushed about unevenly, dark beneath and light on top. */
+function mass(seed: number, habit: Habit, lobesOf: number, fine: number) {
+  const next = random(seed)
+  const shape = OUTLINE[habit]
   const position: number[] = []
   const normal: number[] = []
-  for (const g of lobes) {
+  const color: number[] = []
+  for (let i = 0; i < lobesOf; i++) {
+    const k0 = lobesOf === 1 ? 0.45 : (i + 0.4) / lobesOf
+    const reach = shape.reach * shape.at(k0)
+    const a = i * 2.4 + next()
+    const out = lobesOf === 1 ? 0 : reach * (0.35 + next() * 0.4)
+    const y0 = shape.from + k0 * (0.96 - shape.from)
+    const r = lobesOf === 1 ? shape.reach : Math.max(0.07, reach * (0.62 + next() * 0.3))
+    const g = new IcosahedronGeometry(1, fine)
     const p = g.getAttribute('position')
-    for (let i = 0; i < p.count; i++) {
-      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)]
-      const k = 0.9 + 0.2 * Math.sin(x * 31 + y * 23) * Math.cos(z * 29 - y * 17)
-      position.push(x * k, 0.55 + (y - 0.55) * k, z * k)
-      const l = Math.hypot(x, (y - 0.5) * 1.1, z) || 1
-      normal.push(x / l, ((y - 0.5) * 1.1) / l, z / l)
+    const [sx, sy, sz] = [r * (0.85 + next() * 0.4), r * (lobesOf === 1 ? 1.15 : 0.8 + next() * 0.4), r * (0.85 + next() * 0.4)]
+    for (let v = 0; v < p.count; v++) {
+      const [px, py, pz] = [p.getX(v), p.getY(v), p.getZ(v)]
+      const bump = 1 + 0.2 * Math.sin(px * 5.1 + seed + i) * Math.cos(pz * 4.7 - py * 3.9 + i * 2)
+      const [x, y, z] = [Math.cos(a) * out + px * sx * bump, y0 + py * sy * bump, Math.sin(a) * out + pz * sz * bump]
+      position.push(x, y, z)
+      const l = Math.hypot(x * 1.2 + px * 0.4, y - 0.42 + py * 0.3, z * 1.2 + pz * 0.4) || 1
+      normal.push((x * 1.2 + px * 0.4) / l, (y - 0.42 + py * 0.3) / l, (z * 1.2 + pz * 0.4) / l)
+      const shade = 0.5 + 0.62 * Math.min(1, Math.max(0, (y - 0.15) / 0.75)) + 0.12 * py
+      color.push(shade, shade, shade)
     }
     g.dispose()
   }
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3))
   g.setAttribute('normal', new BufferAttribute(new Float32Array(normal), 3))
-  g.setAttribute('color', new BufferAttribute(new Float32Array(position.length).fill(1), 3))
+  g.setAttribute('color', new BufferAttribute(new Float32Array(color), 3))
   return g
 }
+
+/** Where the camera comes down to the entrance: nothing may grow into its way or stand in its view. */
+const DESCENT: [number, number][] = [[428, 343], [286, 207], [222, 152], [181, 117], [131, 70]]
+const inTheWay = (x: number, z: number) => DESCENT.slice(1).some(([bx, bz], i) => {
+  const [ax, az] = DESCENT[i]
+  const [dx, dz] = [bx - ax, bz - az]
+  const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+  // wider on the side the camera looks to, which is to the left of its way
+  const side = (x - ax) * dz - (z - az) * dx
+  return Math.hypot(x - ax - dx * t, z - az - dz * t) < (side > 0 ? 34 : 17)
+})
 
 export function buildTrees() {
   const root = new Group()
@@ -113,45 +145,96 @@ export function buildTrees() {
   leaves.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <normal_fragment_maps>', 'normal = normalize(vNormal);')
+      // small in the picture, a card would thin out to nothing: its leaves fill in instead
+      .replace('#include <alphatest_fragment>', `{ vec2 t = vMapUv * 512.; float small = .5 * log2(max(max(dot(dFdx(t), dFdx(t)), dot(dFdy(t), dFdy(t))), 1.)); diffuseColor.a *= 1. + small * .3; }
+        #include <alphatest_fragment>`)
       .replace('#include <aomap_fragment>', 'reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.08, .085, .035);')
   }
-  const near = [crown(7), crown(23)]
-  const far = blob()
+  const HABITS: Habit[] = ['broad', 'wide', 'tall', 'cone', 'broad']
+  const near = HABITS.map((h, i) => crown(7 + i * 16, h))
+  const far = HABITS.map((h, i) => mass(5 + i * 9, h, h === 'cone' ? 4 : 6, i % 2 ? 0 : 1))
   const next = random(2024)
   const spot = new Matrix4()
   const turn = new Quaternion()
   const up = new Vector3(0, 1, 0)
-  const tints = ['#676f4a', '#566341', '#74754b', '#4d5c40'].map((c) => tone(c))
+  const tints = ['#676f4a', '#566341', '#74754b', '#4d5c40', '#7d7a48', '#455638'].map((c) => tone(c))
+  const paint = (mesh: InstancedMesh, k: number, t: readonly number[], v: number, lift: number) => {
+    mesh.instanceColor ??= new InstancedBufferAttribute(new Float32Array(mesh.count * 3), 3)
+    mesh.instanceColor.setXYZ(k, t[0] * v * lift, t[1] * v * lift, t[2] * v * lift)
+  }
   const clusters = TREES.map(([x, z, w, d, n], c) => {
     // long belts are split so that only the stretch in view is drawn
-    const parts = Math.max(1, Math.round(w / 260))
+    const parts = Math.max(1, Math.round(w / 420))
     return Array.from({ length: parts }, (_, i) => {
-      const count = Math.max(4, Math.round(n / parts))
-      const cx = x - w / 2 + ((i + 0.5) * w) / parts
-      const close = new InstancedMesh(near[(c + i) % 2], leaves, count)
-      const plain = new InstancedMesh(far, siteMaterials().leaf, count)
-      for (let k = 0; k < count; k++) {
-        const h = 8 + next() * 9
-        turn.setFromAxisAngle(up, next() * 6.3)
-        spot.compose(new Vector3(cx + (next() - 0.5) * (w / parts), -0.1, z + (next() - 0.5) * d), turn, new Vector3(h * (0.85 + next() * 0.4), h, h * (0.85 + next() * 0.4)))
-        close.setMatrixAt(k, spot)
-        plain.setMatrixAt(k, spot)
-        const t = tints[Math.floor(next() * 4)]
-        const v = 0.75 + next() * 0.5
-        const colour = { r: t[0] * v, g: t[1] * v, b: t[2] * v }
-        plain.instanceColor ??= new InstancedBufferAttribute(new Float32Array(count * 3), 3)
-        plain.instanceColor.setXYZ(k, colour.r, colour.g, colour.b)
-      }
-      for (const mesh of [close, plain]) {
-        mesh.castShadow = mesh.receiveShadow = true
-        mesh.computeBoundingSphere()
-        mesh.raycast = () => {}
-        root.add(mesh)
-      }
-      const s = plain.boundingSphere!
-      return { close, plain, centre: s.center.clone(), radius: s.radius }
-    })
+      const [cx, wide] = [x - w / 2 + ((i + 0.5) * w) / parts, w / parts]
+      // groups of trees with gaps between them, and lower growth along the edges
+      const groups = Array.from({ length: Math.max(2, Math.round((wide * d) / 1500)) }, () => [cx + (next() - 0.5) * wide, z + (next() - 0.5) * d * 0.8, 9 + next() * 16])
+      const total = Math.max(5, Math.round(n / parts))
+      // two kinds to a stretch, a common one and a rarer one
+      return [[HABITS[(c + i) % 2], 0.68, (c + i) % 2], [HABITS[2 + ((c * 2 + i) % 3)], 0.32, 2 + ((c * 2 + i) % 3)]].map(([habit, share, which]) => {
+        const count = Math.max(2, Math.round(total * (share as number)))
+        const close = new InstancedMesh(near[which as number], leaves, count)
+        const plain = new InstancedMesh(far[which as number], siteMaterials().leaf, count)
+        for (let k = 0; k < count; k++) {
+          let [px, pz] = [cx + (next() - 0.5) * wide, z + (next() - 0.5) * d]
+          if (next() < 0.72) {
+            const [gx, gz, gr] = groups[Math.floor(next() * groups.length)]
+            const [a, r] = [next() * 6.3, gr * Math.sqrt(-Math.log(1 - next() * 0.92)) * 0.7]
+            px = Math.min(cx + wide / 2, Math.max(cx - wide / 2, gx + Math.cos(a) * r))
+            pz = Math.min(z + d / 2, Math.max(z - d / 2, gz + Math.sin(a) * r))
+          }
+          // moved along its belt until it stands clear
+          for (let tries = 0; tries < 12 && inTheWay(px, pz); tries++) px = cx + (next() - 0.5) * wide
+          const rim = Math.min(1, (d / 2 - Math.abs(pz - z)) / Math.min(12, d * 0.3))
+          const h = (inTheWay(px, pz) ? 0.22 : 1) * (6.5 + next() * 7 + next() ** 3 * 7) * (0.62 + 0.38 * Math.max(0, rim)) * (habit === 'tall' || habit === 'cone' ? 1.18 : 1)
+          turn.setFromAxisAngle(up, next() * 6.3)
+          const girth = h * (0.85 + next() * 0.4)
+          spot.compose(new Vector3(px, landHeight(px, pz) - 0.05, pz), turn, new Vector3(girth, h, h * (0.85 + next() * 0.4)))
+          close.setMatrixAt(k, spot)
+          plain.setMatrixAt(k, spot)
+          const t = tints[habit === 'cone' ? 3 + (k % 2) * 2 : Math.floor(next() * tints.length)]
+          const v = 0.75 + next() * 0.5
+          paint(plain, k, t, v, 1)
+          // the leaf picture has its own green: only its shade is varied
+          paint(close, k, [t[0] / 0.142, t[1] / 0.16, t[2] / 0.058], v, 0.86)
+        }
+        for (const mesh of [close, plain]) {
+          mesh.castShadow = mesh.receiveShadow = true
+          mesh.computeBoundingSphere()
+          mesh.raycast = () => {}
+          root.add(mesh)
+        }
+        const s = plain.boundingSphere!
+        return { close, plain, centre: s.center.clone(), radius: s.radius }
+      })
+    }).flat()
   }).flat()
+
+  // woods on the hills: a crown for every few trees, thickest where the land is coloured for them
+  const hill = [mass(61, 'broad', 3, 0), mass(73, 'wide', 3, 0), mass(88, 'cone', 3, 0)]
+  const quarters = [[-1, -1], [1, -1], [-1, 1], [1, 1]]
+  for (const [qx, qz] of quarters) for (const [kind, shape] of hill.entries()) {
+    const places: number[] = []
+    const most = (qz < 0 ? 1000 : 260) * 3
+    for (let tries = 0; tries < 14000 && places.length < most; tries++) {
+      const px = qx * next() ** 1.25 * 4200
+      const pz = qz < 0 ? -1060 - next() ** 1.4 * 3600 : 1150 + next() ** 1.4 * 2300
+      if (Math.abs(pz) < 1060 && Math.abs(px) < 1120 && qz < 0) continue
+      if (Math.abs(pz - riverAt(px)) < RIVER.width || Math.abs(pz - 277) < 60 || woods(px, pz) < 0.55 + next() * 0.14) continue
+      places.push(px, landHeight(px, pz), pz)
+    }
+    const mesh = new InstancedMesh(shape, siteMaterials().leaf, places.length / 3)
+    for (let k = 0; k < mesh.count; k++) {
+      const h = 9 + next() * 9
+      turn.setFromAxisAngle(up, next() * 6.3)
+      mesh.setMatrixAt(k, spot.compose(new Vector3(places[k * 3], places[k * 3 + 1] - 1.2, places[k * 3 + 2]), turn, new Vector3(h * (1 + next() * 0.6), h, h * (1 + next() * 0.6))))
+      paint(mesh, k, tints[kind === 2 ? 5 : Math.floor(next() * tints.length)], 0.62 + next() * 0.4, 1)
+    }
+    mesh.computeBoundingSphere()
+    mesh.raycast = () => {}
+    root.add(mesh)
+  }
+
   /** Leaf cards within `reach` metres, plain crowns beyond. */
   function detail(eye: Vector3, reach: number) {
     for (const c of clusters) {

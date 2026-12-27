@@ -171,3 +171,7 @@ Chapter 04 and the line view now share one plant and one canvas: the journey ent
 ## M4A.7 — 2026-12-27
 The homepage and the line view are one true-scale world: the steelworks stands round the 600 x 72 m hall and the camera enters through a real door. No vehicles; tracked slabs, strip and coils; working cranes; Blender-made workers. Exterior was complete in all 57 fresh loads. Balanced overview 2.81 to 1.63 ms per frame, 780 to 309 draw calls (RTX 5080).
 Unit 67/67, simulation UI 123/123, line 75/75, inspection 27/27. Failed: smoke 47/51, interface 128/129, journey 55/56; causes and what was not rerun are in 08_Checkpoints/M4A7_2026-12-27/CHECKPOINT.md.
+
+## M4A.8 — 2026-12-27
+The mill floor can be walked in first person with mouse look, collision, stairs and inspection. The hall follows the owner's photographs: green walkways, high-bay lamps, dark roof, roll sets and wound coils. Outside: higher opening, clouds, birds, a freight train, a few trucks, river valley and fuller trees. Coils were drawn inside out and are now solid.
+Unit 81/81, walk 32/32, journey, interface, simulation UI 123/123, line 75/75, inspection 27/27 and smoke 51/51 passed. Median frame cost 0.1 to 0.4 ms above M4A.7. Local only, not pushed. See 08_Checkpoints/M4A8_2026-12-27/CHECKPOINT.md.

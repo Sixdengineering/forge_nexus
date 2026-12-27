@@ -18,11 +18,55 @@ const smooth = (a: number, b: number, v: number) => {
 const wave = (x: number, z: number) =>
   Math.sin(x * 0.0021 + 1.3) * Math.cos(z * 0.0017 - 0.4) * 0.5 + Math.sin(x * 0.0057 + z * 0.0041) * 0.22 + Math.sin(x * 0.0113 - z * 0.0087 + 2) * 0.09 + 0.45
 
-/** Ground height: level inside the works, rising to low hills beyond. */
+/** The river winds through the valley behind the works. */
+export const RIVER = { width: 118, level: -1.1 }
+export const riverAt = (x: number) => -1590 + 210 * Math.sin(x * 0.00125 + 0.5) + 74 * Math.sin(x * 0.0036 + 1.9)
+/** Sharp-backed far hills. */
+const ridge = (x: number, z: number) => {
+  const a = 1 - Math.abs(Math.sin(x * 0.00074 + z * 0.00031 + 0.6 + 0.5 * Math.sin(z * 0.0009)))
+  const b = 1 - Math.abs(Math.sin(x * 0.0019 - z * 0.0011 + 2.1))
+  return a * a * 0.72 + b * 0.2 + 0.08 * Math.sin(x * 0.0061 + z * 0.0043)
+}
+
+/** Ground height: level inside the works, low hills beyond, wooded ridges behind those. The river
+ * valley and the railway cutting are kept low. */
 export function terrain(x: number, z: number) {
   const out = Math.max(Math.abs(x) - 1080, z > 0 ? z - 470 : -z - 1010, 0)
   if (!out) return -0.06
-  return -0.06 + smooth(60, 1900, out) * 175 * Math.max(0.05, wave(x, z)) + smooth(0, 200, out) * 5 * wave(x * 3, z * 3)
+  let h = smooth(60, 1900, out) * 175 * Math.max(0.05, wave(x, z)) + smooth(0, 200, out) * 5 * wave(x * 3, z * 3)
+  h += smooth(1900, 4700, out) * 430 * Math.max(0, ridge(x, z))
+  // level beside the tracks as far as the tunnels
+  const cut = (1 - smooth(26, 230, Math.abs(z - 277))) * (1 - smooth(TUNNEL - 20, TUNNEL + 70, Math.abs(x)))
+  h *= 1 - cut
+  const bank = Math.abs(z - riverAt(x))
+  if (bank < 700) h = h * smooth(RIVER.width * 0.5, 700, bank) - 4 * (1 - smooth(RIVER.width * 0.42, RIVER.width * 0.62, bank))
+  return h - 0.06
+}
+const TUNNEL = 2150
+
+/** Height of the land as it is drawn, between the points of its grid. */
+let drawn: { xs: number[]; zs: number[]; y: Float32Array } | null = null
+export function landHeight(x: number, z: number) {
+  if (!drawn) return terrain(x, z)
+  const find = (list: number[], v: number) => {
+    let [a, b] = [0, list.length - 1]
+    while (b - a > 1) {
+      const m = (a + b) >> 1
+      if (list[m] <= v) a = m
+      else b = m
+    }
+    return a
+  }
+  const { xs, zs, y } = drawn
+  const [i, j] = [find(xs, x), find(zs, z)]
+  const [u, v] = [(x - xs[i]) / (xs[i + 1] - xs[i]), (z - zs[j]) / (zs[j + 1] - zs[j])]
+  const at = (a: number, b: number) => y[((j + b) * xs.length + i + a) * 3 + 1]
+  return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v
+}
+/** Where the hills are wooded, 0 to 1. */
+export const woods = (x: number, z: number) => {
+  const n = 0.5 + 0.26 * Math.sin(x * 0.0043 + 2 * Math.sin(z * 0.0021)) + 0.24 * Math.cos(z * 0.0052 + 1.6 * Math.sin(x * 0.0027 + 1)) + 0.12 * Math.sin(x * 0.013 - z * 0.011)
+  return Math.min(1, Math.max(0, n))
 }
 
 const GRASS = '#4c5a33'
@@ -57,9 +101,10 @@ export function buildGround() {
   const axis = (from: number, to: number, near: [number, number], fine: number) => {
     const list: number[] = []
     for (let v = near[0]; v <= near[1]; v += fine) list.push(v)
-    for (let v = near[1] + 40, s = 60; v < to; v += s, s *= 1.22) list.push(v)
+    for (let v = near[1] + 24, s = 30; v < to; v += s, s *= 1.1) list.push(v)
     list.push(to)
-    for (let v = near[0] - 40, s = 60; v > from; v -= s, s *= 1.22) list.unshift(v)
+    // the river's valley, behind the works, needs closer points than the hills
+    for (let v = near[0] - 24, s = 30; v > from; v -= s, s *= v > -2000 && from < -6500 ? 1 : 1.1) list.unshift(v)
     list.unshift(from)
     return list
   }
@@ -76,11 +121,25 @@ export function buildGround() {
     const [dx, dz] = [terrain(x + e, z) - terrain(x - e, z), terrain(x, z + e) - terrain(x, z - e)]
     const l = Math.hypot(dx, dz, 2 * e)
     normal.set([-dx / l, (2 * e) / l, -dz / l], k)
+    const out = Math.max(Math.abs(x) - 1080, z > 0 ? z - 470 : -z - 1010, 0)
     let c = tone(wave(x * 2.3, z * 2.9) > 0.62 ? FIELD : wave(x * 1.7 + 90, z * 2.1) > 0.6 ? WOOD : GRASS)
+    if (out > 30) {
+      // a patchwork of fields in the lowlands, woods on the slopes
+      const [u, w] = [x * 0.94 + z * 0.34, z * 0.94 - x * 0.34]
+      const [i, j] = [Math.floor(u / 310), Math.floor((w + ((Math.floor(u / 310) * 97) % 130)) / 205)]
+      const pick = Math.abs(Math.sin(i * 127.1 + j * 311.7) * 43758.5453) % 1
+      c = tone(['#4c5a33', '#6f6e3e', '#5a6a38', '#87794a', '#46552f', '#74703f'][Math.floor(pick * 6)])
+      const high = position[k + 1]
+      const wooded = smooth(0.52, 0.66, woods(x, z) + smooth(90, 260, high) * 0.3)
+      const dark = tone(WOOD)
+      c = [c[0] + (dark[0] - c[0]) * wooded, c[1] + (dark[1] - c[1]) * wooded, c[2] + (dark[2] - c[2]) * wooded]
+      if (Math.abs(z - riverAt(x)) < RIVER.width * 0.75) c = tone('#7a7259')
+    }
     for (const [x0, x1, z0, z1, t] of ZONES) if (x >= x0 && x <= x1 && z >= z0 && z <= z1) c = tone(t)
     const v = 0.9 + next() * 0.2
     color.set([c[0] * v, c[1] * v, c[2] * v], k)
   }))
+  drawn = { xs, zs, y: position }
   const index: number[] = []
   const w = xs.length
   for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i + 1 < w; i++) {
@@ -139,7 +198,21 @@ export function buildGround() {
     strip(marks, 'concrete', -330, 330, z - 0.5, z + 0.5, 0.05, '#7f7c74')
     strip(marks, 'steel', -330, 330, z - 0.28, z + 0.28, 0.06, '#25282a')
   }
-  // tracks: ballast, sleepers and rails. No rolling stock anywhere.
+  // the river: a ribbon laid along its bed
+  for (let x = -3400; x < 3400; x += 60) {
+    const half = RIVER.width * 0.62
+    const [a, b] = [riverAt(x), riverAt(x + 60)]
+    roads.face('water', [x, RIVER.level, a + half], [x + 60, RIVER.level, b + half], [x + 60, RIVER.level, b - half], [x, RIVER.level, a - half], '#34505a')
+  }
+  // concrete portals where the through tracks enter the hills
+  for (const s of [-1, 1]) {
+    const x = s * (TUNNEL + 4)
+    for (const [z0, z1, y] of [[262, 264.4, 9], [290, 292.4, 9]]) roads.box('concrete', x, -1, (z0 + z1) / 2, 12, y + 1, z1 - z0, '#8d8a83')
+    roads.box('concrete', x, 8, 277.2, 12, 5, 30.4, '#8d8a83')
+    for (const z of [252, 302.4]) roads.box('concrete', x, -1, z, 10, 9, 20, '#7f7c75')
+    roads.box('steel', s * (TUNNEL + 11), 0, 277.2, 0.5, 8.4, 26, '#07080a')
+  }
+  // tracks: ballast, sleepers and rails
   for (const t of TRACKS) {
     const [a, b] = [t.x - t.length / 2, t.x + t.length / 2]
     strip(roads, 'soil', a, b, t.z - 1.9, t.z + 1.9, 0.16, '#6f665c')

@@ -1,5 +1,6 @@
 // On-screen walk controls for the factory floor: hold to move. Drag the view to look around.
 import type { RefObject } from 'react'
+import { drive } from '../plant/stage.ts'
 
 const PAD = [
   ['KeyW', 'ahead', 'Walk forward', '▲'],
@@ -12,7 +13,10 @@ export default function WalkPad({ keys }: { keys: RefObject<Set<string>> }) {
   return (
     <div className="walkpad" role="group" aria-label="Walk controls" data-keepout>
       {PAD.map(([code, area, label, glyph]) => {
-        const hold = () => void keys.current.add(code)
+        const hold = () => {
+          keys.current.add(code)
+          drive.redraw?.()
+        }
         const release = () => void keys.current.delete(code)
         return (
           <button

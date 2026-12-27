@@ -25,8 +25,12 @@ export const world = {
   /** close-up softening: centre in the world, strength, clear radius and whether F4 stays bright */
   focus: { point: null as Vector3 | null, level: 0, strength: 0, radius: 0.3 },
   sight: createSight(),
-  /** seconds of wind and water, held while paused */
+  /** people on the mill's floors, for a visitor on foot */
+  people: null as (() => { x: number; z: number; y: number }[]) | null,
+  /** seconds of the works' own machinery out of doors, held while the simulation is paused */
   time: 0,
+  /** seconds of weather, birds and traffic: runs on whatever the page or the simulation does */
+  air: 0,
 }
 
 /** Is a point under the hall's roof? */

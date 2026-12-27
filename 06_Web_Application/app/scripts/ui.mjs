@@ -1,6 +1,7 @@
 // M4A browser QA: full-screen line interface, three modes, six sections, inspector, F4 and F3
 // scenarios, simulation dock, toolbar, fullscreen, screen sizes and repeated mode switching.
-// Needs the dev server at http://127.0.0.1:5173.  Usage: node scripts/ui.mjs <outputDir>
+// Needs the dev server at http://127.0.0.1:5173.  Usage: node scripts/ui.mjs <outputDir> [part,part]
+// Parts: panels, views, people, cycles, sizes. They do not depend on one another, so several can run side by side.
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -9,6 +10,8 @@ import { join, resolve } from 'node:path'
 const BASE = 'http://127.0.0.1:5173/'
 const out = resolve(process.argv[2] ?? 'smoke-output')
 const shots = join(out, 'screenshots')
+const only = process.argv[3]
+const part = (name) => !only || only.split(',').includes(name)
 const STANDS = [1, 2, 3, 4, 5].map((n) => `HSM-FM-F${n}`)
 const KEYS = 'bearingTemp,motorLoad,rollSpeed,vibration,rollForce'
 
@@ -165,6 +168,9 @@ try {
     return [...document.querySelectorAll('.pin')].filter((p) => getComputedStyle(p).visibility === 'visible').map((p) => p.querySelector('.pin__box'))
       .filter((b) => { const a = b.getBoundingClientRect(); return panels.some((r) => a.left < r.right && a.right > r.left && a.top < r.bottom && a.bottom > r.top) }).map((b) => b.textContent) })()`)
 
+  // every part starts from the same window
+  await viewport(1672, 941, false)
+  if (part('panels')) {
   // ---- full-screen view and top bar ----
   await viewport(1672, 941, false)
   await load()
@@ -365,6 +371,8 @@ try {
   const behind = await js(`[...document.querySelectorAll('.pin')].filter((p) => getComputedStyle(p).visibility === 'visible').map((p) => p.querySelector('.pin__box').dataset.asset)`)
   check(behind.includes('HSM-COIL-01') && !behind.includes('HSM-FUR-01'), `looking down the line, hidden machines lose their labels (${behind.join()})`)
 
+  }
+  if (part('views')) {
   // ---- M4A.5: camera presets, clearance, walking and graphics presets ----
   await load()
   const hall = { x: 300, zBack: -30, zFront: 42, roof: 26 }
@@ -384,7 +392,7 @@ try {
       await screenshot('view-full-line.png')
     }
   }
-  check(seen.crane[1] > 20 && seen.overview[1] > 12 && Math.abs(seen.floor[1] - 1.75) < 0.01, 'crane, elevated and 1.75 m eye heights')
+  check(seen.crane[1] > 20 && seen.overview[1] > 12 && Math.abs(seen.floor[1] - 1.7) < 0.01, 'crane, elevated and 1.7 m eye heights')
   await toView('floor')
   check((await shown('.walkpad')) && /W A S D/.test(await text('.stage__hint')), 'factory floor offers walking')
   const hold = async (key, ms) => {
@@ -397,7 +405,7 @@ try {
   const start = await camera()
   await hold('w', 900)
   const ahead = await camera()
-  check(gap(start, ahead) > 3 && Math.abs(ahead[1] - 1.75) < 0.01, `W walks forward at eye height (${gap(start, ahead).toFixed(1)} m)`)
+  check(gap(start, ahead) > 3 && Math.abs(ahead[1] - 1.7) < 0.01, `W walks forward at eye height (${gap(start, ahead).toFixed(1)} m)`)
   await drag(700, 450, 200, 0)
   check(gap(ahead, await camera()) < 0.01, 'dragging looks around without moving')
   // walk at the finishing mill for long enough to reach it: the guarding stops the visitor
@@ -406,12 +414,17 @@ try {
   await hold('w', 5000)
   const pressed = await camera()
   check(pressed[2] > 3.3 && pressed[1] < 1.8, `machines block the way (stopped at x ${pressed[0].toFixed(1)}, z ${pressed[2].toFixed(1)})`)
+  // from open floor: that walk ends behind the F4 desk, which is solid too
+  await click('.reset')
+  await sleep(1200)
+  const open = await camera()
   const stepAt = await rect('[data-walk="KeyS"]')
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: stepAt.x + 20, y: stepAt.y + 20, button: 'left', clickCount: 1 })
   await sleep(700)
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: stepAt.x + 20, y: stepAt.y + 20, button: 'left', clickCount: 1 })
   await sleep(200)
-  check(gap(pressed, await camera()) > 2, 'the on-screen pad walks too')
+  const padded = gap(open, await camera())
+  check(padded > 2, `the on-screen pad walks too (${padded.toFixed(2)} m)`)
   await click('.reset')
   await sleep(2200)
   check(gap(await camera(), seen.floor) < 0.1, 'Reset restores the floor viewpoint')
@@ -433,8 +446,9 @@ try {
   }
   await escape()
 
+  }
   // ---- M4A.6: the people ----
-  {
+  if (part('people')) {
   await load()
   await js(`window.__mill.look([44, 4, 18], [34, 1, 10], 40)`)
   const crew = () => js('JSON.stringify(window.__workers())').then(JSON.parse)
@@ -471,6 +485,7 @@ try {
 
   }
 
+  if (part('cycles')) {
   // ---- repeated mode switching ----
   await load()
   await choose('HSM-RGH-01')
@@ -509,6 +524,8 @@ try {
   check(gap(cut, await camera()) < 0.01, 'reduced motion: inspection cuts instead of flying')
   await send('Emulation.setEmulatedMedia', { features: [] })
 
+  }
+  if (part('sizes')) {
   // ---- screen sizes ----
   for (const [width, height] of [[1920, 1080], [1280, 720], [1024, 768], [390, 844], [320, 568]]) {
     const size = `${width}x${height}`
@@ -534,6 +551,7 @@ try {
     }
   }
 
+  }
   check(problems.length === 0, `console clean, no external requests (${problems.length})`)
   for (const p of [...new Set(problems)]) say('      ' + p)
 } finally {

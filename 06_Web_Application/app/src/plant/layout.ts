@@ -72,7 +72,8 @@ export const OBSTACLES: Box[] = [
   [-262, -186, -10, 9.5], // its last bay and the furnace
   [-182, -168, -9, 7],
   [-129, -105, -18, 8.5], // edger and rougher with drives
-  ...STAND_X.map((x): Box => [x - 3.3, x + 3.3, -17, 6.2]),
+  // the finishing stands as one: the gaps between them lead straight to the hot strip
+  [STAND_X[0] - 3.3, STAND_X[4] + 3.3, -17, 6.2],
   [184, 212, -10, 8],
   // coil conveyor from the downcoilers out through the east wall
   [192, 300, 7, 10],
@@ -80,7 +81,8 @@ export const OBSTACLES: Box[] = [
   [-189.5, 186, -3.4, 3.4],
 ]
 
-export const WALK = { eye: 1.75, speed: 7, bounds: [HALL.from + 3, HALL.to - 3, HALL.back + 2, HALL.front - 2] as Box }
+/** Eye height, and metres a second at a walk and hurrying. */
+export const WALK = { eye: 1.7, speed: 4, run: 8.5, pitch: [-1.25, 1.35], bounds: [HALL.from + 3, HALL.to - 3, HALL.back + 2, HALL.front - 2] as Box }
 
 export const walkable = (x: number, z: number) =>
   x >= WALK.bounds[0] && x <= WALK.bounds[1] && z >= WALK.bounds[2] && z <= WALK.bounds[3] &&

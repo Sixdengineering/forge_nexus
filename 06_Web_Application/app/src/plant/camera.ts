@@ -2,7 +2,7 @@
 import { MathUtils, Vector3 } from 'three'
 import spec from '../assets/hsm-fm-f4.json' with { type: 'json' }
 import { isStand, type EquipmentId } from '../mill/assets.ts'
-import { bearingAnchor, clampInside, PLACES } from './layout.ts'
+import { bearingAnchor, clampInside, PLACES, WALK } from './layout.ts'
 import type { View } from './views.ts'
 
 export type Pose = { position: Vector3; target: Vector3; fov: number }
@@ -13,7 +13,7 @@ const pose = (position: [number, number, number], target: [number, number, numbe
 
 export function viewPose(view: View, width: number, height: number): Pose {
   const aspect = width / height
-  if (view === 'floor') return pose([43.6, 1.75, 15.6], [27, 6.1, -1], aspect < 1 ? 70 : 58)
+  if (view === 'floor') return pose([43.6, WALK.eye, 15.6], [27, 6.1, -1], aspect < 1 ? 70 : 58)
   if (view === 'crane') return pose([70, 23.5, 37], [18, 2.5, -4], aspect < 1 ? 58 : 42)
   if (view === 'line') {
     // the whole 600 m from outside, with roof and front wall taken away
