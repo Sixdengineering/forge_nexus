@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M4A.7 built (2026-12-27), committed locally, NOT pushed. M3M to M4A.6 also local only. No further milestone started.
-Next action: owner reviews M4A.7; push only on approval.
-Pending: push approval for M3M to M4A.7; rerun of three corrected or failed suites; Performance and Ultra timings; integrated-graphics laptop and real phone; project licensing.
+Current gate: milestones up to M4A.9.1 are committed and pushed to origin/main (527bebc, 2026-12-27). No further milestone started.
+Next action: owner reviews M4A.9.1.
+Pending: rerun of three corrected or failed suites; Performance and Ultra timings; integrated-graphics laptop and real phone; project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
