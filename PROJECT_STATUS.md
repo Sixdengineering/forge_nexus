@@ -175,3 +175,6 @@ Unit 67/67, simulation UI 123/123, line 75/75, inspection 27/27. Failed: smoke 4
 ## M4A.8 — 2026-12-27
 The mill floor can be walked in first person with mouse look, collision, stairs and inspection. The hall follows the owner's photographs: green walkways, high-bay lamps, dark roof, roll sets and wound coils. Outside: higher opening, clouds, birds, a freight train, a few trucks, river valley and fuller trees. Coils were drawn inside out and are now solid.
 Unit 81/81, walk 32/32, journey, interface, simulation UI 123/123, line 75/75, inspection 27/27 and smoke 51/51 passed. Median frame cost 0.1 to 0.4 ms above M4A.7. Local only, not pushed. See 08_Checkpoints/M4A8_2026-12-27/CHECKPOINT.md.
+
+## M4A.9 — 2026-12-27
+Free camera (hold right mouse, WASD flies along the view), sound green walkways, saddle cradles, deeper sky, stationary opening with vapour on the way down, rebuilt trucks and train with turning wheels, leaf wind, less uniform hot steel. Unit 84/84, build, journey route and control, interface panels and views, walk look and inspect passed; pointer lock checked in a visible Edge window. Not rerun: smoke, line, inspection, simulation UI, frame timings. Local only. Restore point checkpoint/pre-m4a9.

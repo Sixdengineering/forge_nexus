@@ -15,7 +15,7 @@
     "qa:twin": "node scripts/twin.mjs",
     "qa:ui": "node scripts/ui.mjs",
     "qa:walk": "node scripts/walk.mjs",
-    "test": "node --test tests/sim.test.mjs tests/layout.test.mjs tests/tracking.test.mjs tests/lifting.test.mjs tests/gait.test.mjs tests/world.test.mjs tests/walk.test.mjs"
+    "test": "node --test tests/sim.test.mjs tests/layout.test.mjs tests/tracking.test.mjs tests/lifting.test.mjs tests/gait.test.mjs tests/world.test.mjs tests/walk.test.mjs tests/flight.test.mjs"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",

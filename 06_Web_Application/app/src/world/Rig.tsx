@@ -8,10 +8,12 @@ import { MathUtils, Vector3, type PerspectiveCamera } from 'three'
 import type { EquipmentId } from '../mill/assets.ts'
 import { bearingPose, elevatedPose, focusPose, inspectPose, viewPose, type Pose } from '../plant/camera.ts'
 import { clampInside, PLACES, WALK } from '../plant/layout.ts'
-import { drive, getStage, setStage } from '../plant/stage.ts'
+import { drive, setStage } from '../plant/stage.ts'
 import { floorAt, pace, stride, type Feet } from '../plant/walk.ts'
+import { clampFlight } from '../plant/freeFlight.ts'
+import { useFreeCamera } from './useFreeCamera.ts'
 import type { Rect } from '../ui/useFrameInsets'
-import { doorAt, HOLD, journeyPose, REVEAL, revealOffset, type V } from './journey.ts'
+import { doorAt, HOLD, journeyPose, type V } from './journey.ts'
 import { canWalk, type SceneProps } from './props.ts'
 import { underRoof, world } from './shared.ts'
 
@@ -69,9 +71,6 @@ export function campusPose(width: number, height: number): Pose {
 }
 const CAMPUS = { near: 190, far: 960, low: 1.32 }
 
-// seconds since the works first came into view: the opening is shown once
-let opened = 0
-
 type Flight = { path: Pose[]; t: number; duration: number }
 
 export function CameraRig(props: SceneProps) {
@@ -113,6 +112,13 @@ export function CameraRig(props: SceneProps) {
   const looks = useRef(0)
   const way = useMemo(() => new Vector3(), [])
 
+  // on foot, in the cut-away, in a presentation and at the bearing the camera is spoken for
+  const freeCam = useFreeCamera(inMill && !walking && !shot && !bearing && !(view === 'line' && !selected), controls, () => {
+    flight.current = null
+    arrival.current = null
+    easing.current = null
+    touched.current = true
+  })
   const readHeading = () => {
     camera.getWorldDirection(way)
     heading.current = { yaw: Math.atan2(-way.x, -way.z), pitch: Math.asin(MathUtils.clamp(way.y, -1, 1)) }
@@ -208,7 +214,10 @@ export function CameraRig(props: SceneProps) {
     }
     // panels put away or the window resized: a visitor on foot stays where they are
     if (walking && !moved && !flight.current) return
-    if (moved) touched.current = false
+    if (moved) {
+      touched.current = false
+      freeCam.setFlown(false)
+    }
     // starting again on foot is a cut: a flight would pass through the machines
     const again = walking && before.view === 'floor' && !before.selected && before.resetCount !== resetCount
     // a move that would pass through the walls is a cut
@@ -359,14 +368,6 @@ export function CameraRig(props: SceneProps) {
     }
     if (journey) {
       const pose = routePose(open ? drive.journey : Math.min(drive.journey, HOLD), size.width, size.height)
-      if (opened < REVEAL) {
-        // timed, not scrolled: it only ever goes forward
-        if (reducedMotion) opened = REVEAL
-        else if (getStage().siteReady) opened += Math.min(delta, 0.05)
-        const [x, y, z] = revealOffset(opened, drive.journey)
-        pose.position.set(pose.position.x + x, pose.position.y + y, pose.position.z + z)
-        pose.target.y += y * 0.75
-      }
       const blend = back.current
       let k = 1
       if (blend) {
@@ -462,9 +463,10 @@ export function CameraRig(props: SceneProps) {
   // the close views go nearer than free orbiting; the cut-away stands far outside the hall
   useFrame(() => {
     const orbit = controls.current
-    if (orbit && inMill && !walking && !flight.current && !arrival.current && view !== 'line' && !bearing) {
+    if (orbit && inMill && !walking && !flight.current && !arrival.current && view !== 'line' && !bearing && !drive.flying) {
       // never through a wall, the floor or the roof
-      clampInside(camera.position)
+      if (freeCam.flown) clampFlight(camera.position)
+      else clampInside(camera.position)
       camera.lookAt(orbit.target)
     }
   }, -0.8)
@@ -473,14 +475,14 @@ export function CameraRig(props: SceneProps) {
     <OrbitControls
       ref={controls}
       makeDefault
-      enabled={!journey && !bearing && !walking && !entering}
+      enabled={!journey && !bearing && !walking && !entering && !freeCam.flying}
       enablePan={false}
       enableDamping={!reducedMotion}
       dampingFactor={0.09}
-      minDistance={mode === 'campus' ? CAMPUS.near : 5}
+      minDistance={mode === 'campus' ? CAMPUS.near : freeCam.flown ? 1 : 5}
       maxDistance={mode === 'campus' ? CAMPUS.far : view === 'line' ? 1800 : 190}
-      minPolarAngle={mode === 'campus' ? 0.5 : 0.2}
-      maxPolarAngle={mode === 'campus' ? CAMPUS.low : 1.62}
+      minPolarAngle={mode === 'campus' ? 0.5 : freeCam.flown ? 0.01 : 0.2}
+      maxPolarAngle={mode === 'campus' ? CAMPUS.low : freeCam.flown ? Math.PI - 0.01 : 1.62}
       onStart={() => {
         flight.current = null
         touched.current = true

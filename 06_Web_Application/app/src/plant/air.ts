@@ -158,7 +158,7 @@ export function createAir() {
       const map = light?.shadow.map?.texture ?? null
       uniforms.shade.value = map
       if (light) uniforms.toSun.value.copy(light.shadow.matrix)
-      uniforms.beams.value = map ? 0.0021 * strength : 0
+      uniforms.beams.value = map ? 0.00145 * strength : 0
       uniforms.gloss.value = strength * 0.85
       uniforms.vapour.value = vapour
     },

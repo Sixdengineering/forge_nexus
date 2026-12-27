@@ -7,6 +7,7 @@ import {
 } from 'three'
 import { random } from '../plant/noise.ts'
 import { landHeight, riverAt, RIVER, woods } from './ground.ts'
+import { ground } from './surfaces.ts'
 import { TREES } from './site.ts'
 import { outdoors, siteMaterials, tone } from './surfaces.ts'
 
@@ -143,6 +144,16 @@ export function buildTrees() {
   outdoors(leaves)
   // lit as one rounded crown from either side of a card, with some light coming through
   leaves.onBeforeCompile = (shader) => {
+    // a light wind moves each clump in its own time, more the higher it hangs
+    shader.uniforms.windTime = ground.time
+    shader.vertexShader = 'uniform float windTime;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      {
+        vec3 root = instanceMatrix[3].xyz;
+        float phase = dot(root.xz, vec2(.071, .113)) + position.x * 9. + position.z * 7. + position.y * 5.;
+        float reach = smoothstep(.15, .9, position.y);
+        transformed.x += reach * (.012 * sin(windTime * 1.5 + phase) + .006 * sin(windTime * 3.7 + phase * 2.));
+        transformed.z += reach * .009 * sin(windTime * 1.9 + phase * 1.3);
+      }`)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <normal_fragment_maps>', 'normal = normalize(vNormal);')
       // small in the picture, a card would thin out to nothing: its leaves fill in instead

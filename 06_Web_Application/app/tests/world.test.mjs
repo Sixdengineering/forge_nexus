@@ -6,7 +6,7 @@ import { HALL } from '../src/plant/layout.ts'
 import { OUTSIDE } from '../src/plant/rounds.ts'
 import { moment, schedule } from '../src/plant/gait.ts'
 import { APRON, BUILDINGS, CLARIFIERS, COOLING_TOWERS, ENTRANCE, GAS_HOLDERS, STACKS, TANKS, FOOTWAY, insideBuilding, OVER_ENTRANCE, ROADS, TRACKS, TREES, bayNumber } from '../src/world/site.ts'
-import { CHAPTER_AT, doorAt, HOLD, journeyPose, REVEAL, revealOffset, THRESHOLD, timeline } from '../src/world/journey.ts'
+import { CHAPTER_AT, doorAt, HOLD, journeyPose, THRESHOLD, timeline } from '../src/world/journey.ts'
 import { circuitLength, CIRCUITS, DRIVERS, onCircuit, RAIL, TRAIN_LENGTH, trainAt } from '../src/world/routes.ts'
 import { underRoof } from '../src/world/shared.ts'
 import { FAST, lastStep, nextStep, pixelRatio, SLOW, STEPS } from '../src/world/resolution.ts'
@@ -180,9 +180,9 @@ test('the freight train runs on a real track, clear of everything, and turns rou
   assert.ok(wrapped >= 1)
 })
 
-test('the opening settles by itself, never turns back, and is over before the approach', () => {
-  let last = Infinity
-  for (let t = 0; t <= REVEAL; t += 0.1) { const [x] = revealOffset(t, 0); assert.ok(x <= last + 1e-9); last = x }
-  assert.deepEqual(revealOffset(REVEAL, 0).map(Math.abs), [0, 0, 0])
-  assert.deepEqual(revealOffset(0, 0.13).map(Math.abs), [0, 0, 0])
+test('the opening view stands still: it depends on the scroll position alone', () => {
+  const [a, b] = [journeyPose(0, 1.78, END), journeyPose(0, 1.78, END)]
+  assert.deepEqual(a, b)
+  const rig = readFileSync(new URL('../src/world/Rig.tsx', import.meta.url), 'utf8')
+  assert.ok(!/revealOffset|opened </.test(rig), 'no timed camera move')
 })

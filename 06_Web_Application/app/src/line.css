@@ -127,6 +127,21 @@
   display: none;
 }
 
+/* mouse and keys for a fine pointer, touch words for a finger */
+.hint--touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .hint--fly {
+    display: none;
+  }
+
+  .hint--touch {
+    display: inline;
+  }
+}
+
 /* ---------- on foot ---------- */
 
 .mill button.walkhud__start {

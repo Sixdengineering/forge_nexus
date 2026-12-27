@@ -32,14 +32,6 @@ const KEYS: Key[] = [
   { s: 0.92, p: [92, 12.2, 29.6], at: [18, 6.6, -1.4], fov: [43, 60] },
 ]
 
-/** The slow reveal when the page opens: how far back and up the camera starts from the first view.
- * It settles by itself in REVEAL seconds, and sooner if the visitor sets off. */
-export const REVEAL = 9
-export const revealOffset = (seconds: number, s: number): V => {
-  const left = (1 - ramp(0, REVEAL, seconds)) * (1 - ramp(0, 0.13, s))
-  return [150 * left, 74 * left, 128 * left]
-}
-
 const minus = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const length = (a: V) => Math.hypot(a[0], a[1], a[2])
 

@@ -147,7 +147,12 @@ function cradles() {
         kit.box('oxidized', [s.x, y, s.z], [8.6, 0.25, 2.1])
         for (const dx of [-3, 3]) kit.box('castIron', [s.x + dx, y + 0.15, s.z], [0.2, 0.05, 2.1])
       }
-    } else if (job.load === 'roll') for (const e of [-1, 1]) kit.box('castIron', [s.x + e * 3.25, 0.37, s.z], [0.4, 0.74, 0.9])
+    } else if (job.load === 'roll') for (const e of [-1, 1]) {
+      // a welded saddle: base plate, two cheeks sloping up to the neck it carries
+      kit.box('greenDark', [s.x + e * 3.25, 0.1, s.z], [0.62, 0.2, 1.3])
+      for (const c of [-1, 1]) kit.box('yellow', [s.x + e * 3.25, 0.42, s.z + c * 0.36], [0.34, 0.6, 0.2], [c * -0.42, 0, 0])
+      kit.box('steel', [s.x + e * 3.25, 0.3, s.z], [0.3, 0.2, 0.6])
+    }
     else for (const e of [-1, 1]) kit.box('greenDark', [s.x, 0.12, s.z + e * 0.62], [1.9, 0.34, 0.5])
   }
   return kit.build('crane-cradles')

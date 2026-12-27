@@ -58,7 +58,7 @@ export function hallLight(material: MeshStandardMaterial) {
         float panel = abs(mod(p.x + .42 * p.y - .2 * p.z + 3., 15.) - 7.5);
         float pool = (1. - smoothstep(1.4, 4.6, panel)) * (1. - roof) * max(.25, n.y * .5 + .75);
         vec3 body = max(vec3(0.), outgoingLight - totalEmissiveRadiance);
-        body *= shade * mix(1., .40, roof);
+        body *= shade * mix(1., .34, roof);
         body *= mix(vec3(.90, .92, .96), vec3(1.1, 1.08, 1.04), pool);
         // the high-bay lamps: four rows, a lamp every 7.5 m, alternately warm and cool
         {
@@ -436,8 +436,8 @@ function build() {
     window: glazing('#9dbcda', 0.52),
     windowDim: glazing('#6e8aa6', 0.38),
     skylight: glow('#b9cfe4', 0.44),
-    lamp: glow('#ffe0ae', 5.2),
-    lampCool: glow('#dcebff', 5.2),
+    lamp: glow('#ffe0ae', 6.2),
+    lampCool: glow('#dcebff', 6.2),
     signal: glow('#2dff86', 2.4),
     ember: glow('#ff8a1e', 2.6),
     emberDim: glow('#c23c07', 1.2),

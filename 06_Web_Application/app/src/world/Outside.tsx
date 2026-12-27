@@ -3,12 +3,13 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three'
 import { QUALITY, type Quality } from '../plant/quality.ts'
+import { drive } from '../plant/stage.ts'
 import { simStore } from '../sim/store.ts'
 import { OUTSIDE } from '../plant/rounds.ts'
 import { useCrew } from '../plant/useCrew.ts'
 import { buildMotion, buildPlumes, buildSky } from './air.ts'
 import { buildBirds } from './birds.ts'
-import { buildClouds } from './clouds.ts'
+import { buildClouds, buildWisps } from './clouds.ts'
 import { buildTraffic } from './traffic.ts'
 import { buildBuildings } from './buildings.ts'
 import { buildGround, shadeMap } from './ground.ts'
@@ -25,7 +26,7 @@ let made: ReturnType<typeof make> | undefined
 function make() {
   const land = buildGround()
   ground.shade.value = shadeMap()
-  return { land, buildings: buildBuildings(), works: buildWorks(), trees: buildTrees(), sky: buildSky(), motion: buildMotion(), birds: buildBirds(), clouds: buildClouds(), traffic: buildTraffic(world.skyLight) }
+  return { land, buildings: buildBuildings(), works: buildWorks(), trees: buildTrees(), sky: buildSky(), motion: buildMotion(), birds: buildBirds(), clouds: buildClouds(), wisps: buildWisps(), traffic: buildTraffic(world.skyLight) }
 }
 export const site = () => (made ??= make())
 let shell: ReturnType<typeof buildSkin> | undefined
@@ -69,7 +70,7 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
     // the air and the fans never stop
     const drop = [s.land.land, s.land.roads, s.land.marks, s.buildings, s.works].map((root) => sight.add(root, false))
     s.trees.root.userData.still = true
-    drop.push(sight.group(s.trees.root, false), sight.group(s.motion.root, false), sight.group(s.sky.mesh, false), sight.group(s.birds.mesh, false), sight.group(s.clouds.mesh, false), sight.group(s.traffic.root, false))
+    drop.push(sight.group(s.trees.root, false), sight.group(s.motion.root, false), sight.group(s.sky.mesh, false), sight.group(s.birds.mesh, false), sight.group(s.clouds.mesh, false), sight.group(s.wisps.mesh, false), sight.group(s.traffic.root, false))
     s.trees.leaves.envMap = s.traffic.paint.envMap = world.skyLight
     world.stale.near = world.stale.far = true
     invalidate()
@@ -90,6 +91,9 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
     s.sky.material.uniforms.drift.value = air
     s.birds.material.uniforms.time.value = air
     s.clouds.material.uniforms.time.value = air
+    s.wisps.material.uniforms.time.value = air
+    const down = drive.journey
+    s.wisps.material.uniforms.veil.value = MathUtils.smoothstep(down, 0.02, 0.09) * (1 - MathUtils.smoothstep(down, 0.17, 0.235))
     plumes.material.uniforms.time.value = 40 + air
     if (world.inside < 1 || world.cut) s.traffic.update(air)
     if (world.inside < 1 || world.cut) s.motion.update(t)
@@ -113,6 +117,7 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
       <primitive object={s.motion.root} dispose={null} />
       <primitive object={s.traffic.root} dispose={null} />
       <primitive object={s.clouds.mesh} dispose={null} />
+      <primitive object={s.wisps.mesh} dispose={null} />
       <primitive object={s.birds.mesh} dispose={null} />
       <primitive object={plumes.mesh} dispose={null} />
       {crew && <group visible={peopled}><primitive object={crew.root} dispose={null} /></group>}

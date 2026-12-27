@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
-import { getStage, setStage, useStage } from './plant/stage.ts'
+import { drive, getStage, setStage, useStage } from './plant/stage.ts'
 import { isStand, type EquipmentId } from './mill/assets.ts'
 import { VIEWS, type View } from './plant/views.ts'
 import { useF4Model } from './mill/f4.ts'
@@ -55,7 +55,7 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
   useEffect(() => {
     if (view === 'overview' || presenting || (selected && view !== 'floor')) return
     const exit = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || drive.flying) return
       event.stopPropagation()
       // from a machine back to the walk, from the walk to the overview
       if (selected) return onSelect(null)
@@ -68,7 +68,7 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
   useEffect(() => {
     if (!presenting) return
     const exit = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || drive.flying) return
       event.stopPropagation()
       setShot(0)
     }
@@ -150,7 +150,9 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
               <Callout anchor={callout} onInspect={() => onMode('inspect')} />
             </div>
             {!ready && <p className="stage__loading">Loading 3D view…</p>}
-            {ready && !hidden && !presenting && !strolling && (walking ? <p className="stage__hint">W A S D walk · Shift hurries · drag to look · E inspects · Esc leaves</p> : mode === 'explore' && <p className="stage__hint">Drag to orbit · scroll or pinch to zoom</p>)}
+            {ready && !hidden && !presenting && !strolling && (walking ? <p className="stage__hint">W A S D walk · Shift hurries · drag to look · E inspects · Esc leaves</p> : !bearing && view !== 'line' && (
+              <p className="stage__hint"><span className="hint--fly">Hold RMB + Mouse to look · WASD to fly</span><span className="hint--touch">Drag to orbit · scroll or pinch to zoom</span></p>
+            ))}
             {ready && walking && !hidden && <WalkHud stage={stage} engaged={engaged} onEngaged={setEngaged} onExit={leaveWalk} onReset={startAgain} onInspect={inspectNear} keys={pad} />}
             {ready && view === 'floor' && selected && !presenting && (
               <button type="button" className="control backline backline--walk" data-keepout onClick={() => (onSelect(null), engaged && takeMouse(stage.current))}>

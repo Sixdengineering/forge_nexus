@@ -99,23 +99,22 @@ export function floorMaterial(map: Texture, detail: Tile) {
           vec2 st = (p - vec2(${HALL.from}., ${HALL.back}.)) / vec2(${HALL.to - HALL.from}., ${HALL.front - HALL.back}.);
           float d = (texture2D(floorPaths, st).r - .5) * ${(2 * REACH).toFixed(1)};
           float use = mid.a * .5 + fine.a * .32 + broad.a * .18;
-          // paint is lost where slabs meet, along its edges, and in patches where people cross
+          // a sound epoxy coating: unbroken, crisp at the edges, with only light marks of use
           vec2 joint = abs(fract(p / 6. + .5) - .5) * 6.;
-          float seam = min(joint.x, joint.y);
-          float lost = smoothstep(.585, .625, use + .045 * smoothstep(.45, 0., abs(d + .12)) + .13 * (1. - smoothstep(.0, .22, seam)));
-          float bare = max(lost, 1. - smoothstep(.02, .02 + px, seam));
+          float seam = 1. - smoothstep(.008, .008 + px, min(joint.x, joint.y));
           float inPath = 1. - smoothstep(-px * .5, px * .5, d);
-          float border = inPath * smoothstep(-.17 - px * .5, -.17 + px * .5, d);
+          float border = inPath * smoothstep(-.15 - px * .5, -.15 + px * .5, d);
           // two thin yellow lines keep people off the machines' side and the drive side
-          float guard = max(fLine(abs(p.y - 13.2), .055, px) * step(.3, d), fLine(abs(p.y + 21.5), .06, px));
-          vec3 green = vec3(.044, .112, .083) * (.78 + mid.r * .34 + (fine.r - .5) * .22);
-          // trodden paler down the middle
-          green = mix(green, vec3(.098, .138, .114), smoothstep(.42, .68, fine.g * .5 + mid.g * .5) * .32);
-          vec3 yellow = vec3(.50, .285, .016) * (.8 + mid.r * .35);
-          float cover = max(inPath, guard) * (1. - bare) * (1. - gap);
-          diffuseColor.rgb = mix(diffuseColor.rgb, mix(green, yellow, max(border, guard)), cover * .95);
-          fRough = mix(fRough, .56 + (mid.g - .5) * .25, cover);
+          float guard = max(fLine(abs(p.y - 13.2), .05, px) * step(.3, d), fLine(abs(p.y + 21.5), .055, px));
+          vec3 green = vec3(.033, .093, .065) * (.94 + mid.r * .12 + (fine.r - .5) * .07);
+          // a touch paler where boots go
+          green *= 1. + (smoothstep(.45, .75, use) - .5) * .09 * (1. - smoothstep(.2, 1.2, abs(d + 1.)));
+          vec3 yellow = vec3(.56, .34, .014) * (.93 + mid.r * .14);
+          float cover = max(inPath, guard);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(green, yellow, max(border, guard)) * (1. - seam * .35), cover);
+          fRough = mix(fRough, .46 + (mid.g - .5) * .14 + (fine.g - .5) * .06, cover);
           fMetal *= 1. - cover;
+          gap *= 1. - cover;
           diffuseColor.rgb *= 1. - gap * .9;
           fRough = clamp(mix(fRough, 1., gap), .2, 1.);
         }`)

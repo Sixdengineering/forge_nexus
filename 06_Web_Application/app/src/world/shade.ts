@@ -16,11 +16,11 @@ const SUN_GLSL = `vec3(${v(SUN.x)}, ${v(SUN.y)}, ${v(SUN.z)})`
 export const AIR = `
   vec3 airlight(vec3 d) {
     float s = max(dot(normalize(vec3(d.x, .12, d.z)), normalize(vec3(${v(SUN.x)}, .12, ${v(SUN.z)}))), 0.);
-    return mix(vec3(.40, .52, .68), vec3(1.02, .80, .58), pow(s, 5.) * .62 + s * .14);
+    return mix(vec3(.27, .40, .60), vec3(.70, .60, .48), pow(s, 5.) * .55 + s * .10);
   }`
 
 /** Fog density out of doors and inside the hall; the shader reads which one applies from it. */
-export const HAZE = { outside: 0.00021, inside: 0.0033 }
+export const HAZE = { outside: 0.00015, inside: 0.0033 }
 
 let done = false
 export function installShade() {
@@ -94,19 +94,21 @@ export const SKY = `
   vec3 skyAt(vec3 d) {
     float up = max(d.y, 0.);
     float sun = max(dot(d, ${SUN_GLSL}), 0.);
-    vec3 zenith = vec3(.085, .20, .46);
-    vec3 col = mix(airlight(d), mix(vec3(.24, .42, .70), zenith, smoothstep(.12, .75, up)), 1. - exp(-up * 6.5));
-    col += vec3(1.25, .78, .40) * (pow(sun, 9.) * .22 + pow(sun, 90.) * .7);
+    vec3 zenith = vec3(.028, .085, .30);
+    vec3 col = mix(airlight(d), mix(vec3(.13, .28, .56), zenith, smoothstep(.08, .6, up)), 1. - exp(-up * 6.5));
+    col += vec3(1.1, .68, .34) * (pow(sun, 9.) * .12 + pow(sun, 90.) * .45);
     // scattered cumulus on a flat layer, thinned out towards the horizon
     if (d.y > .015) {
       vec2 p = d.xz / (d.y + .10);
       float n = cloudAt(p);
-      float body = smoothstep(.50, .66, n);
+      float body = smoothstep(.53, .63, n);
       // brighter on the side that faces the sun
       float lee = cloudAt(p + ${SUN_GLSL}.xz * .10);
-      float lit = clamp(.62 + (n - lee) * 5., .25, 1.25);
-      vec3 cloud = mix(vec3(.40, .47, .58), vec3(1.55, 1.30, 1.05), lit);
-      col = mix(col, cloud, body * smoothstep(.015, .14, d.y) * .86);
+      float lit = clamp(.45 + (n - lee) * 7.5, 0., 1.);
+      // thick middles are shaded from below; thin edges catch the sun
+      float thick = smoothstep(.56, .72, n);
+      vec3 cloud = mix(vec3(.19, .24, .36), vec3(.98, .86, .72), lit) * mix(1.12, .78, thick);
+      col = mix(col, cloud, body * smoothstep(.02, .16, d.y) * .9);
     }
     return col;
   }`

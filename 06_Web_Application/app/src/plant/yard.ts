@@ -90,8 +90,10 @@ function props() {
         const bx = x + (k % 2) * 1.7
         const bz = z + Math.floor(k / 2) * 1.6
         kit.box('oxidized', [bx, 0.09, bz], [1.4, 0.16, 1.3])
-        kit.box('castIron', [bx, 0.62, bz], [0.94, 0.9, 1.04])
+        kit.box('steel', [bx, 0.62, bz], [0.94, 0.9, 1.04])
         kit.cyl('steel', [bx + 0.48, 0.62, bz], 0.3, 0.06, 'x', 20)
+        kit.cyl('brushed', [bx + 0.52, 0.62, bz], 0.17, 0.08, 'x', 20)
+        for (const dz of [-0.36, 0.36]) for (const dy of [-0.3, 0.3]) kit.cyl('steel', [bx + 0.49, 0.62 + dy, bz + dz], 0.045, 0.06, 'x', 8)
       }
     }
   }

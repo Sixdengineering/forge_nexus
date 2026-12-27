@@ -59,6 +59,8 @@ export function useStage<T>(select: (s: Stage) => T) {
 export const drive = {
   /** where the journey's camera is along its route, 0 to 1 */
   journey: 0,
+  /** the free camera is being held */
+  flying: false,
   /** asks for a frame when nothing is animating (reduced motion) */
   redraw: null as (() => void) | null,
 }

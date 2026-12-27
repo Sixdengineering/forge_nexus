@@ -12,7 +12,7 @@ import { COILERS, CORE, type Line } from './tracking.ts'
 export const GLOW = `
   vec3 glowAt(float t) {
     float k = clamp((t - 5.4) / 7., 0., 1.);
-    return vec3(3.3, 1.28 * k + .12, .34 * k * k) * vec3(pow(k, 1.55), pow(k, 1.75), pow(k, 1.9)) * 1.15;
+    return vec3(3.1, 1.12 * k + .1, .26 * k * k) * vec3(pow(k, 1.55), pow(k, 1.85), pow(k, 2.1)) * 1.02;
   }
   // temperature along the line, from the charging table to the downcoilers
   float heatAt(float x) {
@@ -60,7 +60,9 @@ function steel(kind: 'bar' | 'coil') {
         vec4 scale = texture2D(detail, vec2(vSteel.x * .33 * draw, vSteel.y * .46));
         vec4 fine = texture2D(detail, vec2(vSteel.x * 1.3 * draw, vSteel.y * 1.7) + .4);
         float crust = smoothstep(.50, .66, scale.a * .6 + fine.r * .4);
-        float cool = crust * mix(1.5, .75, smoothstep(.2, .02, vSteel.z)) + pow(vEdge, 14.) * 1.1 + (fine.g - .5) * .7;
+        float cool = crust * mix(2.1, 1.05, smoothstep(.2, .02, vSteel.z)) + pow(vEdge, 9.) * 1.5 + (fine.g - .5) * 1.1;
+        // broad reaches that hold their heat and others already dulling, carried along with the steel
+        cool += (texture2D(detail, vec2(vSteel.x * .045 * draw, vSteel.y * .2) + .7).r - .5) * 3.2;
         float cold = step(vHeat, 3.);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .085, .065), cold * .6) * (.7 + scale.r * .6);` : `#include <color_fragment>
         vec4 scale = vEdge < .995 ? texture2D(detail, vSteel.zz * .7) : texture2D(detail, vec2(vSteel.x * .21, vSteel.y * .5));

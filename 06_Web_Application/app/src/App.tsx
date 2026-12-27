@@ -3,6 +3,7 @@ import CampusView from './CampusView'
 import Landing from './Landing'
 import MillView from './MillView'
 import PlantHost from './plant/PlantHost'
+import { drive } from './plant/stage.ts'
 import type { Mode } from './ui/TopBar'
 import { isStand, type EquipmentId } from './mill/assets.ts'
 
@@ -56,7 +57,7 @@ export default function App() {
   useEffect(() => {
     if (view === 'home') return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') goBack()
+      if (event.key === 'Escape' && !drive.flying) goBack()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
