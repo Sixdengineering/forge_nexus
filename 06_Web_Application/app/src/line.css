@@ -96,6 +96,46 @@
   position: absolute;
   max-width: none;
   pointer-events: none;
+  transition: opacity 0.7s ease;
+}
+
+.handover--out {
+  opacity: 0;
+}
+
+.popover button[aria-pressed='true'] {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.walkpad {
+  position: absolute;
+  z-index: 2;
+  left: 1rem;
+  bottom: 148px;
+  display: grid;
+  grid-template-columns: repeat(3, 2.75rem);
+  grid-template-areas: '. ahead .' 'left back right';
+  gap: 0.3rem;
+}
+
+.walkpad button {
+  height: 2.75rem;
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.walkpad button:active {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.mill--clean .walkpad {
+  display: none;
 }
 
 /* ---------- top bar ---------- */
@@ -1502,6 +1542,10 @@
     bottom: 120px;
   }
 
+  .walkpad {
+    bottom: 120px;
+  }
+
   .f4card {
     top: auto;
     bottom: 7.75rem;
@@ -1854,6 +1898,12 @@
 
   .stage__hint {
     display: none;
+  }
+
+  .walkpad {
+    left: auto;
+    right: 0.5rem;
+    bottom: 17rem;
   }
 
   .showcase small,

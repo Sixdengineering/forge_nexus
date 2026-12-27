@@ -1,7 +1,7 @@
 import { CanvasResources } from '../daylight/Bake'
 import { Canvas } from '@react-three/fiber'
-import { FOV } from './camera'
-import Scene, { type SceneProps } from './Scene'
+import PlantScene, { type SceneProps } from '../plant/PlantScene'
+import { QUALITY } from '../plant/quality.ts'
 
 type Props = SceneProps & {
   onContextLost: () => void
@@ -12,11 +12,10 @@ export default function MillCanvas({ onContextLost, ...props }: Props) {
     <Canvas
       aria-label="Interactive 3D view of the production line. Use the section buttons below to select equipment."
       role="img"
-      camera={{ fov: FOV, near: 0.5, far: 500 }}
-      dpr={[1, 1.75]}
+      camera={{ fov: 42, near: 0.4, far: 2400 }}
+      dpr={QUALITY[props.quality].dpr}
       shadows="soft"
-      resize={props.arrive ? { scroll: false, debounce: 0 } : undefined}
-      frameloop={props.reducedMotion && !props.arrive ? 'demand' : 'always'}
+      frameloop={props.reducedMotion ? 'demand' : 'always'}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => {
         gl.domElement.addEventListener('webglcontextlost', onContextLost)
@@ -25,7 +24,7 @@ export default function MillCanvas({ onContextLost, ...props }: Props) {
         gl.shadowMap.needsUpdate = true
       }}
     >
-      <Scene {...props} />
+      <PlantScene {...props} />
       <CanvasResources />
     </Canvas>
   )

@@ -1,13 +1,15 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { clearHandover, peekHandover } from './handover.ts'
 import { isStand, type EquipmentId } from './mill/assets.ts'
-import type { Arrival } from './mill/Scene'
+import { VIEWS, type View } from './plant/views.ts'
+import type { Quality } from './plant/quality.ts'
 import { useF4Model } from './mill/f4.ts'
 import InfoPanel from './ui/InfoPanel'
 import { BackToLine, BearingPanel, Callout, WarningCard } from './ui/F4'
 import Pins from './ui/Pins'
 import ProcessNav from './ui/ProcessNav'
 import SimDock from './ui/SimDock'
+import WalkPad from './ui/WalkPad'
 import Toolbar, { PRESETS, type Layers } from './ui/Toolbar'
 import TopBar, { type Mode } from './ui/TopBar'
 import { useFrameInsets } from './ui/useFrameInsets'
@@ -28,6 +30,9 @@ type Props = {
 
 const ignore = () => {}
 
+/** Where the journey's last picture sat, so it can stay up until this canvas has drawn. */
+type Arrival = { width: number; height: number; left: number; top: number }
+
 export default function MillView({ headingRef, selected, onSelect, onBack, mode, onMode }: Props) {
   const reducedMotion = useReducedMotion()
   const f4 = useF4Model()
@@ -35,6 +40,9 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
   const [ready, setReady] = useState(false)
   const [resetCount, setResetCount] = useState(0)
   const [shot, setShot] = useState(0)
+  const [view, setView] = useState<View>('overview')
+  const [quality, setQuality] = useState<Quality>('balanced')
+  const pad = useRef(new Set<string>())
   const [layers, setLayers] = useState<Layers>({ labels: true, warnings: true, outline: true })
   const [hidden, setHidden] = useState(false)
   // a closed panel stays closed until the selection or the mode changes
@@ -43,6 +51,20 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
   const bearing = mode === 'inspect' && selected === 'HSM-FM-F4'
   const inspecting = mode === 'inspect' && !!selected
   const presenting = !!shot && !failed && !selected
+  const walking = view === 'floor' && !presenting && !selected && !failed
+  // Escape leaves a camera view for the overview before it steps back through the site.
+  useEffect(() => {
+    if (view === 'overview' || selected || presenting) return
+    const exit = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      setView('overview')
+    }
+    window.addEventListener('keydown', exit, true)
+    return () => window.removeEventListener('keydown', exit, true)
+  }, [view, selected, presenting])
+  // the journey's picture fades away once the plant is drawn
+  const [faded, setFaded] = useState(false)
   useEffect(() => {
     if (!presenting) return
     const exit = (event: KeyboardEvent) => {
@@ -79,7 +101,14 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
   }
   const overview = () => {
     onMode('explore')
+    setView('overview')
     reset()
+  }
+  const look = (next: View) => {
+    onSelect(null)
+    setShot(0)
+    setView(next)
+    setResetCount((n) => n + 1)
   }
   const preset = (n: number) => {
     onSelect(null)
@@ -103,7 +132,9 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
               <Suspense fallback={null}>
                 {(!handover || arrive) && frame && (
                   <MillCanvas
-                    arrive={arrive}
+                    view={view}
+                    quality={quality}
+                    pad={pad}
                     frame={frame}
                     keepOut={keepOut}
                     layers={layers}
@@ -126,11 +157,12 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
             <div className={layers.warnings && !hidden ? 'callouts' : 'callouts callouts--off'}>
               <Callout anchor={callout} onInspect={() => onMode('inspect')} />
             </div>
-            {handover && arrive && !ready && (
-              <img className="handover" alt="" src={handover.image} style={{ left: -arrive.left, top: -arrive.top, width: arrive.width, height: arrive.height }} />
+            {handover && arrive && !faded && (
+              <img className={ready ? 'handover handover--out' : 'handover'} alt="" src={handover.image} onTransitionEnd={() => setFaded(true)} style={{ left: -arrive.left, top: -arrive.top, width: arrive.width, height: arrive.height }} />
             )}
             {!ready && !handover && <p className="stage__loading">Loading 3D view…</p>}
-            {ready && mode === 'explore' && !hidden && !presenting && <p className="stage__hint">Drag to orbit · scroll or pinch to zoom</p>}
+            {ready && !hidden && !presenting && (walking ? <p className="stage__hint">W A S D walk · drag to look · Esc leaves</p> : mode === 'explore' && <p className="stage__hint">Drag to orbit · scroll or pinch to zoom</p>)}
+            {ready && walking && <WalkPad keys={pad} />}
           </>
         )}
         {presenting ? (
@@ -161,7 +193,7 @@ export default function MillView({ headingRef, selected, onSelect, onBack, mode,
       </div>
 
       <TopBar headingRef={headingRef} mode={mode} canInspect={!!selected} onMode={onMode} onBack={onBack} />
-      <Toolbar layers={layers} onLayers={setLayers} hidden={hidden} onHidden={setHidden} onOverview={overview} onPreset={preset} onReset={reset} disabled={failed} />
+      <Toolbar layers={layers} onLayers={setLayers} hidden={hidden} onHidden={setHidden} onOverview={overview} view={view} views={VIEWS} onView={look} quality={quality} onQuality={setQuality} onPreset={preset} onReset={reset} disabled={failed} />
       <SimDock />
       <div className="inspector" hidden={!panelShown}>
         {bearing ? (

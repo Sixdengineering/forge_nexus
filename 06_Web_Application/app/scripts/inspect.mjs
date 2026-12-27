@@ -172,7 +172,8 @@ try {
   check((await text('.bearing__number')) === (await bearingValue()) && (await has('.chart--hero')), 'close-up shows the temperature and 60 s trend')
   check(await js(`getComputedStyle(document.querySelector('.selector')).display === 'none' && document.activeElement?.classList.contains('backline')`), 'close-up is uncluttered and focus is on Back to line')
   const height = (await camera())[1]
-  check(height > 2.1 && height < 2.45, `close-up is aimed at the model's bearing (camera y ${height.toFixed(2)})`)
+  // the bearing sits 4.9 m up on the plant-sized stand
+  check(height > 5.2 && height < 5.7, `close-up is aimed at the model's bearing (camera y ${height.toFixed(2)})`)
   await screenshot('3-bearing.png')
   await click('.panel--bearing .control')
   const frozen = (await sim()).tick

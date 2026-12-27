@@ -1,61 +1,32 @@
-import {Works} from '../daylight/Works'
+// The compact mill the homepage shows inside the campus building (journey chapter 04). The
+// interactive line view has its own, full-size plant in ../plant.
+import { Works } from '../daylight/Works'
 import { ShopAir } from './ShopAir'
-import {Bake} from '../daylight/Bake'
-import {Parts} from '../daylight/Parts'
+import { Bake } from '../daylight/Bake'
+import { Parts } from '../daylight/Parts'
 import { MILL_SCALE } from './hall.ts'
-import { Film } from './Film'
 import { FactoryBays } from './FactoryBays'
 import { coilX, coilY, radius, wrap } from './coiling.ts'
 import { stripTint } from './heatTint.ts'
 import { random } from '../campus/textures.ts'
 import { headers, table } from './cooling.ts'
 import { hearthStart } from './reheating.ts'
-import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei'
-import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react'
-import { BoxGeometry, Float32BufferAttribute, CatmullRomCurve3, CanvasTexture, MathUtils, MeshBasicMaterial, RepeatWrapping, SRGBColorSpace, Vector3, type Group, type Light, type Mesh, type MeshStandardMaterial, type PerspectiveCamera } from 'three'
+import { ContactShadows, Environment, Lightformer } from '@react-three/drei'
+import { useFrame, useThree } from '@react-three/fiber'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
+import { BoxGeometry, Float32BufferAttribute, CanvasTexture, MeshBasicMaterial, RepeatWrapping, SRGBColorSpace, type Group, type Light, type Mesh, type MeshStandardMaterial } from 'three'
 import { simStore } from '../sim/store.ts'
-import { assets, equipment, isStand, PASS_LINE, stands, type EquipmentId } from './assets.ts'
-import { bearingPose, inspectPose, journeyPose, poseFor, type Pose } from './camera'
-import { Inspection } from './Inspection'
+import { assets, PASS_LINE } from './assets.ts'
 import { Box, models, Repeated } from './Equipment'
 import { HeatGlow, Steam } from './Effects'
 import { HallShell } from './HallShell'
 import { HealthMarkers } from './Health'
-import { Outline } from './Outline'
-import type { Layers } from '../ui/Toolbar'
-import type { Rect } from '../ui/useFrameInsets'
-import { blocked, useOccluders } from './occlusion.ts'
-import { mat, unitBox, unitCylinder } from './materials'
+import { mat, unitCylinder } from './materials'
 import { bite, feedSpans, ROUGH_X, tableLegs, tableRadius, tableRollers } from './rollMarks.ts'
 import { Spinners } from './Motion'
-import { entry, exit, outsideBank, requestF4, useF4Model } from './f4.ts'
+import { entry, exit, outsideBank, useF4Model } from './f4.ts'
 
 type V3 = [number, number, number]
-
-export type SceneProps = {
-  shot: number
-  /** the part of the canvas that no panel covers, in CSS pixels */
-  frame: Rect
-  /** panel rectangles the labels keep clear of */
-  keepOut: RefObject<Rect[]>
-  layers: Layers
-  inspecting: boolean
-  selected: EquipmentId | null
-  onSelect: (id: EquipmentId) => void
-  /** Changes whenever the camera should return to the pose for the current selection. */
-  resetCount: number
-  reducedMotion: boolean
-  labels: RefObject<Map<EquipmentId, HTMLElement>>
-  onReady: () => void
-  /** Set when arriving from the journey: where this canvas sits inside the window. */
-  arrive?: Arrival
-  /** close-up of the F4 bearing */
-  bearing: boolean
-  callout: RefObject<HTMLDivElement | null>
-}
-
-export type Arrival = { width: number; height: number; left: number; top: number }
 
 /** Roller table carrying the material. The hall around it is in HallShell. */
 function Table() {
@@ -208,304 +179,19 @@ function Strip({ moving, scale = 1 }: { moving: boolean; scale?: number }) {
   )
 }
 
-function Sections({ selected, onSelect }: Pick<SceneProps, 'selected' | 'onSelect'>) {
-  // Inside the finishing mill, a click picks the individual stand.
-  const inFinishing = selected === 'HSM-FM-01' || isStand(selected)
-  const gl = useThree((state) => state.gl)
-  const hitMaterial = useMemo(() => new MeshBasicMaterial({ visible: false }), [])
+function Sections() {
   return (
     <>
       {assets.map((asset) => {
         const Model = models[asset.id]
         return (
-          <group
-            key={asset.id}
-            name={asset.id}
-            position={[asset.x, 0, 0]}
-            onClick={(event: ThreeEvent<MouseEvent>) => {
-              event.stopPropagation()
-              // A drag that orbits the camera must not count as a selection.
-              if (event.delta > 8) return
-              const stand = inFinishing ? event.intersections.find((hit) => hit.object.userData.stand)?.object.userData.stand : undefined
-              onSelect(stand ?? asset.id)
-            }}
-            onPointerOver={() => (gl.domElement.style.cursor = 'pointer')}
-            onPointerOut={() => (gl.domElement.style.cursor = '')}
-          >
+          <group key={asset.id} name={asset.id} position={[asset.x, 0, 0]}>
             <Model />
-            {asset.id === 'HSM-FM-01' &&
-              stands.map((s) => (
-                <mesh key={s.id} userData={{ stand: s.id, occluder: s.id }} geometry={unitBox} material={hitMaterial} position={[s.x - asset.x, 2.05, 0]} scale={[1.6, 4.1, 2.6]} />
-              ))}
-            <mesh userData={{ occluder: asset.id }} geometry={unitBox} material={hitMaterial} position={[0, asset.height / 2, 0]} scale={[asset.length * 0.95, asset.height, asset.width * 0.75]} />
           </group>
         )
       })}
     </>
   )
-}
-
-/** The bearing close-up sits nearer and lower than free orbiting is allowed to go. */
-function limit(orbit: ComponentRef<typeof OrbitControls>, close: boolean) {
-  orbit.minDistance = close ? 1.2 : 5
-  orbit.maxPolarAngle = close ? 1.55 : 1.44
-}
-
-// Room above the machinery in the overview, for the labels.
-const HEADROOM = 0.22
-
-/** Draw the fitted view into the free part of the canvas; the factory continues around it. */
-function frameCamera(camera: PerspectiveCamera, frame: Rect, width: number, height: number) {
-  camera.aspect = frame.width / frame.height
-  camera.setViewOffset(frame.width, frame.height, -frame.left, -frame.top, width, height)
-  camera.updateProjectionMatrix()
-}
-
-function CameraRig({ shot, selected, bearing, inspecting, frame, resetCount, reducedMotion, arrive }: Pick<SceneProps, 'selected' | 'bearing' | 'inspecting' | 'frame' | 'resetCount' | 'reducedMotion' | 'arrive' | 'shot'>) {
-  // Arrival from the journey: start by drawing exactly the part of the journey's last frame that
-  // this canvas covers, then ease to this view's own framing.
-  const arrival = useRef(arrive ? { ...arrive, frames: 0, t: 0 } : null)
-  const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
-  const camera = useThree((state) => state.camera)
-  const size = useThree((state) => state.size)
-  const invalidate = useThree((state) => state.invalidate)
-  const flight = useRef<{ path: Pose[]; t: number; duration: number } | null>(null)
-  const started = useRef(false)
-  const last = useRef({ selected, bearing, inspecting, resetCount })
-  const space = useRef(frame)
-  space.current = frame
-  // set once the visitor orbits: a panel change then keeps their view and only re-centres it
-  const touched = useRef(false)
-  const lastKey = useRef('')
-  const saved = useRef<{ id: typeof selected; pose: Pose } | null>(null)
-  const point = useMemo(() => new Vector3(), [])
-  const model = !!useF4Model()
-  // only the close-up depends on which F4 is shown, so a late load never moves other views
-  const closeOnModel = bearing && model
-
-  useEffect(() => {
-    if (arrival.current) return
-    frameCamera(camera as PerspectiveCamera, frame, size.width, size.height)
-    invalidate()
-  }, [frame, size.width, size.height, camera, invalidate])
-
-  useEffect(() => {
-    const orbit = controls.current
-    if (!orbit) return
-    if (arrival.current && !selected && !shot) {
-      limit(orbit, false)
-      return
-    }
-    arrival.current = null
-    const free = space.current
-    frameCamera(camera as PerspectiveCamera, free, size.width, size.height)
-    const key = [shot, selected, bearing, inspecting, closeOnModel, resetCount, size.width, size.height].join()
-    if (key === lastKey.current && touched.current) return
-    lastKey.current = key
-    let to = shot === 1 ? { position: new Vector3(-15, 3.45, 9.55), target: new Vector3(-3.2, 2.2, 0) }
-      : shot === 3 ? { position: new Vector3(25, 3.72, 8.75), target: new Vector3(18.4, 1.35, 0) }
-      : bearing ? bearingPose(free.width, free.height, closeOnModel)
-      : inspecting ? inspectPose(selected, free.width, free.height)
-      : poseFor(selected, free.width, free.height, shot === 2 ? .12 : selected ? undefined : HEADROOM)
-    orbit.maxDistance = Math.max(70, poseFor(null, free.width, free.height).position.distanceTo(to.target) * 1.35)
-    const before = last.current
-    last.current = { selected, bearing, inspecting, resetCount }
-    const moved = before.selected !== selected || before.bearing !== bearing || before.inspecting !== inspecting || before.resetCount !== resetCount
-    // Remember the view an inspection starts from, and go back to it afterwards.
-    if (inspecting && !before.inspecting && before.selected === selected) {
-      const heading = flight.current?.path.at(-1) ?? { position: camera.position, target: orbit.target }
-      saved.current = { id: selected, pose: { position: heading.position.clone(), target: heading.target.clone() } }
-    } else if (!inspecting && before.inspecting && saved.current?.id === selected) {
-      to = saved.current.pose
-      saved.current = null
-    }
-    if (moved) touched.current = false
-    if (reducedMotion || !started.current) {
-      started.current = true
-      flight.current = null
-      limit(orbit, bearing || inspecting || shot === 1)
-      camera.position.copy(to.position)
-      orbit.target.copy(to.target)
-      orbit.update()
-    } else if (!moved && flight.current) {
-      // the view changed size on the way: keep flying, to the re-framed destination
-      flight.current.path[flight.current.path.length - 1] = to
-    } else {
-      // Inspecting F4 and leaving it both travel along the finishing mill.
-      const approach = selected === 'HSM-FM-F4' && !bearing && !before.bearing && before.selected !== 'HSM-FM-01' && !isStand(before.selected)
-      const retreat = before.selected === 'HSM-FM-F4' && selected === null
-      const from = { position: camera.position.clone(), target: orbit.target.clone() }
-      const long = approach || retreat
-      flight.current = {
-        path: long ? [from, poseFor('HSM-FM-01', free.width, free.height), to] : [from, to],
-        t: 0,
-        duration: long ? 2.6 : bearing || before.bearing ? 1.6 : 1.1,
-      }
-      limit(orbit, true)
-    }
-    invalidate()
-  }, [shot, selected, bearing, inspecting, closeOnModel, resetCount, size.width, size.height, frame.width, frame.height, reducedMotion, camera, invalidate])
-
-  useFrame((_, delta) => {
-    const from = arrival.current
-    const orbit = controls.current
-    if (from && orbit) {
-      // Hold still while the first frames are drawn under the journey's last picture.
-      if (++from.frames > 8) from.t = Math.min(1, from.t + Math.min(delta, 0.05) / 0.9)
-      const k = from.t * from.t * (3 - 2 * from.t)
-      const a = journeyPose(from.width, from.height)
-      const free = space.current
-      const b = poseFor(null, free.width, free.height, HEADROOM)
-      const view = camera as PerspectiveCamera
-      const fullWidth = MathUtils.lerp(from.width, free.width, k)
-      const fullHeight = MathUtils.lerp(from.height, free.height, k)
-      view.position.lerpVectors(a.position, b.position, k)
-      orbit.target.lerpVectors(a.target, b.target, k)
-      view.lookAt(orbit.target)
-      view.aspect = fullWidth / fullHeight
-      view.setViewOffset(fullWidth, fullHeight, MathUtils.lerp(from.left, -free.left, k), MathUtils.lerp(from.top, -free.top, k), size.width, size.height)
-      if (from.t === 1) {
-        arrival.current = null
-        frameCamera(view, free, size.width, size.height)
-        orbit.update()
-      }
-      invalidate()
-      return
-    }
-    const move = flight.current
-    if (!move || !orbit) return
-    move.t = Math.min(1, move.t + Math.min(delta, 0.05) / move.duration)
-    const k = move.t * move.t * (3 - 2 * move.t)
-    for (const key of ['position', 'target'] as const) {
-      const points = move.path.map((pose) => pose[key])
-      if (points.length === 2) point.lerpVectors(points[0], points[1], k)
-      else new CatmullRomCurve3(points, false, 'centripetal').getPoint(k, point)
-      ;(key === 'position' ? camera.position : orbit.target).copy(point)
-    }
-    if (move.t === 1) {
-      flight.current = null
-      limit(orbit, bearing || inspecting || shot === 1)
-    }
-    orbit.update()
-  })
-
-  return (
-    <OrbitControls
-      ref={controls}
-      makeDefault
-      enabled={!bearing}
-      enablePan={false}
-      enableDamping={!reducedMotion}
-      dampingFactor={0.09}
-      minPolarAngle={0.2}
-      // Stay on the open side of the cut-away building, so its frame never hides the line.
-      minAzimuthAngle={-1.3}
-      maxAzimuthAngle={0.95}
-      onStart={() => {
-        flight.current = null
-        touched.current = true
-      }}
-    />
-  )
-}
-
-/** Moves the HTML labels to their 3D anchors and stacks any that would overlap. */
-function LabelAnchors({ selected, labels, keepOut }: Pick<SceneProps, 'selected' | 'labels' | 'keepOut'>) {
-  const point = useMemo(() => new Vector3(), [])
-  const occluders = useOccluders()
-  useFrame(({ camera, size }) => {
-    camera.updateMatrixWorld()
-    const placed = keepOut.current.map((r) => ({ left: r.left, right: r.left + r.width, top: r.top, bottom: r.top + r.height }))
-    const solid = occluders()
-    const priority = (id: EquipmentId) => (id === selected ? 2 : labels.current.get(id)?.dataset.alert ? 1 : 0)
-    const order = [...equipment].sort((a, b) => priority(b.id) - priority(a.id))
-    for (const asset of order) {
-      const element = labels.current.get(asset.id)
-      if (!element) continue
-      if (element.dataset.show === 'false') {
-        element.style.visibility = 'hidden'
-        continue
-      }
-      point.set(asset.x, asset.height, 0)
-      // the selected machine is framed and outlined, so its own label always shows
-      if (asset.id !== selected && blocked(solid, camera, point, asset.id)) {
-        element.style.visibility = 'hidden'
-        continue
-      }
-      point.project(camera)
-      const x = ((point.x + 1) / 2) * size.width
-      const y = ((1 - point.y) / 2) * size.height
-      const box = element.lastElementChild as HTMLElement
-      const w = box.offsetWidth
-      const h = box.offsetHeight
-      const own = asset.id === selected
-      if (point.z > 1 || x < 0 || x > size.width || y < (own ? 0 : h + 12) || y > size.height) {
-        element.style.visibility = 'hidden'
-        continue
-      }
-      const centred = size.width < 560 ? x - w + 14 : x - w / 2
-      const left = Math.min(Math.max(centred, 4), size.width - w - 4)
-      const hits = (top: number) =>
-        placed.some((p) => left < p.right + 6 && left + w > p.left - 6 && top < p.bottom + 4 && top + h > p.top - 4)
-      let lift = Math.min(34, y - h - 4)
-      while (hits(y - lift - h) && y - lift - h * 2 - 8 > 0) lift += h + 8
-      let top = y - lift - h
-      // the selected label moves down, clear of a panel above it, rather than disappear
-      if (own) while ((top < 4 || hits(top)) && top < size.height - h * 2) top += 6
-      lift = y - h - top
-      if (hits(top)) {
-        element.style.visibility = 'hidden'
-        continue
-      }
-      placed.push({ left, right: left + w, top, bottom: top + h })
-      element.style.visibility = 'visible'
-      element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
-      element.style.setProperty('--lift', `${lift.toFixed(1)}px`)
-      element.style.setProperty('--shift', `${(left - x).toFixed(1)}px`)
-    }
-  })
-  return null
-}
-
-/** Signals the first drawn frames and exposes read-only figures for local QA. */
-function Probe({ onReady, renders }: Pick<SceneProps, 'onReady'> & { renders: RefObject<number> }) {
-  const gl = useThree((state) => state.gl)
-  const camera = useThree((state) => state.camera)
-  const invalidate = useThree((state) => state.invalidate)
-  const get = useThree((state) => state.get)
-  const frames = useRef(0)
-  useEffect(() => {
-    const target = window as unknown as { __mill?: unknown }
-    target.__mill = {
-      info: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures }),
-      camera: () => camera.position.toArray(),
-      sceneRenders: () => renders.current,
-      // local tooling only: free camera for making stills
-      ...(import.meta.env.DEV && {
-        look: (position: [number, number, number], target: [number, number, number], fov: number) => {
-          const orbit = get().controls as unknown as { target: Vector3; minDistance: number; minAzimuthAngle: number; maxAzimuthAngle: number; maxPolarAngle: number; update: () => void }
-          const view = camera as PerspectiveCamera
-          Object.assign(orbit, { minDistance: 0, minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, maxPolarAngle: Math.PI })
-          view.fov = fov
-          view.updateProjectionMatrix()
-          view.position.set(...position)
-          orbit.target.set(...target)
-          orbit.update()
-          invalidate()
-        },
-      }),
-    }
-    return () => {
-      delete target.__mill
-    }
-  }, [gl, camera, renders, get, invalidate])
-  useFrame(() => {
-    if (frames.current > 3) return
-    frames.current += 1
-    if (frames.current > 3) onReady()
-    else invalidate()
-  })
-  return null
 }
 
 /** The hall's lighting. `level` lets the journey bring it up gradually. */
@@ -554,8 +240,6 @@ export function LineLights({ level }: { level?: RefObject<number> }) {
   )
 }
 
-const ignore = () => {}
-
 /** The machinery and its live behaviour, without camera, lights or selection. */
 export function LineModel({ animate, studio }: { animate: boolean; studio: RefObject<number> }) {
   return (
@@ -563,7 +247,7 @@ export function LineModel({ animate, studio }: { animate: boolean; studio: RefOb
       <Bake landing>
         <Shadows>
           <Surroundings animate={animate} />
-          <Sections selected={null} onSelect={ignore} />
+          <Sections />
         </Shadows>
         <FactoryBays studio={studio} />
         <Works name="Flues" studio={studio} />
@@ -578,34 +262,3 @@ export function LineModel({ animate, studio }: { animate: boolean; studio: RefOb
   )
 }
 
-export default function Scene(props: SceneProps) {
-  useEffect(requestF4, [])
-  // Counted so QA can show that telemetry ticks do not re-render the scene.
-  const renders = useRef(0)
-  renders.current += 1
-  return (
-    <>
-      <LineLights />
-      <Bake>
-        <Shadows>
-          <Surroundings animate={!props.reducedMotion} />
-          <Sections selected={props.selected} onSelect={props.onSelect} />
-        </Shadows>
-        <FactoryBays />
-        <Works name="Flues" />
-        <Parts parts="Hydraulic Seats Combustion DescalePack MillHydraulics StandLube HeaderControls MandrelDrive" />
-      </Bake>
-      <ShopAir animate={!props.reducedMotion} />
-      <Strip moving={!props.reducedMotion} />
-      <Spinners animate={!props.reducedMotion} />
-      {props.layers.warnings && <HealthMarkers inspected={props.selected} />}
-      <Inspection selected={props.selected} bearing={props.bearing} animate={!props.reducedMotion} callout={props.callout} frame={props.frame} />
-      {props.selected && props.layers.outline && !props.bearing && !props.shot && <Outline target={props.selected} />}
-      <ContactPatch />
-      {props.shot > 0 && <Film />}
-      <CameraRig {...props} />
-      <LabelAnchors {...props} />
-      <Probe onReady={props.onReady} renders={renders} />
-    </>
-  )
-}

@@ -173,7 +173,8 @@ try {
   const want = { table: -1, backupLower: 1, workLower: -1, workUpper: 1, backupUpper: -1, coil: -1 }
   // 39 table rollers, four rougher marks and one coiler mark remain when the bank loads
   const onModel = await js("document.querySelector('.stage').dataset.f4 === 'model'")
-  check(drawn.length === (onModel ? 44 : 82) && drawn.every((m) => m.turn === want[m.kind]), 'drawn marks turn correctly: work rolls counter-rotate, backups oppose them')
+  // M4A.5 plant: 275 table rollers, four rougher marks and one coiler mark (stand rolls are checked below)
+  check(drawn.length === 280 && drawn.every((m) => m.turn === want[m.kind]), 'drawn marks turn correctly: work rolls counter-rotate, backups oppose them')
 
   if (onModel) {
     const before = await js('window.__bank()')

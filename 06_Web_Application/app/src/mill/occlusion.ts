@@ -31,7 +31,7 @@ export function blocked(occluders: Object3D[], camera: Camera, point: Vector3, o
   return ray.intersectObjects(occluders, false).some(({ object }) => {
     const id = object.userData.occluder as EquipmentId
     if (id === own) return false
-    if (inMill && id === 'HSM-FM-01') return false
-    return !(own === 'HSM-FM-01' && id.startsWith('HSM-FM-F'))
+    // stand labels sit above one open bank, so its stands never hide each other
+    return !(inMill && id.startsWith('HSM-FM-'))
   })
 }

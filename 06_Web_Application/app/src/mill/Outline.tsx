@@ -11,7 +11,7 @@ import { isStand, type EquipmentId } from './assets.ts'
 import { useF4Model } from './f4.ts'
 
 // A stand is outlined up to the top of its housing: the service walkway above it is shared.
-const HOUSING = [new Plane(new Vector3(0, -1, 0), 3.82)]
+const HOUSING = [new Plane(new Vector3(0, -1, 0), 11.45)]
 
 /** The objects that make up a piece of equipment, each with the transform that places it. */
 function sources(scene: Object3D, id: EquipmentId): { root: Object3D; place: Matrix4 | null }[] {
@@ -90,7 +90,7 @@ export function Outline({ target }: { target: EquipmentId }) {
     for (const { root, place } of sources(scene, target)) {
       root.updateMatrixWorld()
       root.traverse((node) => {
-        if (!(node instanceof Mesh) || !node.visible || (node.material as MeshBasicMaterial).visible === false) return
+        if (!(node instanceof Mesh) || !node.visible || node.parent?.userData.noOutline || (node.material as MeshBasicMaterial).visible === false) return
         let proxy: Mesh
         if (node instanceof InstancedMesh) {
           const many = new InstancedMesh(node.geometry, pass.white, node.count)

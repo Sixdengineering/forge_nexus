@@ -123,7 +123,8 @@ try {
     check(await js(`document.querySelectorAll('.stage canvas').length === 1`), `${size} one WebGL canvas, ready`)
     check((await overflowX()) <= 0, `${size} no horizontal overflow`)
     const labels = await labelState()
-    check(labels.visible === 6 && !labels.overlaps && !labels.clipped, `${size} overview labels ${JSON.stringify(labels)}`)
+    // M4A.5: the 600 m hall does not fit one eye-level frame; all six are checked in the full-line view
+    check(labels.visible >= 4 && !labels.overlaps && !labels.clipped, `${size} overview labels ${JSON.stringify(labels)}`)
     await screenshot(`${size}-0-overview.png`)
     const home = await camera()
     say(`      ${size} renderer info ${JSON.stringify(await js('window.__mill.info()'))}`)
@@ -179,13 +180,20 @@ try {
   check((await distance()) < beforeZoom - 3, 'scroll wheel zooms in')
   await screenshot('interaction-zoom.png')
 
-  // Click the machine itself (just under its anchor dot), not the label or a button.
+  // Click the machine itself (just under its anchor dot), not the label or a button. Done from the
+  // full-line camera, the one view that holds all six.
   await load()
+  await click('.tool--cameras')
+  await click('.popover [data-view="line"]')
+  await sleep(2200)
+  const all = await labelState()
+  check(all.visible === 6 && !all.overlaps && !all.clipped, `full-line view labels all six ${JSON.stringify(all)}`)
   for (const [i, assetId] of IDS.entries()) {
     await click('.reset')
     await sleep(1500)
     const p = await js(`(() => { const d = document.querySelector('.pin__box[data-asset="${assetId}"]').parentElement.querySelector('.pin__dot').getBoundingClientRect(); return { x: d.x + 4, y: d.y + 4 } })()`)
-    await clickAt(p.x, p.y + 22)
+    // machines are small from here: just under the dot
+    await clickAt(p.x, p.y + 6)
     await sleep(200)
     check((await heading()) === NAMES[i], `clicking the 3D ${NAMES[i]} selects it`)
   }

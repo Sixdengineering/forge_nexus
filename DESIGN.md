@@ -162,6 +162,9 @@ Scenario selector, pause, replay, reset, clock; alert line with "View F4"; healt
 Stacked layout, two-row section selector, collapsible bottom panel with ID, status and warning always visible.
 *[Proposed]:* guided chapters as vertical scroll with stills or short camera moves; map as a list plus a static plan; a single row of controls so the 3D view gets more height.
 
+### Line view at plant scale **[Built]** (M4A.5)
+The interactive line stands in a 600 x 72 m hall at 1 unit = 1 m: machinery towers over 1.75 m figures, depth fades into haze, and no default view squeezes every machine into one frame. Cameras: industrial overview, factory floor on foot, crane view, full-line cut-away, machine focus and bearing close-up. The homepage keeps its compact mill.
+
 ## H. Design review checklist
 
 **Hierarchy**

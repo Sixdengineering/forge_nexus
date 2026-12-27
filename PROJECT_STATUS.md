@@ -1,9 +1,9 @@
 # Status — FORGE NEXUS
 FORGE NEXUS is a fictional browser-based HSM demonstrator with synthetic data, Blender assets and a GitHub repository. Localhost only.
 Approved direction: fictional HSM browser showcase; localhost first; no Higgsfield; separate project and sessions; existing Steel Factory protected.
-Current gate: M4A built and verified (2026-12-26), committed locally, NOT pushed. M3M and M3M.1 also local only. M4B not started.
-Next action: owner reviews M4A; push only on approval.
-Pending: M3M, M3M.1 and M4A review and push approval; line suite freeze (cause unknown); ordinary laptop and physical phone performance (up to about 1.2 million triangles in the line view); project licensing.
+Current gate: M4A.5 built and verified (2026-12-27), committed locally, NOT pushed. M3M, M3M.1 and M4A also local only. No further milestone started.
+Next action: owner reviews M4A.5; push only on approval.
+Pending: review and push approval for M3M, M3M.1, M4A and M4A.5; line suite freeze (cause unknown); ordinary laptop and phone performance (about 730 draw calls and 1.3 million triangles in the overview); project licensing.
 
 ## Approved V1 scope revision (2026-12-24, project owner)
 Simplified V1 with three primary screens: (1) cinematic landing page, (2) interactive HSM production line, (3) equipment monitoring with simulated telemetry. AI copilot, exploded assemblies and internal mechanisms are deferred. Details appended to PROJECT_BRIEF.md.
@@ -161,3 +161,6 @@ Receiving and dispatch end bays. All suites pass; frame times and memory are lev
 
 ## M4A — 2026-12-26
 New full-screen interface for the line view (#/line): Explore, Monitor and Inspect modes, floating toolbar, inspector, process bar and simulation dock. All suites pass, including the new npm run qa:ui (107). Frames cost up to about 0.3 ms more; memory level with M3M.1. See 08_Checkpoints/M4A_2026-12-26/CHECKPOINT.md.
+
+## M4A.5 — 2026-12-27
+The line view is now a 600 x 72 m metre-scale plant (app/src/plant) with cranes, full-size finishing stands, people for scale, walking on the factory floor and graphics presets. Homepage unchanged. All suites pass. Overview frame cost 1.0 to 2.4 ms on the RTX 5080. See M4A5_FACTORY_SCALE_REPORT.md.

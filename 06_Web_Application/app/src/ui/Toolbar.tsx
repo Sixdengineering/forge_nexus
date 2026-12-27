@@ -1,5 +1,7 @@
 // Vertical tool strip: factory overview, layers, hide interface, camera presets, reset camera.
 import { useEffect, useState } from 'react'
+import { QUALITY, type Quality } from '../plant/quality.ts'
+import type { View } from '../plant/views.ts'
 import { Icon } from './icons'
 
 export type Layers = { labels: boolean; warnings: boolean; outline: boolean }
@@ -10,6 +12,11 @@ type Props = {
   hidden: boolean
   onHidden: (hidden: boolean) => void
   onOverview: () => void
+  view: View
+  views: { id: View; name: string; hint: string }[]
+  onView: (view: View) => void
+  quality: Quality
+  onQuality: (quality: Quality) => void
   onPreset: (shot: number) => void
   onReset: () => void
   disabled: boolean
@@ -22,7 +29,7 @@ const LAYERS: [keyof Layers, string][] = [
 ]
 export const PRESETS = ['Mill floor', 'Full line', 'Coiling']
 
-export default function Toolbar({ layers, onLayers, hidden, onHidden, onOverview, onPreset, onReset, disabled }: Props) {
+export default function Toolbar({ layers, onLayers, hidden, onHidden, onOverview, view, views, onView, quality, onQuality, onPreset, onReset, disabled }: Props) {
   const [menu, setMenu] = useState<'layers' | 'cameras' | null>(null)
   useEffect(() => {
     if (!menu) return
@@ -70,10 +77,23 @@ export default function Toolbar({ layers, onLayers, hidden, onHidden, onOverview
               {label}
             </label>
           ))}
+          <p>Graphics</p>
+          {(Object.keys(QUALITY) as Quality[]).map((id) => (
+            <label key={id}>
+              <input type="radio" name="quality" data-quality={id} checked={quality === id} onChange={() => onQuality(id)} />
+              {QUALITY[id].name}
+            </label>
+          ))}
         </fieldset>
       )}
       {menu === 'cameras' && !hidden && (
         <div className="popover popover--cameras" role="group" aria-label="Camera presets">
+          <p>Cameras</p>
+          {views.map((v) => (
+            <button key={v.id} type="button" data-view={v.id} aria-pressed={view === v.id} title={v.hint} onClick={() => (setMenu(null), onView(v.id))}>
+              {v.name}
+            </button>
+          ))}
           <p>Presentation views</p>
           {PRESETS.map((name, i) => (
             <button key={name} type="button" className={i === 0 ? 'present' : undefined} data-preset={i + 1} onClick={() => (setMenu(null), onPreset(i + 1))}>

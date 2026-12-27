@@ -313,7 +313,7 @@ try {
   await sleep(1800)
   check((await mode()) === 'explore' && gap(await camera(), exploreView) < 0.4, `Factory overview shows the whole line (${gap(await camera(), exploreView).toFixed(2)} m)`)
   await click('.tool--cameras')
-  check((await js(`document.querySelectorAll('.popover--cameras button').length`)) === 3, 'three camera presets')
+  check((await js(`document.querySelectorAll('.popover [data-preset]').length + ':' + document.querySelectorAll('.popover [data-view]').length`)) === '3:4', 'four cameras and three presentation views')
   await click('.popover [data-preset="2"]')
   await sleep(1800)
   check((await shown('.showcase')) && gap(await camera(), overview) > 2, 'a preset opens its presentation view')
@@ -358,10 +358,79 @@ try {
   // ---- labels behind machinery ----
   await click('.tool--overview')
   await sleep(1800)
-  await js(`window.__mill.look([58, 3.2, 1.5], [0, 2, 0], 30)`)
+  // M4A.5 plant: from beyond the coiler, back down the line
+  await js(`window.__mill.look([240, 6, 0], [0, 3, 0], 30)`)
   await sleep(600)
   const behind = await js(`[...document.querySelectorAll('.pin')].filter((p) => getComputedStyle(p).visibility === 'visible').map((p) => p.querySelector('.pin__box').dataset.asset)`)
   check(behind.includes('HSM-COIL-01') && !behind.includes('HSM-FUR-01'), `looking down the line, hidden machines lose their labels (${behind.join()})`)
+
+  // ---- M4A.5: camera presets, clearance, walking and graphics presets ----
+  await load()
+  const hall = { x: 300, zBack: -30, zFront: 42, roof: 26 }
+  const toView = async (id) => {
+    await click('.tool--cameras')
+    await click(`.popover [data-view="${id}"]`)
+    await sleep(2400)
+  }
+  const inside = (p) => Math.abs(p[0]) < hall.x && p[2] > hall.zBack && p[2] < hall.zFront && p[1] > 1 && p[1] < hall.roof
+  const seen = {}
+  for (const id of ['floor', 'crane', 'line', 'overview']) {
+    await toView(id)
+    seen[id] = await camera()
+    if (id !== 'line') check(inside(seen[id]), `${id} view stands inside the hall (${seen[id].map((v) => v.toFixed(1))})`)
+    if (id === 'line') {
+      check(!inside(seen[id]) && (await js(`[...document.querySelectorAll('.pin')].filter((p) => getComputedStyle(p).visibility === 'visible').length`)) === 6, 'full line: cut-away from outside with all six labelled')
+      await screenshot('view-full-line.png')
+    }
+  }
+  check(seen.crane[1] > 20 && seen.overview[1] > 12 && Math.abs(seen.floor[1] - 1.75) < 0.01, 'crane, elevated and 1.75 m eye heights')
+  await toView('floor')
+  check((await shown('.walkpad')) && /W A S D/.test(await text('.stage__hint')), 'factory floor offers walking')
+  const hold = async (key, ms) => {
+    const code = `Key${key.toUpperCase()}`
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0) })
+    await sleep(ms)
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0) })
+    await sleep(250)
+  }
+  const start = await camera()
+  await hold('w', 900)
+  const ahead = await camera()
+  check(gap(start, ahead) > 3 && Math.abs(ahead[1] - 1.75) < 0.01, `W walks forward at eye height (${gap(start, ahead).toFixed(1)} m)`)
+  await drag(700, 450, 200, 0)
+  check(gap(ahead, await camera()) < 0.01, 'dragging looks around without moving')
+  // walk at the finishing mill for long enough to reach it: the guarding stops the visitor
+  await click('.reset')
+  await sleep(2200)
+  await hold('w', 5000)
+  const pressed = await camera()
+  check(pressed[2] > 3.3 && pressed[1] < 1.8, `machines block the way (stopped at x ${pressed[0].toFixed(1)}, z ${pressed[2].toFixed(1)})`)
+  const stepAt = await rect('[data-walk="KeyS"]')
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: stepAt.x + 20, y: stepAt.y + 20, button: 'left', clickCount: 1 })
+  await sleep(700)
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: stepAt.x + 20, y: stepAt.y + 20, button: 'left', clickCount: 1 })
+  await sleep(200)
+  check(gap(pressed, await camera()) > 2, 'the on-screen pad walks too')
+  await click('.reset')
+  await sleep(2200)
+  check(gap(await camera(), seen.floor) < 0.1, 'Reset restores the floor viewpoint')
+  await escape()
+  await sleep(2200)
+  check(gap(await camera(), seen.overview) < 0.3 && !(await has('.walkpad')), 'Escape leaves the walk for the overview')
+  await toView('crane')
+  await click('.selector [data-asset="HSM-FM-01"]')
+  await click('.standlist [data-asset="HSM-FM-F4"]')
+  await sleep(2400)
+  const high = await camera()
+  check(high[1] > 17 && inside(high), `selecting from the crane view stays elevated (y ${high[1].toFixed(1)})`)
+  await click('.tool--layers')
+  for (const id of ['performance', 'ultra', 'balanced']) {
+    await click(`[data-quality="${id}"]`)
+    await sleep(900)
+    const ratio = await js(`document.querySelector('.stage canvas').width / document.querySelector('.stage canvas').clientWidth`)
+    check((await js(`document.querySelector('[data-quality="${id}"]').checked`)) && ratio >= 1 && ratio <= 2 && (await js(`window.__mill.info().calls`)) > 0, `graphics preset ${id} renders (pixel ratio ${ratio})`)
+  }
+  await escape()
 
   // ---- repeated mode switching ----
   await load()
