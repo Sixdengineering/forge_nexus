@@ -106,14 +106,14 @@ function blob() {
 export function buildTrees() {
   const root = new Group()
   root.name = 'trees'
-  const leaves = new MeshStandardMaterial({ map: leafCard(), alphaTest: 0.42, side: DoubleSide, roughness: 0.95, metalness: 0 })
+  const leaves = new MeshStandardMaterial({ color: '#c0c3ba', map: leafCard(), alphaTest: 0.42, side: DoubleSide, roughness: 0.95, metalness: 0 })
   leaves.name = 'site-leaves'
   outdoors(leaves)
   // lit as one rounded crown from either side of a card, with some light coming through
   leaves.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <normal_fragment_maps>', 'normal = normalize(vNormal);')
-      .replace('#include <aomap_fragment>', 'reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.18, .18, .07); reflectedLight.indirectDiffuse *= 1.25;')
+      .replace('#include <aomap_fragment>', 'reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.08, .085, .035);')
   }
   const near = [crown(7), crown(23)]
   const far = blob()
@@ -121,7 +121,7 @@ export function buildTrees() {
   const spot = new Matrix4()
   const turn = new Quaternion()
   const up = new Vector3(0, 1, 0)
-  const tints = ['#6f7d45', '#5d6e3a', '#7f8347', '#54683a'].map((c) => tone(c))
+  const tints = ['#676f4a', '#566341', '#74754b', '#4d5c40'].map((c) => tone(c))
   const clusters = TREES.map(([x, z, w, d, n], c) => {
     // long belts are split so that only the stretch in view is drawn
     const parts = Math.max(1, Math.round(w / 260))

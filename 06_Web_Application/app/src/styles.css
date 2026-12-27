@@ -888,12 +888,13 @@ button.button {
 /* "HSM 01" with a leader down to the roof */
 
 .art-note {
-  text-shadow: 0 1px 6px #000, 0 0 2px #000;
   position: absolute;
   z-index: 1;
   right: var(--gutter);
   bottom: 3.9rem;
   margin: 0;
+  padding: 0.2rem 0.55rem;
+  background: rgb(8 13 20 / 0.62);
   font-size: 0.75rem;
   color: #eef2f6;
 }

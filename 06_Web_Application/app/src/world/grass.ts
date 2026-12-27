@@ -41,7 +41,7 @@ export function buildGrass() {
   const next = random(4242)
   const mesh = new InstancedMesh(tuft(), siteMaterials().leaf, COUNT)
   mesh.name = 'grass'
-  const tints = ['#77853f', '#8f8d4a', '#667a38', '#a39a5c'].map((c) => tone(c))
+  const tints = ['#747c48', '#8a8652', '#636f42', '#9c9462'].map((c) => tone(c))
   const colors = new Float32Array(COUNT * 3)
   const [m, q, up] = [new Matrix4(), new Quaternion(), new Vector3(0, 1, 0)]
   for (let i = 0; i < COUNT;) {

@@ -49,7 +49,7 @@ try {
       const tick = (now) => { if (last) t.push(now - last); last = now; if (now < end) requestAnimationFrame(tick)
         else { t.sort((a, b) => a - b); done({ meanMs: +(t.reduce((s, v) => s + v, 0) / t.length).toFixed(3), p95Ms: +t[Math.floor(t.length * 0.95)].toFixed(3) }) } }
       requestAnimationFrame(tick) })`)
-    report[name].campus = await js(`window.__campus ? window.__campus.info() : null`)
+    report[name].campus = await js(`window.__mill ? { ...window.__mill.info(), ...window.__mill.world() } : null`)
   }
   await mkdir(dirname(out), { recursive: true })
   await writeFile(out, JSON.stringify(report, null, 2))

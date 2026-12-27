@@ -161,7 +161,7 @@ const BODY: Partial<Record<SiteKey, string>> = {
     gNormal = normalize(vec3((r1.r + r2.r - 1.) * .16, 1., (r1.g + r2.g - 1.) * .16));
     gRough = .06; gMetal = .1;`,
   leaf: `
-    diffuseColor.rgb *= .62 + .76 * hash(floor(vAt.xz * .7)) * g.r + .3 * wide.r;
+    diffuseColor.rgb *= .46 + .56 * hash(floor(vAt.xz * .7)) * g.r + .26 * wide.r;
     gRough = .95;`,
 }
 
