@@ -15,6 +15,7 @@ import { ENTRANCE } from './site.ts'
 import { buildSkin } from './skin.ts'
 import { ground } from './surfaces.ts'
 import { buildTrees } from './trees.ts'
+import { useCompiled } from './useCompiled.ts'
 import { buildWorks } from './works.ts'
 
 let made: ReturnType<typeof make> | undefined
@@ -29,8 +30,10 @@ const skin = () => (shell ??= buildSkin())
 
 /** The outer skin of the mill hall with its doors. It comes with whichever side is loaded first:
  * it is what shades the inside from the sun. */
-export function Skin() {
+export function Skin({ quality }: { quality: Quality }) {
   const s = useMemo(skin, [])
+  const ready = useCompiled(true, QUALITY[quality].post)
+  useLayoutEffect(() => void (world.stale.near = world.stale.far = true), [ready])
   useLayoutEffect(() => {
     // the doors slide
     s.root.getObjectByName('entrance-doors')!.userData.free = true
@@ -42,7 +45,11 @@ export function Skin() {
     // roof and front wall come off for the full-line view
     s.roof.visible = s.front.visible = !world.cut
   })
-  return <primitive object={s.root} dispose={null} />
+  return (
+    <group visible={ready}>
+      <primitive object={s.root} dispose={null} />
+    </group>
+  )
 }
 
 export function Site({ quality, animate, onSiteReady }: { quality: Quality; animate: boolean; onSiteReady: () => void }) {
@@ -51,6 +58,8 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
   const plumes = useMemo(() => buildPlumes(QUALITY[quality].particles), [quality])
   useEffect(() => () => (plumes.mesh.geometry.dispose(), plumes.material.dispose()), [plumes])
   const frames = useRef(0)
+  const ready = useCompiled(true, QUALITY[quality].post)
+  useLayoutEffect(() => void (world.stale.near = world.stale.far = true), [ready])
 
   useLayoutEffect(() => {
     const { sight } = world
@@ -66,6 +75,7 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
   useLayoutEffect(() => world.sight.group(plumes.mesh, false), [plumes])
   const crew = useCrew(OUTSIDE, true, () => world.skyLight)
   useLayoutEffect(() => (crew ? world.sight.group(crew.root, false) : undefined), [crew])
+  const peopled = useCompiled(!!crew, QUALITY[quality].post)
 
   useFrame(({ camera }, delta) => {
     if (animate && !simStore.getState().paused) world.time += Math.min(delta, 0.05)
@@ -76,14 +86,14 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
     if (world.inside < 1 || world.cut) s.motion.update(t)
     if (world.inside < 1) crew?.update(t, camera, QUALITY[quality].reach)
     s.trees.detail(camera.position, 340 * QUALITY[quality].reach)
-    if (frames.current < 4) {
+    if (ready && frames.current < 4) {
       if (++frames.current === 4) onSiteReady()
       else invalidate()
     }
   })
 
   return (
-    <>
+    <group visible={ready}>
       <primitive object={s.sky.mesh} dispose={null} />
       <primitive object={s.land.land} dispose={null} />
       <primitive object={s.land.roads} dispose={null} />
@@ -93,8 +103,8 @@ export function Site({ quality, animate, onSiteReady }: { quality: Quality; anim
       <primitive object={s.trees.root} dispose={null} />
       <primitive object={s.motion.root} dispose={null} />
       <primitive object={plumes.mesh} dispose={null} />
-      {crew && <primitive object={crew.root} dispose={null} />}
-    </>
+      {crew && <group visible={peopled}><primitive object={crew.root} dispose={null} /></group>}
+    </group>
   )
 }
 

@@ -59,7 +59,7 @@ function World(props: Props & Pacing) {
     <>
       <CameraRig {...props} />
       <Light quality={quality} />
-      <Skin />
+      <Skin quality={quality} />
       {outside && <Site quality={quality} animate={animate} onSiteReady={onSiteReady} />}
       {inner && (
         <Suspense fallback={null}>

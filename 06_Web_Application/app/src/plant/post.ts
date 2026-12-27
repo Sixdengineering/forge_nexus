@@ -118,6 +118,17 @@ export function createPost() {
 
   return {
     release,
+    /** Has every pass made ready in the background, long before the first one is needed. */
+    compile(gl: WebGLRenderer) {
+      const small = make(4, 4)
+      for (const material of [brightPass, downPass, upPass, ...Object.values(air.materials), finishPass]) {
+        quad.material = material
+        gl.setRenderTarget(material === finishPass ? null : small)
+        gl.compile(scene, camera)
+      }
+      gl.setRenderTarget(null)
+      small.dispose()
+    },
     /** the kind of buffer the world is drawn into, for warming materials up */
     probe: () => make(4, 4, 0),
     /** `focus`: centre (screen 0..1), how strongly to soften, and the clear radius (of height) */

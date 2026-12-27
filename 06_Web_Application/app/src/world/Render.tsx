@@ -16,6 +16,10 @@ export function Render({ quality, animate, warm, onWarm }: { quality: Quality; a
   const post = useMemo(createPost, [])
   const pass = useMemo(createFocusPass, [])
   useEffect(() => () => (post.dispose(), pass.dispose()), [post, pass])
+  const gl = useThree((state) => state.gl)
+  useEffect(() => {
+    if (QUALITY[quality].post) post.compile(gl)
+  }, [post, gl, quality])
   const time = useRef(0)
   const since = useRef(0)
   const point = useMemo(() => new Vector3(), [])

@@ -1,7 +1,7 @@
 // The inside of the mill, added to the shared world when it is needed: the plant, its people and
 // effects, equipment picking, labels, event markers and the F4 bearing inspection.
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   AdditiveBlending, BoxGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, SpriteMaterial, Vector3, type Light,
 } from 'three'
@@ -17,6 +17,7 @@ import { simStore } from '../sim/store.ts'
 import { alertKey, useSim } from '../sim/useSim.ts'
 import type { SceneProps } from '../world/props.ts'
 import { world } from '../world/shared.ts'
+import { useCompiled } from '../world/useCompiled.ts'
 import { bearingFace } from './camera.ts'
 import { buildEffects } from './effects.ts'
 import { coolingLevel } from '../mill/cooling.ts'
@@ -36,8 +37,23 @@ import { buildYard } from './yard.ts'
 const F4 = 'HSM-FM-F4'
 
 // ---- the plant itself: built once, kept for later visits ----
-let fixed: { hall: ReturnType<typeof buildHall>; yard: Group; process: ReturnType<typeof buildProcess>; cranes: ReturnType<typeof buildCranes> } | undefined
-const plant = () => (fixed ??= { hall: buildHall(), yard: buildYard(), process: buildProcess(), cranes: buildCranes() })
+type Fixed = { hall: ReturnType<typeof buildHall>; yard: Group; process: ReturnType<typeof buildProcess>; cranes: ReturnType<typeof buildCranes> }
+let fixed: Promise<Fixed> | undefined
+const breath = () => new Promise<void>((resolve) => setTimeout(resolve, 24))
+/** In stages, with frames in between: the page outside keeps moving meanwhile. */
+async function build(): Promise<Fixed> {
+  await breath()
+  const hall = buildHall()
+  await breath()
+  const yard = buildYard()
+  await breath()
+  const process = buildProcess()
+  await breath()
+  const cranes = buildCranes()
+  await breath()
+  return { hall, yard, process, cranes }
+}
+const plant = () => (fixed ??= build())
 
 /** Stand-in for the F4 model, in the model's own units, for when it has not loaded. */
 function simpleStand() {
@@ -65,14 +81,21 @@ function simpleStand() {
   return group
 }
 
-function Plant({ animate, quality, cutaway, crew }: { animate: boolean; quality: Quality; cutaway: boolean; crew: Crew | null | undefined }) {
-  const { hall, yard, process, cranes } = useMemo(plant, [])
+function Plant({ animate, quality, cutaway, crew, onReady }: { animate: boolean; quality: Quality; cutaway: boolean; crew: Crew | null | undefined; onReady: () => void }) {
+  const { hall, yard, process, cranes } = use(plant())
   const model = useF4Model()
+  // the plant can do without the stand's model or its people if they do not arrive
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLate(true), 9000)
+    return () => window.clearTimeout(timer)
+  }, [])
   const invalidate = useThree((state) => state.invalidate)
   const [bank, setBank] = useState<Bank>()
   const effects = useMemo(() => buildEffects(QUALITY[quality].particles), [quality])
   useEffect(() => () => effects.dispose(), [effects])
   useEffect(() => {
+    if (!model && !late) return
     const next = buildFinishing(model ?? simpleStand())
     setBank(next)
     const shade = occlusionMap([process.root, yard, next.root])
@@ -81,7 +104,11 @@ function Plant({ animate, quality, cutaway, crew }: { animate: boolean; quality:
       shade.dispose()
       next.dispose()
     }
-  }, [model, process, yard])
+  }, [model, late, process, yard])
+  const ready = useCompiled(!!bank && (late || crew !== undefined), QUALITY[quality].post)
+  useEffect(() => {
+    if (ready) onReady()
+  }, [ready, onReady])
   // the cut-away view takes off what would hide the line
   useLayoutEffect(() => {
     for (const part of [hall.roof, hall.front, cranes.root]) part.visible = !cutaway
@@ -133,7 +160,7 @@ function Plant({ animate, quality, cutaway, crew }: { animate: boolean; quality:
   })
 
   return (
-    <>
+    <group visible={ready}>
       <primitive object={hall.shell} dispose={null} />
       <primitive object={hall.front} dispose={null} />
       <primitive object={hall.roof} dispose={null} />
@@ -143,7 +170,7 @@ function Plant({ animate, quality, cutaway, crew }: { animate: boolean; quality:
       {bank && <primitive object={bank.root} dispose={null} />}
       <primitive object={effects.root} dispose={null} />
       {crew && <primitive object={crew.root} dispose={null} />}
-    </>
+    </group>
   )
 }
 
@@ -371,18 +398,13 @@ function Inspection({ selected, bearing, animate, callout, frame }: Pick<ScenePr
   )
 }
 
-/** Tells the world when the plant, with its F4 model and its people, is in place. */
-function Arrival({ onBuilt, peopled }: { onBuilt: () => void; peopled: boolean }) {
-  const model = useF4Model()
-  const waited = useRef(0)
+/** Tells the world, once the plant has been drawn, that it is in place. */
+function Arrival({ onBuilt }: { onBuilt: () => void }) {
+  const drawn = useRef(0)
   const invalidate = useThree((state) => state.invalidate)
   useFrame(() => {
-    if (waited.current > 200) return
-    waited.current += 1
-    if (waited.current > 2 && ((model && peopled) || waited.current > 200)) {
-      waited.current = 201
-      onBuilt()
-    } else invalidate()
+    if (++drawn.current === 3) onBuilt()
+    else if (drawn.current < 3) invalidate()
   })
   return null
 }
@@ -390,6 +412,11 @@ function Arrival({ onBuilt, peopled }: { onBuilt: () => void; peopled: boolean }
 export default function PlantScene(props: SceneProps & { onBuilt: () => void }) {
   useEffect(requestF4, [])
   const crew = useCrew(ROUNDS, false)
+  const [ready, setReady] = useState(false)
+  const markReady = useCallback(() => {
+    world.stale.near = true
+    setReady(true)
+  }, [])
   const cutaway = props.mode === 'line' && props.view === 'line' && !props.selected && !props.shot
   useLayoutEffect(() => {
     world.cut = cutaway
@@ -399,14 +426,14 @@ export default function PlantScene(props: SceneProps & { onBuilt: () => void }) 
   const line = props.mode === 'line'
   return (
     <>
-      <Plant animate={!props.reducedMotion} quality={props.quality} cutaway={cutaway} crew={crew} />
+      <Plant animate={!props.reducedMotion} quality={props.quality} cutaway={cutaway} crew={crew} onReady={markReady} />
       {line && <HitBoxes selected={props.selected} onSelect={props.onSelect} />}
       {props.layers.warnings && <EventMarkers />}
       <Inspection selected={props.selected} bearing={props.bearing} animate={!props.reducedMotion} callout={props.callout} frame={props.frame} />
       {props.selected && props.layers.outline && !props.bearing && !props.shot && <Outline target={props.selected} />}
       {props.shot > 0 && <Film />}
       {line && <LabelAnchors {...props} />}
-      <Arrival onBuilt={props.onBuilt} peopled={crew !== undefined} />
+      {ready && <Arrival onBuilt={props.onBuilt} />}
     </>
   )
 }
